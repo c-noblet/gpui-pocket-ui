@@ -1,3 +1,4 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
 //! Material Design 3 interactive text input component.
 //!
 //! Provides an outlined text field that shows the software keyboard on tap,
@@ -134,7 +135,8 @@ impl<V: 'static> TextInput<V> {
     /// Set a callback for when the field is tapped.
     ///
     /// The callback should call `gpui_mobile::show_keyboard()` and set
-    /// the focused field state.
+    /// the focused field state. A secure field must call
+    /// `gpui_mobile::show_keyboard_as_configured()` instead.
     pub fn on_tap(
         mut self,
         handler: impl Fn(&mut V, &MouseDownEvent, &mut gpui::Window, &mut gpui::Context<V>) + 'static,
