@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use gpui::{div, prelude::*, px, rgb};
 
 use super::{
-    Router, BLUE, GREEN, LIGHT_CARD_BG, LIGHT_DIVIDER, LIGHT_SUBTEXT, LIGHT_TEXT, MAUVE, PEACH,
+    BLUE, GREEN, LIGHT_CARD_BG, LIGHT_DIVIDER, LIGHT_SUBTEXT, LIGHT_TEXT, MAUVE, PEACH, Router,
     SURFACE0, SURFACE1, TEAL, TEXT, YELLOW,
 };
 

@@ -11,7 +11,7 @@ use std::time::Duration;
 use gpui::{div, img, prelude::*, px, rgb};
 
 use super::{
-    Router, LIGHT_CARD_BG, LIGHT_SUBTEXT, LIGHT_TEXT, RED, SUBTEXT, SURFACE0, SURFACE1, TEXT,
+    LIGHT_CARD_BG, LIGHT_SUBTEXT, LIGHT_TEXT, RED, Router, SUBTEXT, SURFACE0, SURFACE1, TEXT,
 };
 
 /// Pull distance (px) to trigger refresh.

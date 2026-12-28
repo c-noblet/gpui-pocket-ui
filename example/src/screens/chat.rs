@@ -3,7 +3,7 @@
 //! iMessage-style chat screen with bubbles, reactions, images, timestamps,
 //! and a working text input composer bar.
 
-use gpui::{div, prelude::*, px, rgb, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent};
+use gpui::{MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, div, prelude::*, px, rgb};
 use gpui_mobile::KeyboardType;
 use std::cell::RefCell;
 

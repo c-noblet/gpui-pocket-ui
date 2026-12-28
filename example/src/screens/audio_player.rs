@@ -10,7 +10,7 @@ use gpui_mobile::packages::audio::{AudioPlayer, LoopMode, PlayerState};
 use gpui_mobile::packages::media_session;
 
 use super::{
-    Router, BLUE, GREEN, LIGHT_CARD_BG, LIGHT_SUBTEXT, LIGHT_TEXT, MAUVE, RED, SUBTEXT, SURFACE0,
+    BLUE, GREEN, LIGHT_CARD_BG, LIGHT_SUBTEXT, LIGHT_TEXT, MAUVE, RED, Router, SUBTEXT, SURFACE0,
     TEXT, YELLOW,
 };
 

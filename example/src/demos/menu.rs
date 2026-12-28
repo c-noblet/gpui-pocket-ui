@@ -5,11 +5,11 @@
 //! Provides a menu to select between different demo views.
 
 use super::{
-    AnimationPlayground, ShaderShowcase, BACKGROUND, BLUE, MAUVE, OVERLAY, SUBTEXT, SURFACE, TEXT,
+    AnimationPlayground, BACKGROUND, BLUE, MAUVE, OVERLAY, SUBTEXT, SURFACE, ShaderShowcase, TEXT,
 };
 use gpui::{
-    div, hsla, point, prelude::*, px, rgb, size, App, Bounds, Context, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Render, Window,
+    App, Bounds, Context, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Render,
+    Window, div, hsla, point, prelude::*, px, rgb, size,
 };
 
 /// Which demo is currently active

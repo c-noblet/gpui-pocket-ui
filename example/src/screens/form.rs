@@ -3,12 +3,12 @@
 //! Form example screen — demonstrates Material Design 3 input components
 //! composed into a realistic form layout with interactive state.
 
-use gpui::{div, prelude::*, px, rgb, Context, MouseDownEvent};
+use gpui::{Context, MouseDownEvent, div, prelude::*, px, rgb};
+use gpui_mobile::KeyboardType;
 use gpui_mobile::components::material::{
     Card, Checkbox, CircularProgressIndicator, FilledButton, MaterialTheme, OutlinedButton, Radio,
     RadioGroup, Slider, Switch, TextButton, TextField, TextInput,
 };
-use gpui_mobile::KeyboardType;
 use std::cell::RefCell;
 
 use super::Router;

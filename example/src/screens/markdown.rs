@@ -2,8 +2,8 @@
 
 //! GPUI Kit's Markdown TextView rendered by the native mobile platform.
 
-use gpui_kit::component::{text::TextView, ActiveTheme};
-use gpui_kit::{div, prelude::*, App};
+use gpui_kit::component::{ActiveTheme, text::TextView};
+use gpui_kit::{App, div, prelude::*};
 
 const MARKDOWN: &str = include_str!("markdown.md");
 

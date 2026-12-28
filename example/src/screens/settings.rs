@@ -5,11 +5,11 @@
 //! This screen demonstrates interactive toggles and controls that mutate shared
 //! state on the `Router` and trigger re-renders via `cx.notify()`.
 
-use gpui::{div, prelude::*, px, rgb, App, MouseDownEvent, Window};
+use gpui::{App, MouseDownEvent, Window, div, prelude::*, px, rgb};
 
 use super::{
-    Router, BLUE, GREEN, LIGHT_CARD_BG, LIGHT_DIVIDER, LIGHT_SUBTEXT, LIGHT_TEXT, MANTLE, MAUVE,
-    PEACH, RED, SURFACE0, SURFACE1, TEXT, YELLOW,
+    BLUE, GREEN, LIGHT_CARD_BG, LIGHT_DIVIDER, LIGHT_SUBTEXT, LIGHT_TEXT, MANTLE, MAUVE, PEACH,
+    RED, Router, SURFACE0, SURFACE1, TEXT, YELLOW,
 };
 
 /// Render the Settings screen content area.

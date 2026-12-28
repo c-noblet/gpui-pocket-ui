@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Material Design 3 Color Theme System
 //!
 //! Provides a comprehensive MD3 color token system with light and dark
@@ -293,11 +295,7 @@ impl MaterialTheme {
     /// Convenience constructor — returns [`dark`](Self::dark) or
     /// [`light`](Self::light) based on the boolean flag.
     pub fn from_appearance(dark: bool) -> Self {
-        if dark {
-            Self::dark()
-        } else {
-            Self::light()
-        }
+        if dark { Self::dark() } else { Self::light() }
     }
 
     // ── Elevation helpers ────────────────────────────────────────────

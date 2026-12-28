@@ -10,9 +10,9 @@
 use std::cell::RefCell;
 use std::time::Duration;
 
-use gpui::{div, img, prelude::*, px, rgb, Animation, AnimationExt};
+use gpui::{Animation, AnimationExt, div, img, prelude::*, px, rgb};
 
-use super::{Router, BLUE, GREEN, LIGHT_CARD_BG, LIGHT_TEXT, RED, SURFACE0, TEXT, YELLOW};
+use super::{BLUE, GREEN, LIGHT_CARD_BG, LIGHT_TEXT, RED, Router, SURFACE0, TEXT, YELLOW};
 
 /// Swipe distance threshold (in px) to trigger card dismissal.
 const SWIPE_THRESHOLD: f32 = 100.0;

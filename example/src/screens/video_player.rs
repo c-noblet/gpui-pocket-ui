@@ -11,7 +11,7 @@ use gpui_mobile::packages::media_session;
 use gpui_mobile::packages::video_player::VideoPlayer;
 
 use super::{
-    Router, BLUE, GREEN, LIGHT_CARD_BG, LIGHT_SUBTEXT, LIGHT_TEXT, MAUVE, RED, SUBTEXT, SURFACE0,
+    BLUE, GREEN, LIGHT_CARD_BG, LIGHT_SUBTEXT, LIGHT_TEXT, MAUVE, RED, Router, SUBTEXT, SURFACE0,
     TEXT, YELLOW,
 };
 

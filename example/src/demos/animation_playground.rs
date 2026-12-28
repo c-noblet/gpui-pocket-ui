@@ -7,10 +7,10 @@
 //! - Balls have trails and particle effects
 //! - Demonstrates smooth 60fps rendering
 
-use super::{back_button, random_color, BACKGROUND, TEXT};
+use super::{BACKGROUND, TEXT, back_button, random_color};
 use gpui::{
-    canvas, div, fill, hsla, point, prelude::*, px, rgb, size, App, Bounds, Hsla, MouseButton,
-    MouseDownEvent, MouseUpEvent, Pixels, Point, Window,
+    App, Bounds, Hsla, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point, Window, canvas,
+    div, fill, hsla, point, prelude::*, px, rgb, size,
 };
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};

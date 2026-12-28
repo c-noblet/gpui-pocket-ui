@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Cross-platform GPUI example app.
 //!
 //! This crate provides a multi-screen GPUI demo app that runs on both
@@ -63,7 +65,7 @@ pub mod demos;
 pub mod screens;
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use gpui::{prelude::*, App, WindowOptions};
+use gpui::{App, WindowOptions, prelude::*};
 
 #[cfg(target_os = "android")]
 use gpui::Application;

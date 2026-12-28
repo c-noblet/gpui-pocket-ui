@@ -14,7 +14,7 @@ use gpui_mobile::components::{
     glass, material, shared,
 };
 
-use super::{Router, BLUE, GREEN, MAUVE};
+use super::{BLUE, GREEN, MAUVE, Router};
 
 // ── Public render entry points ───────────────────────────────────────────────
 

@@ -33,11 +33,11 @@ pub mod webview_browser;
 
 use crate::demos::{AnimationPlayground, ShaderShowcase};
 use gpui::{
-    div, point, prelude::*, px, rgb, size, Bounds, Context, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, SharedString, Window,
+    Bounds, Context, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, SharedString,
+    Window, div, point, prelude::*, px, rgb, size,
 };
 use gpui_mobile::components::material::{MaterialTheme, NavigationBarBuilder, TopAppBar};
-use gpui_mobile::{set_system_chrome, StatusBarContentStyle, SystemChromeStyle};
+use gpui_mobile::{StatusBarContentStyle, SystemChromeStyle, set_system_chrome};
 
 // ── Screen enum ──────────────────────────────────────────────────────────────
 
@@ -278,7 +278,10 @@ impl Router {
                     let insets = win.safe_area_insets_logical();
                     log::info!(
                         "Router: safe area insets (logical px): top={:.1} bottom={:.1} left={:.1} right={:.1}",
-                        insets.top, insets.bottom, insets.left, insets.right,
+                        insets.top,
+                        insets.bottom,
+                        insets.left,
+                        insets.right,
                     );
                     return SafeArea {
                         top: insets.top,

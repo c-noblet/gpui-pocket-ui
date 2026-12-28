@@ -10,8 +10,8 @@
 
 use super::back_button;
 use gpui::{
-    canvas, div, fill, hsla, linear_color_stop, linear_gradient, point, prelude::*, px, size, App,
-    Bounds, ColorSpace, Hsla, Pixels, Point, Window,
+    App, Bounds, ColorSpace, Hsla, Pixels, Point, Window, canvas, div, fill, hsla,
+    linear_color_stop, linear_gradient, point, prelude::*, px, size,
 };
 use std::time::{Duration, Instant};
 

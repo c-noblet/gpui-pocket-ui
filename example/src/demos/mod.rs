@@ -17,7 +17,7 @@ mod menu;
 mod shader_showcase;
 
 pub use animation_playground::AnimationPlayground;
-pub use menu::{back_button, DemoApp};
+pub use menu::{DemoApp, back_button};
 pub use shader_showcase::ShaderShowcase;
 
 // Color palette — Google Material theme (shared across demos)

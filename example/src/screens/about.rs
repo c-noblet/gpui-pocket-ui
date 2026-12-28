@@ -8,8 +8,8 @@
 use gpui::{div, prelude::*, px, rgb};
 
 use super::{
-    Router, BLUE, GREEN, LIGHT_CARD_BG, LIGHT_DIVIDER, LIGHT_SUBTEXT, LIGHT_TEXT, MANTLE, MAUVE,
-    PEACH, SURFACE0, SURFACE1, TEAL, TEXT, YELLOW,
+    BLUE, GREEN, LIGHT_CARD_BG, LIGHT_DIVIDER, LIGHT_SUBTEXT, LIGHT_TEXT, MANTLE, MAUVE, PEACH,
+    Router, SURFACE0, SURFACE1, TEAL, TEXT, YELLOW,
 };
 
 /// Render the About screen content area.

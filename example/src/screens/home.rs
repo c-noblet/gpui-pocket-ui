@@ -5,8 +5,8 @@
 use gpui::{div, prelude::*, px, rgb};
 
 use super::{
-    Router, Screen, BLUE, GREEN, LAVENDER, LIGHT_CARD_BG, LIGHT_SUBTEXT, LIGHT_TEXT, MAUVE, PEACH,
-    RED, SKY, SURFACE0, TEAL, TEXT, YELLOW,
+    BLUE, GREEN, LAVENDER, LIGHT_CARD_BG, LIGHT_SUBTEXT, LIGHT_TEXT, MAUVE, PEACH, RED, Router,
+    SKY, SURFACE0, Screen, TEAL, TEXT, YELLOW,
 };
 
 /// Render the Home screen content area.

@@ -1,13 +1,15 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! A local chat interaction demo; no model service or credentials are required.
 use gpui::{prelude::*, *};
 use gpui_kit::component::{
+    ActiveTheme, Disableable, Icon, Sizable, StyledExt,
     bubble::{Bubble, BubbleVariant},
     button::{Button, ButtonCustomVariant, ButtonVariants},
     input::{Input, InputEvent, InputState},
     marker::{Marker, MarkerContent, MarkerLoadingStyle},
     message::{Message, MessageAlignment, MessageContent, MessageFooter},
     text::{TextView, TextViewStyle},
-    ActiveTheme, Disableable, Icon, Sizable, StyledExt,
 };
 
 const EXAMPLE: &str = include_str!("assistant.md");
