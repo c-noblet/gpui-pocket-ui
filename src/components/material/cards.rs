@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Material card components — elevated and outlined variants.
 //!
 //! Cards contain content and actions about a single subject. Material
@@ -33,6 +35,7 @@ use super::surface::surface;
 ///
 /// let showcase = material::cards(true); // dark mode
 /// ```
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn cards(dark: bool) -> impl IntoElement {
     let on_surface = if dark { 0xe6e1e5_u32 } else { 0x1c1b1f };
     let on_surface_variant = if dark { 0xcac4d0_u32 } else { 0x49454f };

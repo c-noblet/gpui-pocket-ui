@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Animation Playground demo - bouncing balls with physics and particle effects.
 //!
 //! This demo showcases GPUI's animation and rendering capabilities on mobile:
@@ -130,6 +132,7 @@ impl Particle {
 }
 
 /// Animation Playground demo view
+#[expect(missing_docs, reason = "baseline")]
 pub struct AnimationPlayground {
     balls: Vec<Ball>,
     particles: Vec<Particle>,
@@ -141,6 +144,7 @@ pub struct AnimationPlayground {
 }
 
 impl AnimationPlayground {
+    #[expect(clippy::new_without_default, missing_docs, reason = "baseline")]
     pub fn new() -> Self {
         Self {
             balls: Vec::new(),
@@ -156,6 +160,7 @@ impl AnimationPlayground {
         }
     }
 
+    #[expect(clippy::arithmetic_side_effects, missing_docs, reason = "baseline")]
     pub fn spawn_ball(&mut self, position: Point<f32>, velocity: Point<f32>) {
         if self.balls.len() >= MAX_BALLS {
             self.balls.remove(0);
@@ -165,6 +170,7 @@ impl AnimationPlayground {
         self.balls.push(ball);
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn spawn_particles(&mut self, position: Point<f32>, color: Hsla) {
         let angle_step = std::f32::consts::PI * 2.0 / PARTICLE_COUNT as f32;
         for i in 0..PARTICLE_COUNT {
@@ -204,6 +210,7 @@ impl AnimationPlayground {
         cx.notify();
     }
 
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     fn handle_touch_up(&mut self, event: &MouseUpEvent, cx: &mut gpui::Context<Self>) {
         let position = point(event.position.x.as_f32(), event.position.y.as_f32());
 
@@ -233,6 +240,12 @@ impl AnimationPlayground {
     ///
     /// This is the core rendering used by both the standalone `Render` impl
     /// and the Router (which provides its own TopAppBar chrome).
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::shadow_unrelated,
+        clippy::too_many_lines,
+        reason = "baseline"
+    )]
     pub fn render_content(&mut self, window: &mut Window) -> impl IntoElement {
         // Request continuous animation frame
         window.request_animation_frame();
@@ -363,6 +376,7 @@ impl AnimationPlayground {
             )
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn render_with_back_button<F>(
         &mut self,
         window: &mut Window,
@@ -384,6 +398,12 @@ impl AnimationPlayground {
 }
 
 impl gpui::Render for AnimationPlayground {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::shadow_unrelated,
+        clippy::too_many_lines,
+        reason = "baseline"
+    )]
     fn render(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
         // Request continuous animation frame
         window.request_animation_frame();
@@ -529,6 +549,7 @@ impl gpui::Render for AnimationPlayground {
 }
 
 /// Paint a filled circle
+#[expect(clippy::arithmetic_side_effects, reason = "baseline")]
 fn paint_circle(window: &mut Window, center: Point<Pixels>, radius: Pixels, color: Hsla) {
     let bounds = Bounds {
         origin: point(center.x - radius, center.y - radius),

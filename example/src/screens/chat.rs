@@ -189,6 +189,7 @@ const MESSAGES: &[ChatMessage] = &[
 
 /// All mutable state for the chat screen, stored in a thread-local.
 #[derive(Default)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct ChatState {
     pub compose_text: String,
     pub sent_messages: Vec<String>,
@@ -231,6 +232,7 @@ fn install_chat_keyboard_callback() {
     gpui_mobile::TEXT_INPUT_DIRTY.store(true, std::sync::atomic::Ordering::Release);
 }
 
+#[expect(clippy::drain_collect, clippy::excessive_nesting, reason = "baseline")]
 fn drain_chat_pending_text() {
     CHAT_STATE.with(|s| {
         let mut state = s.borrow_mut();
@@ -271,6 +273,7 @@ fn drain_chat_pending_text() {
 
 // ── Render ──────────────────────────────────────────────────────────────────
 
+#[expect(clippy::too_many_lines, missing_docs, reason = "baseline")]
 pub fn render(router: &Router, cx: &mut gpui::Context<Router>) -> impl IntoElement {
     drain_chat_pending_text();
 
@@ -361,6 +364,11 @@ pub fn render(router: &Router, cx: &mut gpui::Context<Router>) -> impl IntoEleme
         })
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::too_many_lines,
+    reason = "baseline"
+)]
 fn render_messages(
     dark: bool,
     sent_messages: &[String],
@@ -459,6 +467,13 @@ fn timestamp_label(time: &str) -> impl IntoElement {
 
 // ── Interactive bubble (static messages) ────────────────────────────────────
 
+#[expect(
+    clippy::manual_clamp,
+    clippy::too_many_arguments,
+    clippy::too_many_lines,
+    clippy::unwrap_used,
+    reason = "baseline"
+)]
 fn render_bubble_interactive(
     msg: &ChatMessage,
     idx: usize,
@@ -691,6 +706,12 @@ fn render_bubble_interactive(
 
 // ── Interactive sent bubble (user-composed messages) ────────────────────────
 
+#[expect(
+    clippy::manual_clamp,
+    clippy::too_many_lines,
+    clippy::unwrap_used,
+    reason = "baseline"
+)]
 fn render_sent_bubble_interactive(
     text: &str,
     idx: usize,
@@ -817,6 +838,11 @@ fn render_sent_bubble_interactive(
 
 // ── Reaction picker bar ─────────────────────────────────────────────────────
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::excessive_nesting,
+    reason = "baseline"
+)]
 fn render_reaction_picker(
     msg_idx: usize,
     is_me: bool,
@@ -953,6 +979,7 @@ fn reaction_pill(emoji: &str, count: u8, bg: u32) -> impl IntoElement {
 
 // ── Plus action menu ─────────────────────────────────────────────────────
 
+#[expect(clippy::too_many_lines, reason = "baseline")]
 fn render_plus_menu(dark: bool, cx: &mut gpui::Context<Router>) -> impl IntoElement {
     let menu_bg = if dark {
         COMPOSER_BG_DARK
@@ -1019,6 +1046,7 @@ fn render_plus_menu(dark: bool, cx: &mut gpui::Context<Router>) -> impl IntoElem
         }))
 }
 
+#[expect(clippy::excessive_nesting, clippy::too_many_lines, reason = "baseline")]
 fn render_composer(
     dark: bool,
     compose_text: &str,

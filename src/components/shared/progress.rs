@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Shared progress bar components — labelled progress bar tracks.
 //!
 //! Progress bars visualise the completion status of a task or metric.
@@ -53,6 +55,11 @@ const YELLOW: u32 = 0xf9e2af;
 ///     "Storage", 0.72, 0x89b4fa, 0x45475a, 0xcdd6f4, 0xa6adc8,
 /// );
 /// ```
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "baseline"
+)]
 pub fn progress_row(
     label: &str,
     progress: f32,

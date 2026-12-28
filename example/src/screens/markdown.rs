@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! GPUI Kit's Markdown TextView rendered by the native mobile platform.
 
 use gpui_kit::component::{text::TextView, ActiveTheme};
@@ -5,6 +7,7 @@ use gpui_kit::{div, prelude::*, App};
 
 const MARKDOWN: &str = include_str!("markdown.md");
 
+#[expect(missing_docs, reason = "baseline")]
 pub fn render(cx: &App) -> impl IntoElement {
     div()
         .w_full()
@@ -21,6 +24,7 @@ pub fn render(cx: &App) -> impl IntoElement {
 
 // Serve the example image from the binary so screenshots also work offline.
 // Markdown still exercises the normal URI image loader and image layout.
+#[expect(missing_docs, reason = "baseline")]
 pub fn init(cx: &mut App) {
     cx.set_http_client(std::sync::Arc::new(DemoImageClient(cx.http_client())));
 }
@@ -36,6 +40,7 @@ impl gpui::http_client::HttpClient for DemoImageClient {
         self.0.proxy()
     }
 
+    #[expect(clippy::cmp_owned, reason = "baseline")]
     fn send(
         &self,
         request: gpui::http_client::Request<gpui::http_client::AsyncBody>,

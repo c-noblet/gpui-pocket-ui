@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Text field data model with cursor position and selection support.
 //!
 //! `TextField` wraps a `String` with cursor and selection state, providing
@@ -33,6 +35,7 @@ impl TextField {
 
     /// Insert text at the cursor position. If there is a selection, it is
     /// replaced by the inserted text.
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     pub fn insert_at_cursor(&mut self, s: &str) {
         if let Some((min, max)) = self.normalized_selection() {
             // Replace selection
@@ -98,6 +101,11 @@ impl TextField {
     ///
     /// `x` is the tap position relative to the input field's left edge.
     /// `avg_char_width` is the approximate width of one character in pixels.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "baseline"
+    )]
     pub fn set_cursor_from_x(&mut self, x: f32, text_start_x: f32, avg_char_width: f32) {
         self.selection = None;
         if avg_char_width <= 0.0 {
@@ -140,6 +148,7 @@ impl TextField {
     // ── Internal helpers ────────────────────────────────────────────────
 
     /// Snap a byte offset to the nearest valid char boundary (rounding down).
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     fn snap_to_char_boundary(&self, offset: usize) -> usize {
         let offset = offset.min(self.text.len());
         let mut i = offset;
@@ -150,6 +159,7 @@ impl TextField {
     }
 
     /// Find the byte offset of the previous character boundary.
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     fn prev_char_boundary(&self, offset: usize) -> usize {
         let mut i = offset.saturating_sub(1);
         while i > 0 && !self.text.is_char_boundary(i) {
@@ -159,6 +169,7 @@ impl TextField {
     }
 
     /// Find the byte offset of the next character boundary.
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     fn next_char_boundary(&self, offset: usize) -> usize {
         let mut i = offset + 1;
         while i < self.text.len() && !self.text.is_char_boundary(i) {

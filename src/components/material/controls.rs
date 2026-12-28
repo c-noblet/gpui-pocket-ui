@@ -1,4 +1,6 @@
-#![allow(unused_imports)]
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
+#![allow(unused_imports, reason = "baseline")]
 //! Material Design 3 Form Control components.
 //!
 //! This module provides interactive form controls following the MD3 specification:
@@ -221,6 +223,7 @@ impl Checkbox {
 impl IntoElement for Checkbox {
     type Element = <gpui::Stateful<gpui::Div> as IntoElement>::Element;
 
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
         let is_filled = self.state != CheckboxState::Unchecked;
@@ -389,6 +392,7 @@ impl Radio {
 impl IntoElement for Radio {
     type Element = <gpui::Stateful<gpui::Div> as IntoElement>::Element;
 
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
 
@@ -573,6 +577,7 @@ impl Switch {
 impl IntoElement for Switch {
     type Element = <gpui::Stateful<gpui::Div> as IntoElement>::Element;
 
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
         let has_icon = self.icon_on.is_some() || self.icon_off.is_some();
@@ -818,6 +823,11 @@ impl Slider {
 impl IntoElement for Slider {
     type Element = <gpui::Stateful<gpui::Div> as IntoElement>::Element;
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::too_many_lines,
+        reason = "baseline"
+    )]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
 
@@ -1097,6 +1107,11 @@ impl RangeSlider {
 impl IntoElement for RangeSlider {
     type Element = <gpui::Stateful<gpui::Div> as IntoElement>::Element;
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::too_many_lines,
+        reason = "baseline"
+    )]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
 
@@ -1328,6 +1343,7 @@ impl IntoElement for RadioGroup {
 ///
 /// let demo = controls::controls_demo(true); // dark mode
 /// ```
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn controls_demo(dark: bool) -> impl IntoElement {
     let theme = MaterialTheme::from_appearance(dark);
 

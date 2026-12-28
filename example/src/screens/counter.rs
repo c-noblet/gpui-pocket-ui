@@ -16,6 +16,11 @@ use super::{
 ///
 /// Takes a mutable reference to the `Router` (for `cx.listener` closures that
 /// mutate `tap_count`) and the GPUI context.
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::too_many_lines,
+    reason = "baseline"
+)]
 pub fn render(router: &Router, cx: &mut gpui::Context<Router>) -> impl IntoElement {
     let tap_count = router.tap_count;
     let dark_mode = router.dark_mode;

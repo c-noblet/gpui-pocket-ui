@@ -16,11 +16,13 @@ use super::{Router, BLUE, GREEN, LIGHT_CARD_BG, LIGHT_TEXT, RED, SURFACE0, SURFA
 const APP_BAR_HEIGHT: f32 = 56.0;
 
 /// Thread-local state for the in-app WebView, decoupled from Router.
+#[expect(missing_docs, reason = "baseline")]
 pub struct WebViewState {
     pub url: String,
     pub handle: Option<gpui_mobile::packages::webview::WebViewHandle>,
 }
 
+#[expect(clippy::derivable_impls, reason = "baseline")]
 impl Default for WebViewState {
     fn default() -> Self {
         Self {
@@ -49,6 +51,12 @@ pub fn dismiss_webview() -> bool {
     })
 }
 
+#[expect(
+    clippy::field_reassign_with_default,
+    clippy::too_many_lines,
+    missing_docs,
+    reason = "baseline"
+)]
 pub fn render(router: &Router, cx: &mut gpui::Context<Router>) -> impl IntoElement {
     let dark = router.dark_mode;
     let text_color = if dark { TEXT } else { LIGHT_TEXT };
@@ -239,6 +247,7 @@ fn toolbar_btn(
         .on_mouse_down(gpui::MouseButton::Left, handler)
 }
 
+#[expect(clippy::field_reassign_with_default, reason = "baseline")]
 fn open_url_btn(
     label: &str,
     url: &'static str,

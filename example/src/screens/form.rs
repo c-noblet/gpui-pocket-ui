@@ -15,6 +15,7 @@ use super::Router;
 
 /// Mutable state backing the Material Form demo screen.
 #[derive(Debug, Clone)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct FormState {
     pub notifications: bool,
     pub auto_update: bool,
@@ -52,6 +53,7 @@ impl Default for FormState {
 }
 
 /// All mutable state for the form screen, stored in a thread-local.
+#[expect(missing_docs, reason = "baseline")]
 pub struct FormScreenState {
     pub form: FormState,
     /// Y coordinate where the pull gesture started (None if not pulling).
@@ -78,12 +80,15 @@ thread_local! {
 
     /// Pending text from the software keyboard, accumulated between frames.
     /// Each entry is a string fragment (or "\x08" for backspace, "\x1b[D" etc. for cursor).
+    #[expect(clippy::missing_const_for_thread_local, reason = "baseline")]
     static PENDING_TEXT: RefCell<Vec<String>> = RefCell::new(Vec::new());
 
     /// Which field was tapped (set by on_tap_notify, consumed in drain_pending_text).
+    #[expect(clippy::missing_const_for_thread_local, reason = "baseline")]
     static TAPPED_FIELD: RefCell<Option<u8>> = RefCell::new(None);
 
     /// X coordinate of the last tap on a text field (for cursor positioning).
+    #[expect(clippy::missing_const_for_thread_local, reason = "baseline")]
     static TAPPED_X: RefCell<Option<f32>> = RefCell::new(None);
 }
 
@@ -195,6 +200,7 @@ pub fn drain_pending_text() {
 }
 
 /// Render the Material Form example screen with interactive controls.
+#[expect(clippy::shadow_unrelated, clippy::too_many_lines, reason = "baseline")]
 pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
     log::info!("Form: render() called");
     // Drain any pending keyboard input into the focused field.

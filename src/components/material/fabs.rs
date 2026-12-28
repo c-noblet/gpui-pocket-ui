@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Material floating action button (FAB) components.
 //!
 //! Floating action buttons represent the primary action of a screen.
@@ -30,6 +32,7 @@ use gpui::{div, prelude::*, px, rgb};
 ///
 /// let fab_row = material::fabs(true); // dark mode
 /// ```
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn fabs(dark: bool) -> impl IntoElement {
     let md_primary_container = if dark { 0x4f378b_u32 } else { 0xeaddff };
     let md_on_primary_container = if dark { 0xeaddff_u32 } else { 0x21005e };

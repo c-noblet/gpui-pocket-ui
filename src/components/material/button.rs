@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Material Design 3 Button components.
 //!
 //! MD3 defines six button types, each with a distinct level of visual emphasis:
@@ -813,6 +815,7 @@ impl IconButton {
 impl IntoElement for IconButton {
     type Element = <Stateful<gpui::Div> as IntoElement>::Element;
 
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
         let radius = self.size / 2.0;
@@ -1047,6 +1050,7 @@ pub fn buttons(dark: bool) -> impl IntoElement {
 ///
 /// let demo = button::button_demo(true); // dark mode
 /// ```
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn button_demo(dark: bool) -> impl IntoElement {
     let theme = MaterialTheme::from_appearance(dark);
 

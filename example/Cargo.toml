@@ -1,3 +1,5 @@
+# Modified by the shared fork (c-noblet/gpui-mobile).
+
 [package]
 name = "gpui-mobile-example"
 version = "0.1.0"
@@ -43,3 +45,34 @@ panic = "abort"
 [profile.dev]
 opt-level = 0
 debug = true
+
+# ── lints ───
+
+[lints.rust]
+# The crate talks to JNI, the NDK and Objective-C (CODING_STANDARDS.md).
+unsafe_code = "allow"
+missing_docs = "warn"
+unused_must_use = "deny"
+unreachable_pub = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+panic = "warn"
+todo = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+wildcard_enum_match_arm = "warn"
+match_wildcard_for_single_variants = "warn"
+cognitive_complexity = "warn"
+too_many_lines = "warn"
+excessive_nesting = "warn"
+allow_attributes_without_reason = "warn"
+too_many_arguments = "warn"
+shadow_unrelated = "warn"
+# Numeric-heavy or determinism-critical crates: keep these. Crates that compute in floats may relax them with a justified comment.
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
+cast_possible_wrap = "warn"
+arithmetic_side_effects = "warn"
+iter_over_hash_type = "warn"

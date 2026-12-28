@@ -121,6 +121,14 @@ const POSTS: &[FeedPost] = &[
     },
 ];
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::excessive_nesting,
+    clippy::shadow_unrelated,
+    clippy::too_many_lines,
+    missing_docs,
+    reason = "baseline"
+)]
 pub fn render(router: &Router, cx: &mut gpui::Context<Router>) -> impl IntoElement {
     let dark = router.dark_mode;
     let text_color = if dark { TEXT } else { LIGHT_TEXT };

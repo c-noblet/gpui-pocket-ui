@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Material Design 3 Menu components.
 //!
 //! Menus display a list of choices on a temporary surface. They appear
@@ -357,6 +359,7 @@ impl Menu {
 impl IntoElement for Menu {
     type Element = <Stateful<gpui::Div> as IntoElement>::Element;
 
+    #[expect(clippy::excessive_nesting, clippy::too_many_lines, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
 
@@ -589,7 +592,7 @@ impl IntoElement for Menu {
 ///     )
 ///     .open(self.menu_visible)
 /// ```
-#[allow(dead_code)]
+#[allow(dead_code, reason = "baseline")]
 pub struct MenuAnchor {
     theme: MaterialTheme,
     anchor: Option<AnyElement>,
@@ -674,6 +677,7 @@ impl IntoElement for MenuAnchor {
 
 /// Render a static (non-interactive) demo of menu variants for the
 /// component showcase gallery.
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn menu_demo(dark: bool) -> impl IntoElement {
     let theme = MaterialTheme::from_appearance(dark);
     let label_color = color(theme.on_surface_variant);

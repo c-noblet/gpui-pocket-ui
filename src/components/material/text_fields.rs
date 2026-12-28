@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Material text field components — outlined, filled, and error-state inputs.
 //!
 //! Text fields allow users to enter text into a UI. Material Design 3
@@ -29,6 +31,7 @@ use gpui::{div, prelude::*, px, rgb};
 ///
 /// let fields = material::text_fields(true); // dark mode
 /// ```
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn text_fields(dark: bool) -> impl IntoElement {
     let on_surface = if dark { 0xe6e1e5_u32 } else { 0x1c1b1f };
     let placeholder = if dark { 0x938f99_u32 } else { 0x79747e };

@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Shader Showcase demo - dynamic gradients and visual effects.
 //!
 //! This demo showcases GPUI's GPU rendering capabilities on mobile:
@@ -93,6 +95,7 @@ impl Ripple {
 }
 
 /// Shader Showcase demo view
+#[expect(missing_docs, reason = "baseline")]
 pub struct ShaderShowcase {
     start_time: Instant,
     pub touch_position: Option<Point<f32>>,
@@ -102,6 +105,7 @@ pub struct ShaderShowcase {
 }
 
 impl ShaderShowcase {
+    #[expect(clippy::new_without_default, missing_docs, reason = "baseline")]
     pub fn new() -> Self {
         // Create orbs at various positions
         let orbs = vec![
@@ -154,6 +158,7 @@ impl ShaderShowcase {
         (base + self.time() * 0.05) % 1.0
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn spawn_ripple(&mut self, position: Point<f32>) {
         if self.ripples.len() >= MAX_RIPPLES {
             self.ripples.remove(0);
@@ -166,6 +171,12 @@ impl ShaderShowcase {
     ///
     /// This is the core rendering used by both the standalone `DemoApp`
     /// and the Router (which provides its own TopAppBar chrome).
+    #[expect(
+        clippy::shadow_unrelated,
+        clippy::too_many_lines,
+        clippy::unwrap_used,
+        reason = "baseline"
+    )]
     pub fn render_content(&mut self, window: &mut Window) -> impl IntoElement {
         // Request continuous animation frame
         window.request_animation_frame();
@@ -291,6 +302,7 @@ impl ShaderShowcase {
             )
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn render_with_back_button<F>(
         &mut self,
         window: &mut Window,
@@ -312,6 +324,7 @@ impl ShaderShowcase {
 }
 
 /// Paint a filled circle
+#[expect(clippy::arithmetic_side_effects, reason = "baseline")]
 fn paint_circle(window: &mut Window, center: Point<Pixels>, radius: Pixels, color: Hsla) {
     let bounds = Bounds {
         origin: point(center.x - radius, center.y - radius),
@@ -321,6 +334,7 @@ fn paint_circle(window: &mut Window, center: Point<Pixels>, radius: Pixels, colo
 }
 
 /// Paint a ring (circle outline)
+#[expect(clippy::arithmetic_side_effects, reason = "baseline")]
 fn paint_ring(
     window: &mut Window,
     center: Point<Pixels>,

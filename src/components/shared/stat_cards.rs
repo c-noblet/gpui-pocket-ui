@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Shared stat card components — metric cards with title, value, and trend.
 //!
 //! Stat cards are compact dashboard-style elements that display a key
@@ -62,7 +64,7 @@ const TEAL: u32 = 0x94e2d5;
 ///     0x89b4fa, 0xa6e3a1, card_bg, text_color, sub_text,
 /// );
 /// ```
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "baseline")]
 pub fn stat_card(
     title: &str,
     value: &str,

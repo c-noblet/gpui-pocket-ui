@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Shared skeleton loader components — placeholder loading skeletons for
 //! cards, text blocks, and image + text layouts.
 //!
@@ -41,6 +43,7 @@ const SURFACE1: u32 = 0x45475a;
 ///
 /// let loaders = shared::skeleton_loaders(true); // dark mode
 /// ```
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn skeleton_loaders(dark: bool) -> impl IntoElement {
     let card_bg = if dark { SURFACE0 } else { 0xe6e9ef };
     let bone = if dark { SURFACE1 } else { 0xdce0e8 };

@@ -19,6 +19,7 @@ use super::{Router, BLUE, GREEN, MAUVE};
 // ── Public render entry points ───────────────────────────────────────────────
 
 /// Render the Apple Liquid Glass showcase screen.
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn render_apple_glass(router: &Router) -> impl IntoElement {
     let dark = router.dark_mode;
     let sub_text: u32 = if dark {
@@ -95,6 +96,7 @@ pub fn render_apple_glass(router: &Router) -> impl IntoElement {
 }
 
 /// Render the Material Design 3 showcase screen.
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn render_material(router: &Router) -> impl IntoElement {
     let dark = router.dark_mode;
     let sub_text: u32 = if dark {

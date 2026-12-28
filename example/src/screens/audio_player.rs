@@ -68,6 +68,7 @@ thread_local! {
     pub(crate) static AUDIO_STATE: RefCell<AudioState> = RefCell::new(AudioState::default());
 }
 
+#[expect(missing_docs, reason = "baseline")]
 pub fn reset_state() {
     AUDIO_STATE.with(|s| {
         let mut st = s.borrow_mut();
@@ -106,6 +107,14 @@ fn format_time(ms: u64) -> String {
     format!("{}:{:02}", mins, secs)
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::too_many_lines,
+    missing_docs,
+    reason = "baseline"
+)]
 pub fn render(router: &Router, cx: &mut gpui::Context<Router>) -> impl IntoElement {
     let dark = router.dark_mode;
     let text_color = if dark { TEXT } else { LIGHT_TEXT };
@@ -737,6 +746,11 @@ fn load_track(index: usize, cx: &mut gpui::Context<Router>) {
     cx.notify();
 }
 
+#[expect(
+    clippy::excessive_nesting,
+    clippy::shadow_unrelated,
+    reason = "baseline"
+)]
 fn start_position_polling(cx: &mut gpui::Context<Router>) {
     let already_polling = AUDIO_STATE.with(|s| s.borrow().polling);
     if already_polling {

@@ -1,5 +1,7 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Material Design 3 Card components.
-#![allow(unused_imports)]
+#![allow(unused_imports, reason = "baseline")]
 //!
 //! Cards contain content and actions about a single subject. MD3 defines
 //! three card variants:
@@ -630,6 +632,11 @@ impl CardBuilder {
     /// Build and return the card element.
     ///
     /// Consumes the builder.
+    #[expect(
+        clippy::cognitive_complexity,
+        clippy::too_many_lines,
+        reason = "baseline"
+    )]
     pub fn build(self) -> impl IntoElement {
         let t = self.theme;
         let has_header =
@@ -955,6 +962,7 @@ pub fn cards(dark: bool) -> impl IntoElement {
 ///
 /// let demo = card::card_demo(true); // dark mode
 /// ```
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn card_demo(dark: bool) -> impl IntoElement {
     let theme = MaterialTheme::from_appearance(dark);
 

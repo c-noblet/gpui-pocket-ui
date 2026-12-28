@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Material Design 3 Progress Indicator components.
 //!
 //! Progress indicators inform users about the status of ongoing processes,
@@ -210,6 +212,12 @@ impl LinearProgressIndicator {
 impl IntoElement for LinearProgressIndicator {
     type Element = <gpui::Div as IntoElement>::Element;
 
+    #[expect(
+        clippy::arithmetic_side_effects,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "baseline"
+    )]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
 
@@ -402,6 +410,12 @@ impl CircularProgressIndicator {
 impl IntoElement for CircularProgressIndicator {
     type Element = <gpui::Div as IntoElement>::Element;
 
+    #[expect(
+        clippy::arithmetic_side_effects,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "baseline"
+    )]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
 
@@ -502,6 +516,7 @@ pub fn progress_indicator_demo(dark: bool) -> impl IntoElement {
     progress_indicator_demo_inner(dark, 0.0)
 }
 
+#[expect(clippy::too_many_lines, reason = "baseline")]
 fn progress_indicator_demo_inner(dark: bool, time: f32) -> impl IntoElement {
     let theme = MaterialTheme::from_appearance(dark);
     let label_color = color(theme.on_surface_variant);

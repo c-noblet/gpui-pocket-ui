@@ -1,4 +1,6 @@
-#![allow(unused_imports)]
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
+#![allow(unused_imports, reason = "baseline")]
 //! Material Design 3 List & Miscellaneous components.
 //!
 //! This module provides several commonly-used MD3 components:
@@ -291,6 +293,7 @@ impl ListTile {
 impl IntoElement for ListTile {
     type Element = <gpui::Div as IntoElement>::Element;
 
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
 
@@ -770,6 +773,7 @@ impl Tooltip {
 impl IntoElement for Tooltip {
     type Element = <Stateful<gpui::Div> as IntoElement>::Element;
 
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
 
@@ -991,6 +995,11 @@ impl SegmentedButton {
 impl IntoElement for SegmentedButton {
     type Element = <Stateful<gpui::Div> as IntoElement>::Element;
 
+    #[expect(
+        clippy::arithmetic_side_effects,
+        clippy::too_many_lines,
+        reason = "baseline"
+    )]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
         let count = self.segments.len();
@@ -1240,6 +1249,7 @@ impl Chip {
 impl IntoElement for Chip {
     type Element = <Stateful<gpui::Div> as IntoElement>::Element;
 
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
 
@@ -1690,6 +1700,7 @@ impl ExpansionTile {
 impl IntoElement for ExpansionTile {
     type Element = <Stateful<gpui::Div> as IntoElement>::Element;
 
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
 
@@ -1863,6 +1874,7 @@ pub fn chips(dark: bool) -> impl IntoElement {
 ///
 /// let demo = list_tile::list_tile_demo(true); // dark mode
 /// ```
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn list_tile_demo(dark: bool) -> impl IntoElement {
     let theme = MaterialTheme::from_appearance(dark);
 

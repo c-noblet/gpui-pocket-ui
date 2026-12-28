@@ -43,6 +43,7 @@ use gpui_mobile::{set_system_chrome, StatusBarContentStyle, SystemChromeStyle};
 
 /// All navigable screens in the app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[expect(missing_docs, reason = "baseline")]
 pub enum Screen {
     #[default]
     Home,
@@ -142,26 +143,45 @@ impl Screen {
 
 // ── Colour palette (Google Material) ─────────────────────────────────────────
 
+#[expect(missing_docs, reason = "baseline")]
 pub const BASE: u32 = 0x121318; // Dark surface
+#[expect(missing_docs, reason = "baseline")]
 pub const SURFACE0: u32 = 0x1E1F25; // Dark surface container
+#[expect(missing_docs, reason = "baseline")]
 pub const SURFACE1: u32 = 0x282A2F; // Dark surface container high
+#[expect(missing_docs, reason = "baseline")]
 pub const TEXT: u32 = 0xE2E2E9; // Dark on-surface
+#[expect(missing_docs, reason = "baseline")]
 pub const SUBTEXT: u32 = 0xC4C6D0; // Dark on-surface-variant
+#[expect(missing_docs, reason = "baseline")]
 pub const BLUE: u32 = 0x4285F4; // Google Blue
+#[expect(missing_docs, reason = "baseline")]
 pub const GREEN: u32 = 0x34A853; // Google Green
+#[expect(missing_docs, reason = "baseline")]
 pub const RED: u32 = 0xEA4335; // Google Red
+#[expect(missing_docs, reason = "baseline")]
 pub const MAUVE: u32 = 0xA142F4; // Google Purple
+#[expect(missing_docs, reason = "baseline")]
 pub const YELLOW: u32 = 0xFBBC04; // Google Yellow
+#[expect(missing_docs, reason = "baseline")]
 pub const PEACH: u32 = 0xFA7B17; // Google Orange
+#[expect(missing_docs, reason = "baseline")]
 pub const TEAL: u32 = 0x24C1E0; // Google Teal
+#[expect(missing_docs, reason = "baseline")]
 pub const MANTLE: u32 = 0x0D0E13; // Dark surface container lowest
+#[expect(missing_docs, reason = "baseline")]
 pub const SKY: u32 = 0x4FC3F7; // Light Blue
+#[expect(missing_docs, reason = "baseline")]
 pub const LAVENDER: u32 = 0x7B8CF8; // Indigo light
 
 // Light mode equivalents (used inline in screen render functions).
+#[expect(missing_docs, reason = "baseline")]
 pub const LIGHT_TEXT: u32 = 0x1A1B20;
+#[expect(missing_docs, reason = "baseline")]
 pub const LIGHT_SUBTEXT: u32 = 0x44474F;
+#[expect(missing_docs, reason = "baseline")]
 pub const LIGHT_CARD_BG: u32 = 0xEDEDF4;
+#[expect(missing_docs, reason = "baseline")]
 pub const LIGHT_DIVIDER: u32 = 0xC4C6D0;
 
 // ── Safe area ────────────────────────────────────────────────────────────────
@@ -171,6 +191,7 @@ pub const LIGHT_DIVIDER: u32 = 0xC4C6D0;
 /// These represent the areas occupied by system UI (status bar, navigation
 /// bar, camera notch) that the app content should pad around.
 #[derive(Debug, Clone, Copy, Default)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct SafeArea {
     pub top: f32,
     pub bottom: f32,
@@ -182,6 +203,7 @@ pub struct SafeArea {
 
 /// Top-level view that owns navigation state and delegates rendering to the
 /// active screen.
+#[expect(missing_docs, reason = "baseline")]
 pub struct Router {
     pub current_screen: Screen,
     /// Shared state: a global tap counter (carried across screens for demo).
@@ -203,6 +225,7 @@ pub struct Router {
 }
 
 impl Router {
+    #[expect(clippy::new_without_default, missing_docs, reason = "baseline")]
     pub fn new() -> Self {
         Self::with_initial_screen(Screen::Home)
     }
@@ -287,11 +310,12 @@ impl Router {
             };
         }
 
-        #[allow(unreachable_code)]
+        #[allow(unreachable_code, reason = "baseline")]
         SafeArea::default()
     }
 
     /// Navigate to a new screen, pushing the current one onto the history stack.
+    #[expect(clippy::wildcard_enum_match_arm, reason = "baseline")]
     pub fn navigate_to(&mut self, screen: Screen) {
         if self.current_screen != screen {
             // Dismiss webview when leaving the browser screen
@@ -475,6 +499,7 @@ impl Router {
     /// Regular screens are wrapped in a scrollable container. Demo screens
     /// (Animations, Shaders) fill the remaining space with their own content
     /// and touch handlers.
+    #[expect(clippy::wildcard_enum_match_arm, reason = "baseline")]
     fn render_current_screen(
         &mut self,
         window: &mut Window,
@@ -655,6 +680,12 @@ impl Router {
     // ── Demo screen content (rendered below the TopAppBar) ────────────────────
 
     /// Render the Animations content area with touch handlers.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        clippy::excessive_nesting,
+        clippy::too_many_lines,
+        reason = "baseline"
+    )]
     fn render_animations_content(
         &mut self,
         window: &mut Window,

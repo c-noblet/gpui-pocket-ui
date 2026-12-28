@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Glass hero card component.
 //!
 //! A prominent card with a gradient mesh background and a frosted-glass
@@ -19,6 +21,7 @@ use gpui::{div, hsla, linear_color_stop, linear_gradient, prelude::*, px};
 ///
 /// let card = glass::hero_card(true); // dark mode
 /// ```
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn hero_card(dark: bool) -> impl IntoElement {
     let text_primary = if dark {
         hsla(0.0, 0.0, 1.0, 0.92)

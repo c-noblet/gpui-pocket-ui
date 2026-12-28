@@ -88,6 +88,7 @@ struct Profile {
 
 /// All mutable state for the swiper screen, stored in a thread-local.
 #[derive(Default)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct SwiperState {
     pub index: usize,
     pub drag_x: f32,
@@ -106,6 +107,14 @@ pub fn reset_state() {
     SWIPER_STATE.with(|s| *s.borrow_mut() = SwiperState::default());
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::excessive_nesting,
+    clippy::shadow_unrelated,
+    clippy::too_many_lines,
+    missing_docs,
+    reason = "baseline"
+)]
 pub fn render(router: &Router, cx: &mut gpui::Context<Router>) -> impl IntoElement {
     let dark = router.dark_mode;
     let text_color = if dark { TEXT } else { LIGHT_TEXT };

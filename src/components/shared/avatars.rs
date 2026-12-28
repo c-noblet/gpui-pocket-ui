@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Shared avatar components — circles with initials, status indicators,
 //! and stacked groups.
 //!
@@ -54,6 +56,7 @@ const SURFACE1: u32 = 0x45475a;
 ///
 /// let a = shared::avatar("AB", 0x89b4fa, 0x181825, px(40.0));
 /// ```
+#[expect(clippy::arithmetic_side_effects, reason = "baseline")]
 pub fn avatar(initials: &str, bg: u32, fg: u32, size: Pixels) -> impl IntoElement {
     div()
         .flex()

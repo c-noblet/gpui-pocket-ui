@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Material hero card component.
 //!
 //! A prominent card with a diagonal gradient background in green tones
@@ -21,6 +23,7 @@ use gpui::{div, hsla, linear_color_stop, linear_gradient, prelude::*, px};
 ///
 /// let card = material::hero_card(true); // dark mode
 /// ```
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn hero_card(dark: bool) -> impl IntoElement {
     let text_on_primary = hsla(0.0, 0.0, 1.0, 0.95);
 

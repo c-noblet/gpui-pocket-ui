@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Glass slider components — labelled slider tracks with thumbs.
 //!
 //! A set of slider controls inspired by the iOS Control Centre sliders.
@@ -53,6 +55,12 @@ const MAUVE: u32 = 0xcba6f7;
 ///     track_inactive_color, true,
 /// );
 /// ```
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::too_many_lines,
+    reason = "baseline"
+)]
 pub fn slider_row(
     label: &str,
     icon: &str,

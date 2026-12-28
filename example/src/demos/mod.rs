@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Interactive demo modules showcasing GPUI capabilities.
 //!
 //! These demos work on both iOS and Android and demonstrate GPUI's
@@ -19,23 +21,39 @@ pub use menu::{back_button, DemoApp};
 pub use shader_showcase::ShaderShowcase;
 
 // Color palette — Google Material theme (shared across demos)
+#[expect(missing_docs, reason = "baseline")]
 pub const BACKGROUND: u32 = 0x121318;
+#[expect(missing_docs, reason = "baseline")]
 pub const SURFACE: u32 = 0x1E1F25;
+#[expect(missing_docs, reason = "baseline")]
 pub const OVERLAY: u32 = 0x282A2F;
+#[expect(missing_docs, reason = "baseline")]
 pub const TEXT: u32 = 0xE2E2E9;
+#[expect(missing_docs, reason = "baseline")]
 pub const SUBTEXT: u32 = 0xC4C6D0;
+#[expect(missing_docs, reason = "baseline")]
 pub const RED: u32 = 0xEA4335;
+#[expect(missing_docs, reason = "baseline")]
 pub const GREEN: u32 = 0x34A853;
+#[expect(missing_docs, reason = "baseline")]
 pub const BLUE: u32 = 0x4285F4;
+#[expect(missing_docs, reason = "baseline")]
 pub const YELLOW: u32 = 0xFBBC04;
+#[expect(missing_docs, reason = "baseline")]
 pub const PINK: u32 = 0xF538A0;
+#[expect(missing_docs, reason = "baseline")]
 pub const MAUVE: u32 = 0xA142F4;
+#[expect(missing_docs, reason = "baseline")]
 pub const PEACH: u32 = 0xFA7B17;
+#[expect(missing_docs, reason = "baseline")]
 pub const TEAL: u32 = 0x24C1E0;
+#[expect(missing_docs, reason = "baseline")]
 pub const SKY: u32 = 0x4FC3F7;
+#[expect(missing_docs, reason = "baseline")]
 pub const LAVENDER: u32 = 0xb4befe;
 
 /// Get a colour from the vibrant palette, cycling by `seed`.
+#[expect(clippy::arithmetic_side_effects, reason = "baseline")]
 pub fn random_color(seed: usize) -> u32 {
     const COLORS: [u32; 10] = [
         RED, GREEN, BLUE, YELLOW, PINK, MAUVE, PEACH, TEAL, SKY, LAVENDER,

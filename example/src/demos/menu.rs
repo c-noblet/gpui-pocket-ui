@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Main menu for iOS demos.
 //!
 //! Provides a menu to select between different demo views.
@@ -12,6 +14,7 @@ use gpui::{
 
 /// Which demo is currently active
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[expect(unreachable_pub, reason = "baseline")]
 pub enum ActiveDemo {
     #[default]
     Menu,
@@ -27,6 +30,7 @@ pub struct DemoApp {
 }
 
 impl DemoApp {
+    #[expect(clippy::new_without_default, missing_docs, reason = "baseline")]
     pub fn new() -> Self {
         Self {
             active: ActiveDemo::Menu,
@@ -63,6 +67,7 @@ impl DemoApp {
         }
     }
 
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     fn handle_animation_touch_up(&mut self, event: &MouseUpEvent, cx: &mut Context<Self>) {
         if let Some(playground) = &mut self.animation_playground {
             let position = point(event.position.x.as_f32(), event.position.y.as_f32());
@@ -128,6 +133,7 @@ impl Render for DemoApp {
 }
 
 impl DemoApp {
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn render_menu(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
         div()
             .flex()

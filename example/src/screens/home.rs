@@ -13,6 +13,11 @@ use super::{
 ///
 /// Takes a reference to the `Router` for reading shared state and a mutable
 /// context for wiring up `cx.listener` navigation handlers on the nav cards.
+#[expect(
+    clippy::too_many_lines,
+    clippy::useless_borrows_in_formatting,
+    reason = "baseline"
+)]
 pub fn render(router: &Router, cx: &mut gpui::Context<Router>) -> impl IntoElement {
     let user_name = router.user_name.clone();
     let tap_count = router.tap_count;
@@ -347,6 +352,7 @@ fn stat_card(label: &str, value: &str, accent: u32, bg: u32, text_color: u32) ->
 ///
 /// Tapping the card triggers the provided `handler`, which should navigate
 /// to the target screen via `Router::navigate_to`.
+#[expect(clippy::too_many_arguments, reason = "baseline")]
 fn nav_card(
     icon: &str,
     title: &str,

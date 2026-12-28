@@ -1,4 +1,6 @@
-#![allow(unused_imports)]
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
+#![allow(unused_imports, reason = "baseline")]
 //! Material Design 3 Tab Bar component.
 //!
 //! Tabs organize content across different screens, data sets, and other
@@ -309,6 +311,7 @@ impl TabBar {
     }
 
     /// Build a single primary tab element.
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn build_primary_tab(
         theme: &MaterialTheme,
         index: usize,
@@ -599,6 +602,7 @@ impl IntoElement for TabBar {
 ///
 /// let demo = tab_bar::tab_bar_demo(true); // dark mode
 /// ```
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn tab_bar_demo(dark: bool) -> impl IntoElement {
     let theme = MaterialTheme::from_appearance(dark);
 

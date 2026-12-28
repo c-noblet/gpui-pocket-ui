@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Material Design 3 App Bar components.
 //!
 //! App bars display information and actions at the top or bottom of a screen.
@@ -52,7 +54,7 @@ pub enum TopAppBarVariant {
 // ── Icon entry ───────────────────────────────────────────────────────────────
 
 /// An icon button in the app bar (leading or trailing).
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, reason = "baseline")]
 struct AppBarIconEntry {
     /// Icon text — an emoji or short string.
     icon: String,
@@ -417,6 +419,7 @@ impl TopAppBar {
 impl IntoElement for TopAppBar {
     type Element = <gpui::Div as IntoElement>::Element;
 
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
         let bar_bg = if self.scrolled {
@@ -606,6 +609,7 @@ impl IntoElement for TopAppBar {
 ///
 /// let demo = app_bar::app_bar_demo(true); // dark mode
 /// ```
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn app_bar_demo(dark: bool) -> impl IntoElement {
     let theme = MaterialTheme::from_appearance(dark);
 

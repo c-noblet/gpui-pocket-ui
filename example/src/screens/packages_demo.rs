@@ -36,6 +36,14 @@ thread_local! {
 }
 
 /// Render the Packages demo screen.
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::excessive_nesting,
+    clippy::shadow_unrelated,
+    clippy::too_many_lines,
+    clippy::unwrap_used,
+    reason = "baseline"
+)]
 pub fn render(router: &Router, cx: &mut gpui::Context<Router>) -> impl IntoElement {
     let dark_mode = router.dark_mode;
     let text_color = if dark_mode { TEXT } else { LIGHT_TEXT };

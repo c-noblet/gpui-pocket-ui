@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Material navigation bar component — bottom navigation with icon + label items.
 //!
 //! The navigation bar provides access to primary destinations in an app.
@@ -41,7 +43,7 @@ use gpui::{div, prelude::*, px, rgb, AnyElement, MouseButton, MouseDownEvent, Wi
 /// Each item has an icon, a label, an active flag, and an on-click handler.
 /// The handler signature matches what GPUI's `on_mouse_down` expects, so
 /// you can use `cx.listener(...)` directly.
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, reason = "baseline")]
 struct NavigationItemEntry {
     /// Icon text — an emoji or short string displayed above the label.
     icon: String,

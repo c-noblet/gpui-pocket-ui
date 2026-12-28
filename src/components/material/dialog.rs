@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Material Design 3 Dialog components.
 //!
 //! Dialogs inform users about a task and can contain critical information,
@@ -232,6 +234,7 @@ impl BasicDialog {
 impl IntoElement for BasicDialog {
     type Element = <Stateful<gpui::Div> as IntoElement>::Element;
 
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
 
@@ -485,6 +488,7 @@ impl FullScreenDialog {
 impl IntoElement for FullScreenDialog {
     type Element = <Stateful<gpui::Div> as IntoElement>::Element;
 
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
 
@@ -702,6 +706,7 @@ impl SimpleDialog {
 impl IntoElement for SimpleDialog {
     type Element = <Stateful<gpui::Div> as IntoElement>::Element;
 
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
 
@@ -832,6 +837,7 @@ impl IntoElement for SimpleDialog {
 ///
 /// Used in the component showcase gallery. Items do not have functional
 /// handlers — they only demonstrate the visual layout.
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn dialog_demo(dark: bool) -> impl IntoElement {
     let theme = MaterialTheme::from_appearance(dark);
 

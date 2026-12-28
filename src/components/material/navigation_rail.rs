@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Material Design 3 Navigation Rail component.
 //!
 //! A navigation rail provides access to primary destinations in an app
@@ -310,6 +312,7 @@ impl NavigationRail {
     }
 
     /// Build a single rail item element.
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn build_item(
         theme: &MaterialTheme,
         index: usize,
@@ -426,6 +429,7 @@ impl NavigationRail {
 impl IntoElement for NavigationRail {
     type Element = <gpui::Div as IntoElement>::Element;
 
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
         let rail_width = if self.compact {
@@ -543,6 +547,7 @@ impl IntoElement for NavigationRail {
 ///
 /// let demo = navigation_rail::navigation_rail_demo(true); // dark mode
 /// ```
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn navigation_rail_demo(dark: bool) -> impl IntoElement {
     let theme = MaterialTheme::from_appearance(dark);
 

@@ -1,6 +1,8 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Material Design 3 Navigation Drawer component.
 //!
-#![allow(unused_imports)]
+#![allow(unused_imports, reason = "baseline")]
 //! Navigation drawers provide access to destinations and app functionality,
 //! such as switching accounts. They can either be permanently on-screen
 //! (standard drawer) or controlled by a navigation menu icon (modal drawer).
@@ -197,6 +199,7 @@ impl NavigationDrawer {
     ///
     /// The `on_click` handler matches GPUI's `on_mouse_down` signature,
     /// so `cx.listener(...)` can be used directly.
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     pub fn item(
         mut self,
         icon: impl Into<String>,
@@ -220,6 +223,7 @@ impl NavigationDrawer {
     ///
     /// - `badge` = `""` → dot badge
     /// - `badge` = `"3"`, `"99+"` etc. → text badge pill
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     pub fn item_with_badge(
         mut self,
         icon: impl Into<String>,
@@ -241,6 +245,7 @@ impl NavigationDrawer {
     }
 
     /// Add a destination item with trailing text (e.g. an unread count).
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     pub fn item_with_trailing(
         mut self,
         icon: impl Into<String>,
@@ -270,6 +275,7 @@ impl NavigationDrawer {
     // ── Internal builder helpers ──────────────────────────────────────
 
     /// Build a single drawer item element.
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn build_item(theme: &MaterialTheme, index: usize, entry: DrawerItemEntry) -> AnyElement {
         let active_bg = theme.secondary_container;
         let active_fg = theme.on_secondary_container;
@@ -394,6 +400,7 @@ impl NavigationDrawer {
 impl IntoElement for NavigationDrawer {
     type Element = <gpui::Stateful<gpui::Div> as IntoElement>::Element;
 
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
 
@@ -490,7 +497,7 @@ impl IntoElement for NavigationDrawer {
 ///         cx.notify();
 ///     }))
 /// ```
-#[allow(dead_code)]
+#[allow(dead_code, reason = "baseline")]
 pub struct ModalNavigationDrawer {
     theme: MaterialTheme,
     drawer: Option<NavigationDrawer>,
@@ -590,6 +597,7 @@ impl IntoElement for ModalNavigationDrawer {
 ///
 /// let demo = navigation_drawer::navigation_drawer_demo(true); // dark mode
 /// ```
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn navigation_drawer_demo(dark: bool) -> impl IntoElement {
     let theme = MaterialTheme::from_appearance(dark);
 

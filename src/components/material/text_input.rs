@@ -10,6 +10,11 @@ use gpui::{div, prelude::*, px, rgb, ElementId, MouseButton, MouseDownEvent};
 use super::theme::MaterialTheme;
 
 /// Blend two RGB colors. `t` is 0.0–1.0 where 0.0 = `a`, 1.0 = `b`.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "baseline"
+)]
 fn blend_rgb(a: u32, b: u32, t: f32) -> u32 {
     let ar = ((a >> 16) & 0xFF) as f32;
     let ag = ((a >> 8) & 0xFF) as f32;
@@ -40,7 +45,7 @@ fn blend_rgb(a: u32, b: u32, t: f32) -> u32 {
 ///     .selection(field.normalized_selection())
 ///     .on_tap_notify(|event| { /* handle tap with position */ })
 /// ```
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, reason = "baseline")]
 pub struct TextInput<V: 'static> {
     id: ElementId,
     theme: MaterialTheme,
@@ -154,6 +159,7 @@ impl<V: 'static> TextInput<V> {
     }
 
     /// Build the element. Must be called with a context to wire up event handlers.
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     pub fn render(mut self, cx: &mut gpui::Context<V>) -> impl IntoElement {
         let t = self.theme;
         let border_color = if self.error {

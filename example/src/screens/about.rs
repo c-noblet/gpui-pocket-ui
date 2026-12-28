@@ -16,6 +16,7 @@ use super::{
 ///
 /// This is a pure layout function — it reads shared state from the `Router` but
 /// does not mutate it.
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn render(router: &Router) -> impl IntoElement {
     let dark_mode = router.dark_mode;
     let text_color = if dark_mode { TEXT } else { LIGHT_TEXT };

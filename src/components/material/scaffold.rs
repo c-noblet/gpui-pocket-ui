@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Material Design 3 Scaffold component.
 //!
 //! A Scaffold provides the basic Material Design visual layout structure.
@@ -166,6 +168,7 @@ impl Scaffold {
 impl IntoElement for Scaffold {
     type Element = <gpui::Div as IntoElement>::Element;
 
+    #[expect(clippy::excessive_nesting, clippy::too_many_lines, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let bg = self.theme.surface;
         let safe_bg = self.theme.surface_container;
@@ -297,6 +300,7 @@ impl IntoElement for Scaffold {
 ///
 /// let demo = scaffold::scaffold_demo(true); // dark mode
 /// ```
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn scaffold_demo(dark: bool) -> impl IntoElement {
     let theme = MaterialTheme::from_appearance(dark);
 

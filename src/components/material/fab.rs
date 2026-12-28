@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Material Design 3 Floating Action Button (FAB) components.
 //!
 //! FABs represent the primary action of a screen. MD3 defines four FAB sizes:
@@ -472,6 +474,7 @@ impl IntoElement for ExtendedFab {
 ///
 /// Kept for backward compatibility with the existing component gallery.
 /// New code should use [`FloatingActionButton`] and [`ExtendedFab`] directly.
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn fabs(dark: bool) -> impl IntoElement {
     let md_primary_container = if dark { 0x4f378b_u32 } else { 0xeaddff };
     let md_on_primary_container = if dark { 0xeaddff_u32 } else { 0x21005e };
@@ -556,6 +559,7 @@ pub fn fabs(dark: bool) -> impl IntoElement {
 ///
 /// let demo = fab::fab_demo(true); // dark mode
 /// ```
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn fab_demo(dark: bool) -> impl IntoElement {
     let theme = MaterialTheme::from_appearance(dark);
 

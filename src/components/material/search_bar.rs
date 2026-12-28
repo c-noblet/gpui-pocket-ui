@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Material Design 3 Search Bar and Search View components.
 //!
 //! Search allows users to enter a keyword or phrase to get relevant
@@ -273,6 +275,7 @@ impl SearchBar {
 impl IntoElement for SearchBar {
     type Element = <Stateful<gpui::Div> as IntoElement>::Element;
 
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
 
@@ -602,6 +605,7 @@ impl SearchView {
 impl IntoElement for SearchView {
     type Element = <Stateful<gpui::Div> as IntoElement>::Element;
 
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn into_element(self) -> Self::Element {
         let t = self.theme;
 
@@ -781,6 +785,7 @@ impl IntoElement for SearchView {
 
 /// Render a static (non-interactive) demo of search bar and search view
 /// variants for the component showcase gallery.
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub fn search_bar_demo(dark: bool) -> impl IntoElement {
     let theme = MaterialTheme::from_appearance(dark);
     let label_color = color(theme.on_surface_variant);

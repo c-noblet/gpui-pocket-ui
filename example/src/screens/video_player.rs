@@ -80,6 +80,7 @@ thread_local! {
 /// `reset_state` cannot rewind it.
 static LOAD_GENERATION: AtomicU64 = AtomicU64::new(0);
 
+#[expect(missing_docs, reason = "baseline")]
 pub fn reset_state() {
     LOAD_GENERATION.fetch_add(1, Ordering::Relaxed);
     VIDEO_STATE.with(|s| {
@@ -123,6 +124,14 @@ fn format_time(ms: u64) -> String {
     format!("{}:{:02}", mins, secs)
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::too_many_lines,
+    missing_docs,
+    reason = "baseline"
+)]
 pub fn render(
     router: &Router,
     window: &mut gpui::Window,
@@ -750,6 +759,12 @@ fn spd_btn(label: &str, spd: f32, cx: &mut gpui::Context<Router>) -> impl IntoEl
         )
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::shadow_unrelated,
+    clippy::too_many_lines,
+    reason = "baseline"
+)]
 fn load_video(index: usize, cx: &mut gpui::Context<Router>) {
     let url = VIDEOS[index].1;
     let title = VIDEOS[index].0;
@@ -843,6 +858,11 @@ fn load_video(index: usize, cx: &mut gpui::Context<Router>) {
     .detach();
 }
 
+#[expect(
+    clippy::excessive_nesting,
+    clippy::shadow_unrelated,
+    reason = "baseline"
+)]
 fn start_position_polling(cx: &mut gpui::Context<Router>) {
     let already_polling = VIDEO_STATE.with(|s| s.borrow().polling);
     if already_polling {
