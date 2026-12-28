@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! About screen — app info, technology stack, and credits.
 //!
 //! This screen is purely informational — it reads shared state from the
@@ -5,7 +7,10 @@
 
 use gpui::{div, prelude::*, px, rgb};
 
-use super::{Router, BLUE, GREEN, LIGHT_CARD_BG, LIGHT_DIVIDER, LIGHT_SUBTEXT, LIGHT_TEXT, MANTLE, MAUVE, PEACH, SURFACE0, SURFACE1, TEAL, TEXT, YELLOW};
+use super::{
+    Router, BLUE, GREEN, LIGHT_CARD_BG, LIGHT_DIVIDER, LIGHT_SUBTEXT, LIGHT_TEXT, MANTLE, MAUVE,
+    PEACH, SURFACE0, SURFACE1, TEAL, TEXT, YELLOW,
+};
 
 /// Render the About screen content area.
 ///
@@ -14,7 +19,11 @@ use super::{Router, BLUE, GREEN, LIGHT_CARD_BG, LIGHT_DIVIDER, LIGHT_SUBTEXT, LI
 pub fn render(router: &Router) -> impl IntoElement {
     let dark_mode = router.dark_mode;
     let text_color = if dark_mode { TEXT } else { LIGHT_TEXT };
-    let sub_text = if dark_mode { super::SUBTEXT } else { LIGHT_SUBTEXT };
+    let sub_text = if dark_mode {
+        super::SUBTEXT
+    } else {
+        LIGHT_SUBTEXT
+    };
     let card_bg = if dark_mode { SURFACE0 } else { LIGHT_CARD_BG };
     let divider_color = if dark_mode { SURFACE1 } else { LIGHT_DIVIDER };
 
