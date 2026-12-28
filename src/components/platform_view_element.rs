@@ -1,3 +1,4 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
 //! GPUI element for embedding native platform views.
 //!
 //! `PlatformViewElement` is a GPUI component that reserves layout space for
@@ -6,9 +7,11 @@
 //!
 //! ## Usage
 //!
-//! ```rust,no_run
+//! ```rust
+//! use gpui::{div, IntoElement, ParentElement, Styled};
 //! use gpui_mobile::components::platform_view_element::platform_view_element;
 //! use gpui_mobile::platform_view::PlatformViewHandle;
+//! use std::sync::Arc;
 //!
 //! fn my_component(handle: Arc<PlatformViewHandle>) -> impl IntoElement {
 //!     div()
