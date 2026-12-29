@@ -22,8 +22,8 @@
 //! ## Quick Start
 //!
 //! ```rust,ignore
-//! use gpui_pocket::components::material::menu::{Menu, MenuDivider};
-//! use gpui_pocket::components::material::MaterialTheme;
+//! use gpui_pocket_ui::material::menu::{Menu, MenuDivider};
+//! use gpui_pocket_ui::material::MaterialTheme;
 //!
 //! let theme = MaterialTheme::dark();
 //!

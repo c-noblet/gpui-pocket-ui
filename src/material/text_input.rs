@@ -55,7 +55,7 @@ pub struct TextInput<V: 'static> {
     error: bool,
     error_text: Option<&'static str>,
     focused: bool,
-    keyboard_type: crate::KeyboardType,
+    keyboard_type: gpui_pocket::KeyboardType,
     cursor_position: usize,
     selection: Option<(usize, usize)>,
     on_tap: Option<Box<dyn Fn(&mut V, &MouseDownEvent, &mut gpui::Window, &mut gpui::Context<V>)>>,
@@ -75,7 +75,7 @@ impl<V: 'static> TextInput<V> {
             error: false,
             error_text: None,
             focused: false,
-            keyboard_type: crate::KeyboardType::Default,
+            keyboard_type: gpui_pocket::KeyboardType::Default,
             cursor_position: 0,
             selection: None,
             on_tap: None,
@@ -120,7 +120,7 @@ impl<V: 'static> TextInput<V> {
     }
 
     /// Set the keyboard type to present when this field is focused.
-    pub fn keyboard_type(mut self, kt: crate::KeyboardType) -> Self {
+    pub fn keyboard_type(mut self, kt: gpui_pocket::KeyboardType) -> Self {
         self.keyboard_type = kt;
         self
     }

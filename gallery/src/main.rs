@@ -1,8 +1,8 @@
 // Modified by gpui-pocket (c-noblet/gpui-pocket).
-//! Binary entry point for the cross-platform GPUI example app.
+//! Binary entry point for the gallery.
 //!
 //! On **iOS** this provides the standard `fn main()` entry point which
-//! delegates to [`gpui_pocket_example::ios_main`].
+//! delegates to [`gpui_pocket_ui_gallery::ios_main`].
 //!
 //! On **Android** the `android-activity` crate invokes `android_main` directly
 //! from the cdylib defined in `lib.rs` — so `main` is never called.  We still
@@ -12,18 +12,18 @@
 //!
 //! ```text
 //! # iOS simulator
-//! cargo build --target aarch64-apple-ios-sim -p gpui-pocket-example --features font-kit
+//! cargo build --target aarch64-apple-ios-sim -p gpui-pocket-ui-gallery
 //!
 //! # iOS device
-//! cargo build --target aarch64-apple-ios -p gpui-pocket-example --features font-kit
+//! cargo build --target aarch64-apple-ios -p gpui-pocket-ui-gallery
 //!
 //! # Android (uses lib.rs cdylib, not this binary)
-//! cargo ndk -t arm64-v8a build -p gpui-pocket-example
+//! cargo ndk -t arm64-v8a build -p gpui-pocket-ui-gallery
 //! ```
 
 #[cfg(target_os = "ios")]
 fn main() {
-    gpui_pocket_example::ios_main();
+    gpui_pocket_ui_gallery::ios_main();
 }
 
 #[cfg(target_os = "android")]
@@ -39,7 +39,7 @@ fn main() {
     // Allow `cargo check` / `cargo clippy` on the host (macOS / Linux) to
     // succeed without requiring a mobile target.
     eprintln!(
-        "This example is designed for iOS and Android. \
+        "The gallery is made for iOS and Android. \
          Please build with --target aarch64-apple-ios-sim (iOS) or via cargo-ndk (Android)."
     );
 }

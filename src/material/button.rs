@@ -18,8 +18,8 @@
 //! # Examples
 //!
 //! ```rust,ignore
-//! use gpui_pocket::components::material::button::*;
-//! use gpui_pocket::components::material::theme::MaterialTheme;
+//! use gpui_pocket_ui::material::button::*;
+//! use gpui_pocket_ui::material::theme::MaterialTheme;
 //!
 //! let theme = MaterialTheme::dark();
 //!
@@ -1046,7 +1046,7 @@ pub fn buttons(dark: bool) -> impl IntoElement {
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_pocket::components::material::button;
+/// use gpui_pocket_ui::material::button;
 ///
 /// let demo = button::button_demo(true); // dark mode
 /// ```

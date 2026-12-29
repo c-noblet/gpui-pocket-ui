@@ -19,7 +19,7 @@ use super::panel::{panel, separator};
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_pocket::components::glass;
+/// use gpui_pocket_ui::glass;
 ///
 /// let on  = glass::toggle(true, dark);
 /// let off = glass::toggle(false, dark);
@@ -128,7 +128,7 @@ pub fn settings_row(
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_pocket::components::glass;
+/// use gpui_pocket_ui::glass;
 ///
 /// let list = glass::settings_list(true); // dark mode
 /// ```

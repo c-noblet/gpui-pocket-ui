@@ -24,7 +24,7 @@ use gpui::{div, prelude::*, px, rgb};
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_pocket::components::material;
+/// use gpui_pocket_ui::material;
 ///
 /// let bars = material::snackbar(true); // dark mode
 /// ```

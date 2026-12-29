@@ -21,10 +21,10 @@
 //! ## Quick Start
 //!
 //! ```rust,ignore
-//! use gpui_pocket::components::material::progress_indicator::{
+//! use gpui_pocket_ui::material::progress_indicator::{
 //!     LinearProgressIndicator, CircularProgressIndicator,
 //! };
-//! use gpui_pocket::components::material::MaterialTheme;
+//! use gpui_pocket_ui::material::MaterialTheme;
 //!
 //! let theme = MaterialTheme::dark();
 //!

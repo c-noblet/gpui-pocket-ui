@@ -1,0 +1,48 @@
+[package]
+name = "gpui-pocket-ui"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+description = "Components for GPUI apps on a phone, built on gpui-pocket"
+repository = "https://github.com/c-noblet/gpui-pocket-ui"
+readme = "README.md"
+
+[dependencies]
+gpui = { version = "=0.3.0", default-features = false }
+gpui-pocket = { git = "https://github.com/c-noblet/gpui-pocket", branch = "main", default-features = false }
+log = "0.4"
+
+[profile.dev]
+opt-level = 0
+debug = true
+
+# ── lints ───
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unused_must_use = "deny"
+unreachable_pub = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+panic = "warn"
+todo = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+wildcard_enum_match_arm = "warn"
+match_wildcard_for_single_variants = "warn"
+cognitive_complexity = "warn"
+too_many_lines = "warn"
+excessive_nesting = "warn"
+allow_attributes_without_reason = "warn"
+too_many_arguments = "warn"
+shadow_unrelated = "warn"
+# A UI crate computes in floats: relax these with a `reason` at the item when needed.
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
+cast_possible_wrap = "warn"
+arithmetic_side_effects = "warn"
+iter_over_hash_type = "warn"

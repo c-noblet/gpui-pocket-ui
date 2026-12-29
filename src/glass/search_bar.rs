@@ -23,7 +23,7 @@ use gpui::{div, hsla, prelude::*, px};
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_pocket::components::glass;
+/// use gpui_pocket_ui::glass;
 ///
 /// let bar = glass::search_bar(true); // dark mode
 /// ```

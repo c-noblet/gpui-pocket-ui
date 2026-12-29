@@ -1,67 +1,19 @@
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Cross-platform GPUI example app.
+//! The gallery of `gpui-pocket-ui`: one screen per group of Components, on
+//! Android and iOS.
 //!
-//! This crate provides a multi-screen GPUI demo app that runs on both
-//! **Android** and **iOS**.  The UI code (screens, router, navigation) is
-//! fully shared; only the platform initialisation differs.
-//!
-//! ## Screens
-//!
-//! - **Home** — welcome message, colour swatches, stats, and quick-nav cards.
-//! - **Counter** — increment / decrement / reset a shared tap counter.
-//! - **Settings** — toggle dark mode, reset counter, change user name.
-//! - **About** — app info, technology stack, architecture, and credits.
-//!
-//! ## Entry points
-//!
-//! ### Android
-//!
-//! This crate defines `android_main` directly — the `android-activity` crate
-//! calls it on a dedicated native thread after loading the `.so`.
-//!
-//! ### iOS
-//!
-//! The companion `main.rs` binary calls [`ios_main`] which creates an
-//! `IosPlatform`, opens a fullscreen window with the `Router`, and hands
-//! control to the GPUI run loop.
-//!
-//! ## Window lifecycle
-//!
-//! On Android, windows are NOT created by calling `cx.open_window(...)` at
-//! startup.  Instead, the system delivers a `MainEvent::InitWindow` lifecycle
-//! event when the native surface is ready.
-//!
-//! The GPUI `Application::run` callback (the `|cx| { ... }` closure) is
-//! **deferred** until the native window exists.  `Platform::run` blocks on the
-//! Android event loop, and the finish-launching callback is invoked from
-//! inside `run_event_loop` once `InitWindow` has been processed.  This keeps
-//! the `Application` (and its internal `Rc<RefCell<AppContext>>`) alive on the
-//! call stack for the entire lifetime of the event loop, so that weak
-//! references held by GPUI's `on_request_frame` / `on_input` callbacks remain
-//! valid.
-//!
-//! On iOS, `Application::run` similarly blocks until the app exits.
-//! `IosPlatform` hooks into the UIKit lifecycle via Objective-C FFI callbacks.
-//!
-//! ## Building
+//! On Android the `android-activity` crate calls `android_main`. On iOS
+//! `main.m` calls `gpui_ios_register_app` and then starts GPUI.
 //!
 //! ```text
-//! # Android
-//! rustup target add aarch64-linux-android
-//! cargo ndk -t arm64-v8a build -p gpui-pocket-example
-//!
-//! # iOS simulator
-//! cargo build --target aarch64-apple-ios-sim -p gpui-pocket-example --features font-kit
-//!
-//! # iOS device
-//! cargo build --target aarch64-apple-ios -p gpui-pocket-example --features font-kit
+//! cargo ndk -t arm64-v8a -P 31 -o android/gradle/app/src/main/jniLibs build
+//! cargo build --target aarch64-apple-ios-sim
 //! ```
 
 // Link gpui-pocket so its symbols (jni helpers, platform, etc.) are available.
 extern crate gpui_pocket;
 
-pub mod demos;
 pub mod screens;
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
@@ -89,7 +41,7 @@ fn android_main(app: android_activity::AndroidApp) {
     android_logger::init_once(
         android_logger::Config::default()
             .with_max_level(log::LevelFilter::Info)
-            .with_tag("gpui-pocket-example"),
+            .with_tag("gpui-pocket-ui-gallery"),
     );
 
     // Panic hook — routes panics to logcat instead of silently aborting.
@@ -138,12 +90,12 @@ fn android_main(app: android_activity::AndroidApp) {
 // iOS entry point
 // ═══════════════════════════════════════════════════════════════════════════
 
-/// Register the example app's root view with the GPUI iOS platform.
+/// Register the gallery's root view with the GPUI iOS platform.
 ///
 /// This is called from `main.m` **before** `gpui_ios_run_demo()` so that
 /// when the GPUI run loop starts it knows which view to create.
 ///
-/// The symbol lives in the example crate's static lib which is force-loaded
+/// The symbol lives in the gallery crate's static lib which is force-loaded
 /// alongside `libgpui_pocket.a` by the Xcode linker.
 /// Minimal logger that routes Rust `log` crate messages through NSLog.
 #[cfg(target_os = "ios")]
@@ -199,18 +151,7 @@ pub extern "C" fn gpui_ios_register_app() {
         nslog(&msg);
     }));
 
-    gpui_pocket::ios::ffi::set_app_callback(Box::new(|cx: &mut App| {
-        gpui_kit::init(cx);
-        gpui_kit::component::Theme::change(gpui_kit::component::ThemeMode::Light, None, cx);
-        screens::markdown::init(cx);
-        // `open_window` returns a `Task`; dropping a pending one cancels the
-        // request, so detach it (a failure is logged).
-        cx.open_window(WindowOptions::default(), |window, cx| {
-            let content = cx.new(|cx| screens::ai_chat::AiChat::new(window, cx));
-            cx.new(|cx| gpui_kit::component::Root::new(content, window, cx))
-        })
-        .detach_and_log_err(cx);
-    }));
+    gpui_pocket::ios::ffi::set_app_callback(Box::new(open_main_window));
 }
 
 /// Convenience entry point for the binary target (`main.rs`).
@@ -224,76 +165,13 @@ pub fn ios_main() {
 // Shared window creation
 // ═══════════════════════════════════════════════════════════════════════════
 
-/// Open the main application window with the shared `Router` view.
-///
-/// This is called from both the Android and iOS entry points.  On both
-/// platforms, windows are fullscreen so `window_bounds` is `None`.
-///
-/// If the app was launched via a deeplink (e.g. `gpui://video_player`),
-/// the router starts on the corresponding screen.
+/// Open the gallery window. On both platforms it is fullscreen.
 #[cfg(any(target_os = "ios", target_os = "android"))]
 fn open_main_window(cx: &mut App) {
-    gpui_kit::init(cx);
-    gpui_kit::component::Theme::change(gpui_kit::component::ThemeMode::Dark, None, cx);
-    // Set up HTTP client so gpui::img() can fetch remote images (e.g. picsum.photos).
-    // Certificates are checked against the system roots and the bundled ones
-    // (see `reqwest` in Cargo.toml).
-    log::info!("Setting up HTTP client for image loading...");
-    let http_client = reqwest_client::ReqwestClient::user_agent("gpui-pocket-example")
-        .expect("Failed to create reqwest client");
-    cx.set_http_client(std::sync::Arc::new(http_client));
-    log::info!("HTTP client configured successfully");
-    screens::markdown::init(cx);
-
-    // Check if the app was launched via a deeplink and determine the initial screen.
-    let initial_screen = match gpui_pocket::packages::deeplink::get_initial_link() {
-        Ok(Some(url)) => {
-            log::info!("Deeplink: launched with URL: {url}");
-            screens::Screen::from_deeplink_url(&url).unwrap_or_default()
-        }
-        Ok(None) => {
-            log::info!("Deeplink: no initial link");
-            screens::Screen::default()
-        }
-        Err(e) => {
-            log::warn!("Deeplink: error getting initial link: {e}");
-            screens::Screen::default()
-        }
-    };
-    // Allows simulator smoke tests to open a specific demo without tapping
-    // through the home screen, e.g. SIMCTL_CHILD_GPUI_INITIAL_SCREEN=markdown.
-    let initial_screen = std::env::var("GPUI_INITIAL_SCREEN")
-        .ok()
-        .and_then(|screen| screens::Screen::from_deeplink_url(&format!("gpui://{screen}")))
-        .unwrap_or(initial_screen);
-    log::info!("Initial screen: {:?}", initial_screen);
-
-    // `open_window` returns a `Task`; dropping a pending one cancels the
-    // request, so keep it alive in a spawned task that logs the outcome.
-    let open_window = cx.open_window(
-        WindowOptions {
-            window_bounds: None,
-            ..Default::default()
-        },
-        move |window, cx| {
-            let router = cx.new(|_| Router::with_initial_screen(initial_screen));
-            cx.new(|cx| gpui_kit::component::Root::new(router, window, cx))
-        },
-    );
-    cx.spawn(async move |_cx| match open_window.await {
-        Ok(_handle) => {
-            #[cfg(target_os = "android")]
-            log::info!("cx.open_window succeeded — Router is live");
-        }
-        Err(_e) => {
-            #[cfg(target_os = "android")]
-            log::error!("cx.open_window failed: {_e:#}");
-
-            #[cfg(target_os = "ios")]
-            eprintln!("cx.open_window failed: {_e:#}");
-        }
+    cx.open_window(WindowOptions::default(), |_window, cx| {
+        cx.new(|_| Router::new())
     })
-    .detach();
-
+    // Dropping a pending window task cancels the request.
+    .detach_and_log_err(cx);
     cx.activate(true);
 }

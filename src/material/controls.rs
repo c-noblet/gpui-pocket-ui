@@ -18,8 +18,8 @@
 //! # Examples
 //!
 //! ```rust,ignore
-//! use gpui_pocket::components::material::controls::*;
-//! use gpui_pocket::components::material::theme::MaterialTheme;
+//! use gpui_pocket_ui::material::controls::*;
+//! use gpui_pocket_ui::material::theme::MaterialTheme;
 //!
 //! let theme = MaterialTheme::dark();
 //!
@@ -1339,7 +1339,7 @@ impl IntoElement for RadioGroup {
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_pocket::components::material::controls;
+/// use gpui_pocket_ui::material::controls;
 ///
 /// let demo = controls::controls_demo(true); // dark mode
 /// ```

@@ -39,7 +39,7 @@ const SURFACE1: u32 = 0x45475a;
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_pocket::components::shared;
+/// use gpui_pocket_ui::shared;
 ///
 /// let loaders = shared::skeleton_loaders(true); // dark mode
 /// ```

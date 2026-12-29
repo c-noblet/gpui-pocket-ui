@@ -38,7 +38,7 @@ const BLUE: u32 = 0x89b4fa;
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_pocket::components::glass;
+/// use gpui_pocket_ui::glass;
 ///
 /// let banner = glass::notification(
 ///     "📱", "Messages", "Hey!", "now",
@@ -117,7 +117,7 @@ pub fn notification(
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_pocket::components::glass;
+/// use gpui_pocket_ui::glass;
 ///
 /// let banners = glass::notification_banners(true); // dark mode
 /// ```

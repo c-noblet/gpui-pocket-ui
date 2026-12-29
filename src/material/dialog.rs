@@ -20,8 +20,8 @@
 //! ## Quick Start
 //!
 //! ```rust,ignore
-//! use gpui_pocket::components::material::dialog::{BasicDialog, FullScreenDialog, SimpleDialog};
-//! use gpui_pocket::components::material::MaterialTheme;
+//! use gpui_pocket_ui::material::dialog::{BasicDialog, FullScreenDialog, SimpleDialog};
+//! use gpui_pocket_ui::material::MaterialTheme;
 //!
 //! let theme = MaterialTheme::dark();
 //!

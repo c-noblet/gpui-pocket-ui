@@ -17,7 +17,7 @@ use gpui::{div, hsla, prelude::*, px};
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_pocket::components::glass;
+/// use gpui_pocket_ui::glass;
 ///
 /// let card = glass::panel(dark)
 ///     .child(some_content)

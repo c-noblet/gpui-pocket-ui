@@ -3,19 +3,15 @@
 setlocal enabledelayedexpansion
 
 :: ──────────────────────────────────────────────────────────────────────────────
-:: build.bat — Build & run the GPUI example app on Android
+:: build.bat — Build & run the gallery on Android
 :: ──────────────────────────────────────────────────────────────────────────────
 
 :: -- Resolve paths ------------------------------------------------------------
 set "SCRIPT_DIR=%~dp0"
 if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
 
-pushd "%SCRIPT_DIR%\.."
-set "GPUI_ROOT=%cd%"
-popd
-
-set "EXAMPLES_DIR=%SCRIPT_DIR%"
-set "ANDROID_GRADLE_DIR=%EXAMPLES_DIR%\android\gradle"
+set "GALLERY_DIR=%SCRIPT_DIR%"
+set "ANDROID_GRADLE_DIR=%GALLERY_DIR%\android\gradle"
 
 :: -- Default Settings ---------------------------------------------------------
 set "PLATFORM=%~1"
@@ -94,7 +90,7 @@ rustup target add %RUST_TARGET% >nul 2>nul
 :: 3. Clean (optional)
 if /I "%CLEAN%" NEQ "true" goto skip_clean
 echo [INFO] Cleaning Rust build artifacts...
-pushd "%EXAMPLES_DIR%"
+pushd "%GALLERY_DIR%"
 cargo clean --target %RUST_TARGET% >nul 2>nul
 popd
 
@@ -109,7 +105,7 @@ echo.
 echo [STEP] Building Rust shared library for %NDK_ABI% (%PROFILE%)
 set "JNI_LIBS_DIR=%ANDROID_GRADLE_DIR%\app\src\main\jniLibs"
 
-pushd "%EXAMPLES_DIR%"
+pushd "%GALLERY_DIR%"
 cargo ndk -t %NDK_ABI% -o "%JNI_LIBS_DIR%" --platform 31 build %CARGO_PROFILE_FLAG%
 set "RUST_RES=%ERRORLEVEL%"
 popd
@@ -174,10 +170,10 @@ if %ERRORLEVEL% NEQ 0 (
 
 echo [INFO] Launching app...
 :: Use direct command, no complex line continuation
-adb shell am start -n "io.github.c_noblet.gpui_pocket.example/android.app.NativeActivity" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER
+adb shell am start -n "io.github.c_noblet.gpui_pocket_ui.gallery/io.github.c_noblet.gpui_pocket.GpuiActivity" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER
 
 echo [INFO] App launched on Android!
-echo [INFO] View logs with: adb logcat -s gpui-pocket-example:D
+echo [INFO] View logs with: adb logcat -s gpui-pocket-ui-gallery:D
 
 :done
 echo.

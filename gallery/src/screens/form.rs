@@ -5,7 +5,7 @@
 
 use gpui::{Context, MouseDownEvent, div, prelude::*, px, rgb};
 use gpui_pocket::KeyboardType;
-use gpui_pocket::components::material::{
+use gpui_pocket_ui::material::{
     Card, Checkbox, CircularProgressIndicator, FilledButton, MaterialTheme, OutlinedButton, Radio,
     RadioGroup, Slider, Switch, TextButton, TextField, TextInput,
 };

@@ -25,8 +25,8 @@
 //! ## Quick Start
 //!
 //! ```rust,ignore
-//! use gpui_pocket::components::material::search_bar::{SearchBar, SearchView};
-//! use gpui_pocket::components::material::MaterialTheme;
+//! use gpui_pocket_ui::material::search_bar::{SearchBar, SearchView};
+//! use gpui_pocket_ui::material::MaterialTheme;
 //!
 //! let theme = MaterialTheme::dark();
 //!

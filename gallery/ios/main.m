@@ -171,8 +171,8 @@ static void GPUIResumeFrames(void *context);
     NSLog(@"GPUI iOS Application Launching...");
 
 #ifdef USE_GPUI_RUST
-    // Register the example app's root view (Router), then start GPUI.
-    // gpui_ios_register_app() is defined in the example crate and sets up
+    // Register the gallery's root view, then start GPUI.
+    // gpui_ios_register_app() is defined in the gallery crate and sets up
     // the callback that creates the Router with all screens + demos.
     // gpui_ios_run_demo() is defined in gpui-pocket and starts the run loop.
     NSLog(@"Starting GPUI app...");

@@ -29,7 +29,7 @@ use gpui::{div, hsla, prelude::*, px, rgb};
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_pocket::components::material;
+/// use gpui_pocket_ui::material;
 ///
 /// let card = material::surface(true, 2) // dark mode, elevation 2
 ///     .child(content)

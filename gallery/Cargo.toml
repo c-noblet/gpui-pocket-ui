@@ -1,33 +1,26 @@
-# Modified by the shared fork (c-noblet/gpui-mobile).
+# Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
 
 [package]
-name = "gpui-pocket-example"
+name = "gpui-pocket-ui-gallery"
 version = "0.1.0"
 edition = "2021"
-description = "Cross-platform GPUI example app for Android and iOS"
+license = "Apache-2.0"
+description = "Every Component of gpui-pocket-ui on Android and iOS"
 publish = false
 
 [lib]
-name = "gpui_pocket_example"
+name = "gpui_pocket_ui_gallery"
 crate-type = ["cdylib", "staticlib", "lib"]
 path = "src/lib.rs"
 
 [[bin]]
-name = "gpui-example"
+name = "gpui-pocket-ui-gallery"
 path = "src/main.rs"
 
 [dependencies]
-# Kit is not published for official GPUI yet (gpui-kit 0.13.0 on crates.io still
-# uses gpui-pre), so take the `longbridge/gpui-kit` main branch, which pins
-# official `gpui =0.3.0`. Its `gpui-pre` feature name selects official GPUI.
-gpui-kit = { git = "https://github.com/longbridge/gpui-kit", rev = "5e6fdb4bd721185b574735f66b1cba4386707f07", default-features = false, features = ["gpui-pre", "component"] }
-gpui-pocket = { path = ".." }
 gpui = { version = "=0.3.0", default-features = false }
-# Kit's reqwest transport for GPUI's `HttpClient` trait (same repo and rev as above).
-reqwest_client = { package = "gpui-kit-native-http", git = "https://github.com/longbridge/gpui-kit", rev = "5e6fdb4bd721185b574735f66b1cba4386707f07" }
-# Named only for its bundled Mozilla roots, added to the system ones the transport
-# loads: iOS finds no system roots that way.
-reqwest = { version = "0.12.15", default-features = false, features = ["rustls-tls"] }
+gpui-pocket = { git = "https://github.com/c-noblet/gpui-pocket", branch = "main", default-features = false }
+gpui-pocket-ui = { path = ".." }
 log = "0.4"
 
 [target.'cfg(target_os = "ios")'.dependencies]
@@ -51,7 +44,7 @@ debug = true
 # ── lints ───
 
 [lints.rust]
-# The crate talks to JNI, the NDK and Objective-C (CODING_STANDARDS.md).
+# The entry points are `no_mangle` and the iOS logger calls Objective-C.
 unsafe_code = "allow"
 missing_docs = "warn"
 unused_must_use = "deny"
@@ -72,7 +65,7 @@ excessive_nesting = "warn"
 allow_attributes_without_reason = "warn"
 too_many_arguments = "warn"
 shadow_unrelated = "warn"
-# Numeric-heavy or determinism-critical crates: keep these. Crates that compute in floats may relax them with a justified comment.
+# A UI crate computes in floats: relax these with a `reason` at the item when needed.
 cast_possible_truncation = "warn"
 cast_sign_loss = "warn"
 cast_possible_wrap = "warn"

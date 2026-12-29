@@ -7,13 +7,13 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleExecutable</key>
-    <string>GpuiExample</string>
+    <string>PocketUiGallery</string>
     <key>CFBundleIdentifier</key>
-    <string>io.github.c-noblet.gpui-pocket.example</string>
+    <string>io.github.c-noblet.gpui-pocket-ui.gallery</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>GPUI iOS</string>
+    <string>Pocket UI</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -65,7 +65,7 @@
     <array>
         <dict>
             <key>CFBundleURLName</key>
-            <string>io.github.c-noblet.gpui-pocket.example</string>
+            <string>io.github.c-noblet.gpui-pocket-ui.gallery</string>
             <key>CFBundleURLSchemes</key>
             <array>
                 <string>gpui</string>

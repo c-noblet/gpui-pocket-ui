@@ -1,0 +1,21 @@
+target/
+Cargo.lock
+# Local `[patch]` onto a checkout of gpui-pocket.
+.cargo/config.toml
+
+# Android
+*.apk
+*.so
+.gradle/
+.kotlin/
+build/
+local.properties
+*.iml
+.idea/
+
+# iOS
+*.xcodeproj
+xcuserdata/
+
+.DS_Store
+.scratch/tmp/

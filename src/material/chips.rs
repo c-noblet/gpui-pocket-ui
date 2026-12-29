@@ -33,7 +33,7 @@ use gpui::{div, prelude::*, px, rgb};
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_pocket::components::material;
+/// use gpui_pocket_ui::material;
 ///
 /// let active = material::chip("✓ Nearby", true, outline, on_surface, selected_bg);
 /// let inactive = material::chip("Open Now", false, outline, on_surface, selected_bg);
@@ -71,7 +71,7 @@ pub fn chip(
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_pocket::components::material;
+/// use gpui_pocket_ui::material;
 ///
 /// let showcase = material::chips(true); // dark mode
 /// ```

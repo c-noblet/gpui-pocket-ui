@@ -1,29 +1,31 @@
 // Modified by gpui-pocket (c-noblet/gpui-pocket).
-// App module build.gradle.kts for the GPUI Pocket Android Example.
-//
-// This module packages the pre-compiled Rust native library into an APK
-// that uses Android's NativeActivity to host the GPUI application.
-//
-// The Rust library must be compiled separately and placed into
-// app/src/main/jniLibs/<abi>/ before building the APK.
-//
-// Quick start:
-//   cd <repo-root>
-//   cargo ndk -t arm64-v8a -o example/android_app/gradle/app/src/main/jniLibs \
-//       build --example android_app --release
-//   cd example/android_app/gradle
-//   ./gradlew assembleDebug
+// App module of the gallery. The Rust library is built first with cargo-ndk
+// into src/main/jniLibs (see ../../../build.sh).
+
+import groovy.json.JsonSlurper
 
 plugins {
     id("com.android.application")
 }
 
+// The Java sources of gpui-pocket come from the checkout cargo builds it from.
+val galleryDir: File = rootProject.projectDir.parentFile.parentFile
+val pocketDir: File = run {
+    val metadata = providers.exec {
+        workingDir = galleryDir
+        commandLine("cargo", "metadata", "--format-version", "1")
+    }.standardOutput.asText.get()
+    val packages = (JsonSlurper().parseText(metadata) as Map<*, *>)["packages"] as List<*>
+    val pocket = packages.map { it as Map<*, *> }.single { it["name"] == "gpui-pocket" }
+    File(pocket["manifest_path"] as String).parentFile
+}
+
 android {
-    namespace = "io.github.c_noblet.gpui_pocket.example"
+    namespace = "io.github.c_noblet.gpui_pocket_ui.gallery"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "io.github.c_noblet.gpui_pocket.example"
+        applicationId = "io.github.c_noblet.gpui_pocket_ui.gallery"
         minSdk = 26          // Vulkan 1.0 is mandatory from API 26+
         targetSdk = 34
         versionCode = 1
@@ -36,7 +38,7 @@ android {
         }
 
         // Forward the library name to the manifest via a placeholder.
-        manifestPlaceholders["nativeLibraryName"] = "gpui_pocket_example"
+        manifestPlaceholders["nativeLibraryName"] = "gpui_pocket_ui_gallery"
     }
 
     buildTypes {
@@ -67,21 +69,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_1_8
     }
 
-    // Tell Gradle where the pre-built .so files live, and compile the Java
-    // natives shipped with the crate (src/android/java and every
-    // src/packages/<name>/java folder) instead of keeping copies here.
-    // New packages with a java/ folder are picked up automatically.
+    // The pre-built .so files, and the Java natives of gpui-pocket. The gallery
+    // turns on no package, so only the core folder is needed.
     sourceSets {
         getByName("main") {
             jniLibs.srcDirs("src/main/jniLibs")
-
-            // The module directory is <repo>/example/android/gradle/app.
-            val crateSrc = file("../../../../src")
-            java.srcDir(File(crateSrc, "android/java"))
-            File(crateSrc, "packages")
-                .listFiles { dir -> File(dir, "java").isDirectory }
-                ?.sortedBy { it.name }
-                ?.forEach { java.srcDir(File(it, "java")) }
+            java.srcDir(File(pocketDir, "src/android/java"))
         }
     }
 
@@ -90,10 +83,10 @@ android {
         // release mode and stripping again can break backtraces.
         jniLibs {
             keepDebugSymbols += listOf(
-                "*/arm64-v8a/libgpui_pocket_example.so",
-                "*/armeabi-v7a/libgpui_pocket_example.so",
-                "*/x86_64/libgpui_pocket_example.so",
-                "*/x86/libgpui_pocket_example.so"
+                "*/arm64-v8a/libgpui_pocket_ui_gallery.so",
+                "*/armeabi-v7a/libgpui_pocket_ui_gallery.so",
+                "*/x86_64/libgpui_pocket_ui_gallery.so",
+                "*/x86/libgpui_pocket_ui_gallery.so"
             )
         }
     }
@@ -106,12 +99,6 @@ android {
 }
 
 dependencies {
-    // AndroidX core for NotificationCompat (used by GpuiNotifications)
-    implementation("androidx.core:core:1.12.0")
     // AndroidX SplashScreen compat (used by GpuiActivity to hold splash until native init)
     implementation("androidx.core:core-splashscreen:1.0.1")
-    // AndroidX Biometric for BiometricPrompt (used by GpuiAuthActivity)
-    implementation("androidx.biometric:biometric:1.1.0")
-    // AndroidX Media for MediaSessionCompat (used by GpuiMediaSession for system controls)
-    implementation("androidx.media:media:1.7.1")
 }
