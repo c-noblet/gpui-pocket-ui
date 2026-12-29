@@ -319,6 +319,8 @@ mod tests {
             (c.on_error_container, c.error_container),
             (c.inverse_on_surface, c.inverse_surface),
             (c.inverse_primary, c.inverse_surface),
+            // The icon in the handle of a switch that is on.
+            (c.on_primary_container, c.on_primary),
             // The label of the selected destination of a navigation bar.
             (c.secondary, c.surface_container),
         ];
@@ -357,6 +359,8 @@ mod tests {
                 assert!(contrast(colors.primary, surface) >= 3.0);
                 // The bar of a progress indicator on its track.
                 assert!(contrast(colors.primary, colors.secondary_container) >= 3.0);
+                // The icon in the handle of a switch that is off.
+                assert!(contrast(colors.surface_container_highest, colors.outline) >= 3.0);
                 // The focus outline of the search bar.
                 assert!(contrast(colors.secondary, surface) >= 3.0);
             }

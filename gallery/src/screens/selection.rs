@@ -1,6 +1,7 @@
 //! Checkbox, radio, switch and slider.
 
 use gpui::{Context, Div, div, prelude::*};
+use gpui_pocket_ui::icon;
 use gpui_pocket_ui::material::{CheckState, Checkbox, RadioGroup, RangeSlider, Slider, Switch};
 
 use super::Router;
@@ -112,6 +113,22 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
                     this.selection.sync = !this.selection.sync;
                     cx.notify();
                 })),
+        )
+        .child(
+            Switch::new("switch-icons", "With icons")
+                .on(state.sync)
+                .on_icon(icon::CHECK)
+                .off_icon(icon::CLOSE)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.selection.sync = !this.selection.sync;
+                    cx.notify();
+                })),
+        )
+        .child(
+            Switch::new("switch-icons-off", "With icons, off limits")
+                .on(true)
+                .on_icon(icon::CHECK)
+                .disabled(true),
         )
         .child(
             Switch::new("switch-on", "On, off limits")
