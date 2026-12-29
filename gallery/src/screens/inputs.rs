@@ -6,7 +6,7 @@ use gpui_pocket_ui::material::date_picker::{Date, DateNames, Month, Weekday};
 use gpui_pocket_ui::material::menu::MenuAnchor;
 use gpui_pocket_ui::material::text_field::{TextField, TextFieldEvent};
 use gpui_pocket_ui::material::time_input::{Time, TimeInput, TimeInputEvent, TimeLabels};
-use gpui_pocket_ui::material::{Autocomplete, DatePicker, NumberStepper, Select};
+use gpui_pocket_ui::material::{Autocomplete, DatePicker, NumberStepper, Rating, Select};
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 
 use super::Router;
@@ -28,6 +28,7 @@ pub(crate) struct State {
     code: Entity<CodeInput>,
     code_done: Option<SharedString>,
     wrong_code: Entity<CodeInput>,
+    stars: u8,
 }
 
 impl State {
@@ -62,6 +63,7 @@ impl State {
             code: code_input(window, cx),
             code_done: None,
             wrong_code,
+            stars: 0,
         }
     }
 }
@@ -300,4 +302,28 @@ pub(crate) fn code(router: &Router, _: &mut Context<Router>) -> Div {
         .child(done)
         .child(section_label("Error"))
         .child(state.wrong_code.clone())
+}
+
+fn stars(n: u8) -> String {
+    format!("{n} of 5 stars")
+}
+
+/// The rating page.
+pub(crate) fn rating(router: &Router, cx: &mut Context<Router>) -> Div {
+    column()
+        .child(
+            Rating::new("rating", "Your rating", stars)
+                .value(router.inputs.stars)
+                .on_change(cx.listener(|this, to, _, cx| {
+                    this.inputs.stars = *to;
+                    cx.notify();
+                })),
+        )
+        .child(section_label("Read only"))
+        .child(Rating::new("rating-none", "Not rated", stars).read_only(true))
+        .child(
+            Rating::new("rating-average", "Average", stars)
+                .value(4)
+                .read_only(true),
+        )
 }

@@ -100,10 +100,11 @@ pub enum Screen {
     DatePicker,
     TimeInput,
     CodeInput,
+    Rating,
 }
 
 impl Screen {
-    const PAGES: [Screen; 27] = [
+    const PAGES: [Screen; 28] = [
         Screen::Buttons,
         Screen::Chips,
         Screen::Selection,
@@ -131,6 +132,7 @@ impl Screen {
         Screen::DatePicker,
         Screen::TimeInput,
         Screen::CodeInput,
+        Screen::Rating,
     ];
 
     /// Title shown in the app bar and on the index.
@@ -164,6 +166,7 @@ impl Screen {
             Screen::DatePicker => "Date picker",
             Screen::TimeInput => "Time input",
             Screen::CodeInput => "Code entry",
+            Screen::Rating => "Rating",
         }
     }
 
@@ -198,6 +201,7 @@ impl Screen {
             Screen::DatePicker => "date",
             Screen::TimeInput => "time",
             Screen::CodeInput => "code",
+            Screen::Rating => "rating",
         }
     }
 
@@ -384,6 +388,7 @@ impl Router {
             Screen::DatePicker => inputs::date(self, cx).into_any_element(),
             Screen::TimeInput => inputs::time(self, cx).into_any_element(),
             Screen::CodeInput => inputs::code(self, cx).into_any_element(),
+            Screen::Rating => inputs::rating(self, cx).into_any_element(),
         }
     }
 
