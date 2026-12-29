@@ -499,22 +499,24 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
                     .flex_col()
                     .gap_3()
                     .p_4()
+                    .child("Skill level, beginner to expert")
                     .child(
-                        Slider::new(theme)
+                        Slider::new("skill-slider", "Skill level")
                             .value(skill_level)
-                            .label("Skill level")
-                            .show_value_label(true)
-                            .range_labels("Beginner", "Expert")
-                            .id("skill-slider"),
+                            .on_change(cx.listener(|_this, value, _, cx| {
+                                FORM_STATE.with(|s| s.borrow_mut().form.skill_level = *value);
+                                cx.notify();
+                            })),
                     )
+                    .child("Years of experience, 0 to 10")
                     .child(
-                        Slider::new(theme)
+                        Slider::new("exp-slider", "Years of experience")
+                            .step(0.1)
                             .value(experience)
-                            .label("Years of experience")
-                            .steps(10)
-                            .show_value_label(true)
-                            .range_labels("0", "10+")
-                            .id("exp-slider"),
+                            .on_change(cx.listener(|_this, value, _, cx| {
+                                FORM_STATE.with(|s| s.borrow_mut().form.experience = *value);
+                                cx.notify();
+                            })),
                     ),
             ),
         )
@@ -586,11 +588,9 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
                             .disabled(true),
                     )
                     .child(
-                        Slider::new(theme)
+                        Slider::new("slider-disabled", "Disabled slider")
                             .value(0.5)
-                            .label("Disabled slider")
-                            .disabled(true)
-                            .id("slider-disabled"),
+                            .disabled(true),
                     ),
             ),
         )

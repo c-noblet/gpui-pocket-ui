@@ -1,6 +1,6 @@
 //! Checkbox, radio, switch and slider.
 
-use gpui::{Context, Div, prelude::*};
+use gpui::{Context, Div, div, prelude::*};
 use gpui_pocket_ui::material::{
     CheckState, Checkbox, MaterialTheme, RadioGroup, RangeSlider, Slider, Switch,
 };
@@ -14,6 +14,50 @@ pub(crate) struct State {
     agreed: bool,
     plan: usize,
     sync: bool,
+    volume: Option<f32>,
+    range: Option<(f32, f32)>,
+}
+
+fn volume(state: &State, cx: &mut Context<Router>) -> Div {
+    let value = state.volume.unwrap_or(40.0);
+    div().child(format!("Volume: {value:.0}")).child(
+        Slider::new("volume", "Volume")
+            .bounds(0.0, 100.0)
+            .value(value)
+            .on_change(cx.listener(|this, to, _, cx| {
+                this.selection.volume = Some(*to);
+                cx.notify();
+            })),
+    )
+}
+
+fn price(state: &State, cx: &mut Context<Router>) -> Div {
+    let (low, high) = state.range.unwrap_or((20.0, 70.0));
+    div()
+        .child(format!("Price in steps of 10: {low:.0} to {high:.0}"))
+        .child(
+            RangeSlider::new("price", "Lowest price", "Highest price")
+                .bounds(0.0, 100.0)
+                .step(10.0)
+                .values(low, high)
+                .on_change(cx.listener(|this, range, _, cx| {
+                    this.selection.range = Some(*range);
+                    cx.notify();
+                })),
+        )
+}
+
+fn sliders(state: &State, cx: &mut Context<Router>) -> Div {
+    column()
+        .p_0()
+        .child(volume(state, cx))
+        .child(price(state, cx))
+        .child("Disabled")
+        .child(
+            Slider::new("slider-off", "Disabled slider")
+                .value(0.5)
+                .disabled(true),
+        )
 }
 
 /// The page.
@@ -72,6 +116,5 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
         )
         .child(Switch::new("switch-off", "Off, off limits").disabled(true))
         .child(section_label("Slider", theme))
-        .child(Slider::new(theme).value(0.4).label("Volume"))
-        .child(RangeSlider::new(theme).range(0.2, 0.7).label("Range"))
+        .child(sliders(&router.selection, cx))
 }

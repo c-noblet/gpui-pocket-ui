@@ -1,568 +1,566 @@
-// Modified by the shared fork (c-noblet/gpui-mobile).
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
+// Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Material Design 3 Slider and Range Slider.
+//! The Material 3 slider, with one handle or two.
+//!
+//! ```rust,ignore
+//! Slider::new("volume", "Volume")
+//!     .bounds(0.0, 100.0)
+//!     .value(self.volume)
+//!     .on_change(cx.listener(|this, value, _, cx| this.set_volume(*value, cx)));
+//! RangeSlider::new("price", "Lowest price", "Highest price").values(self.low, self.high);
+//! ```
+//!
+//! A tap on the track moves the handle there. A handle is dragged by its own
+//! 48 dp; a swipe elsewhere on the track scrolls the page. Arrows, home and end
+//! move a focused handle, and a screen reader moves it with its scroll gestures.
+//!
+//! <https://m3.material.io/components/sliders/specs>
+//! Numbers from `SliderTokens` of androidx.compose.material3 (Apache-2.0):
+//! <https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/SliderTokens.kt>
 
-use gpui::{Hsla, MouseButton, MouseDownEvent, Window, div, prelude::*, px, rgb};
+use std::rc::Rc;
 
-use super::controls::ClickHandler;
-use super::theme::{MaterialTheme, color};
+use gpui::accesskit::{Action, Orientation, Role};
+use gpui::{
+    App, Bounds, DispatchPhase, Div, ElementId, Entity, Hitbox, HitboxBehavior, Hsla, KeyDownEvent,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString,
+    Stateful, TouchDragEvent, TouchPhase, Window, canvas, div, prelude::*, px, transparent_black,
+};
 
-// Slider
-const SLIDER_TRACK_HEIGHT: f32 = 4.0;
-const SLIDER_TRACK_HEIGHT_ACTIVE: f32 = 4.0;
-const SLIDER_THUMB_SIZE: f32 = 20.0;
-const SLIDER_TOTAL_HEIGHT: f32 = 44.0;
+use crate::a11y::{Flag, flag};
+use crate::pressable::TARGET;
+use crate::theme::{Colors, Theme};
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Slider
-// ═══════════════════════════════════════════════════════════════════════════════
+const TRACK: f32 = 16.0;
+const HANDLE_WIDTH: f32 = 4.0;
+const HANDLE_HEIGHT: f32 = 44.0;
+/// Room between a handle and the track on each side.
+const HANDLE_SPACE: f32 = 6.0;
+/// The room a handle takes in the track.
+const SLOT: f32 = HANDLE_WIDTH + 2.0 * HANDLE_SPACE;
+const RING: f32 = 2.0;
+/// How many key presses cross a slider that has no step.
+const PRESSES: f32 = 20.0;
+const DISABLED_ACTIVE: f32 = 0.38;
+const DISABLED_INACTIVE: f32 = 0.12;
 
-/// A Material Design 3 **Slider**.
-///
-/// A continuous (or discrete) value selector that displays a track with
-/// a thumb indicator. The thumb position represents the current value
-/// within a range (default 0.0–1.0).
-///
-/// **Note:** Since GPUI does not have built-in drag gesture handling,
-/// this slider is rendered as a visual representation. For interactive
-/// use, wrap it in a view that handles `MouseMoveEvent` to update the
-/// value based on horizontal drag position.
-///
-/// # Layout
-///
-/// ```text
-/// ┌─────────────────────────────────────┐
-/// │ ━━━━━━━━━━━━━━━●─────────────────── │
-/// │                ↑ thumb at 40%        │
-/// └─────────────────────────────────────┘
-/// ```
-///
-/// ## Discrete steps
-///
-/// When `steps` is set, the slider snaps to evenly spaced positions
-/// and tick marks are shown on the track.
-pub struct Slider {
-    theme: MaterialTheme,
-    /// Current value in the range 0.0..=1.0.
-    value: f32,
-    /// Optional label displayed above or beside the slider.
-    label: Option<String>,
-    /// Number of discrete steps (0 = continuous).
-    steps: u32,
-    disabled: bool,
-    /// Whether to show the value label tooltip above the thumb.
-    show_value_label: bool,
-    /// Custom minimum label (e.g. "0").
-    min_label: Option<String>,
-    /// Custom maximum label (e.g. "100").
-    max_label: Option<String>,
-    id: Option<gpui::ElementId>,
-    on_change: Option<ClickHandler>,
+/// The handles of one slider: one value, or the two ends of a range.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Values {
+    One(f32),
+    Two(f32, f32),
 }
 
-impl Slider {
-    /// Create a new slider with a default value of 0.0.
-    pub fn new(theme: MaterialTheme) -> Self {
+impl Values {
+    fn get(self, handle: usize) -> f32 {
+        match self {
+            Self::One(value) => value,
+            Self::Two(low, high) => [low, high][handle.min(1)],
+        }
+    }
+
+    fn count(self) -> usize {
+        match self {
+            Self::One(_) => 1,
+            Self::Two(..) => 2,
+        }
+    }
+
+    /// Move one handle; the two ends of a range do not cross.
+    fn with(self, handle: usize, value: f32) -> Self {
+        match self {
+            Self::One(_) => Self::One(value),
+            Self::Two(low, high) if handle == 0 => Self::Two(value.min(high), low.max(high)),
+            Self::Two(low, high) => Self::Two(low.min(high), value.max(low)),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Scale {
+    min: f32,
+    max: f32,
+    step: Option<f32>,
+}
+
+impl Scale {
+    fn clamp(self, value: f32) -> f32 {
+        value.clamp(self.min, self.max.max(self.min))
+    }
+
+    fn snap(self, value: f32) -> f32 {
+        let value = match self.step {
+            Some(step) if step > 0.0 => self.min + ((value - self.min) / step).round() * step,
+            _ => value,
+        };
+        self.clamp(value)
+    }
+
+    /// What one key press adds.
+    fn nudge(self) -> f32 {
+        self.step.unwrap_or((self.max - self.min) / PRESSES)
+    }
+
+    fn fraction(self, value: f32) -> f32 {
+        if self.max > self.min {
+            (self.clamp(value) - self.min) / (self.max - self.min)
+        } else {
+            0.0
+        }
+    }
+
+    /// The width a handle's middle can travel.
+    fn travel(bounds: Bounds<Pixels>, count: usize) -> f32 {
+        let slots = if count > 1 { 2.0 * SLOT } else { SLOT };
+        (f32::from(bounds.size.width) - slots).max(1.0)
+    }
+
+    /// Where the middle of a handle is, from the left of the window.
+    fn middle(self, bounds: Bounds<Pixels>, values: Values, handle: usize) -> f32 {
+        let before = if handle == 0 { 0.0 } else { SLOT };
+        f32::from(bounds.left())
+            + before
+            + SLOT / 2.0
+            + self.fraction(values.get(handle)) * Self::travel(bounds, values.count())
+    }
+}
+
+/// A handle being dragged: where the finger was, and what the handle showed.
+#[derive(Debug, Clone, Copy)]
+struct Drag {
+    handle: usize,
+    from_x: f32,
+    from_value: f32,
+}
+
+type OnValues = Rc<dyn Fn(Values, &mut Window, &mut App)>;
+
+/// What the two sliders are, once their values are known.
+struct Parts {
+    id: SharedString,
+    labels: [SharedString; 2],
+    values: Values,
+    scale: Scale,
+    disabled: bool,
+    on_change: Option<OnValues>,
+}
+
+impl Parts {
+    fn new(id: SharedString, labels: [SharedString; 2], values: Values) -> Self {
         Self {
-            theme,
-            value: 0.0,
-            label: None,
-            steps: 0,
+            id,
+            labels,
+            values,
+            scale: Scale {
+                min: 0.0,
+                max: 1.0,
+                step: None,
+            },
             disabled: false,
-            show_value_label: false,
-            min_label: None,
-            max_label: None,
-            id: None,
             on_change: None,
         }
     }
 
-    /// Set the current value (clamped to 0.0..=1.0).
+    /// The id of a handle: the slider's own, or with its end for a range.
+    fn handle_id(&self, handle: usize) -> SharedString {
+        match self.values {
+            Values::One(_) => self.id.clone(),
+            Values::Two(..) => format!("{}-{}", self.id, ["start", "end"][handle.min(1)]).into(),
+        }
+    }
+}
+
+/// What a pointer needs to move a handle.
+#[derive(Clone)]
+struct Gesture {
+    drag: Entity<Option<Drag>>,
+    values: Values,
+    scale: Scale,
+    on_change: OnValues,
+}
+
+impl Gesture {
+    fn set(&self, handle: usize, value: f32, window: &mut Window, cx: &mut App) {
+        let values = self.values.with(handle, self.scale.snap(value));
+        if values != self.values {
+            (self.on_change)(values, window, cx);
+        }
+    }
+
+    /// The handle whose 48 dp holds `position`, else the nearest one.
+    fn nearest(&self, bounds: Bounds<Pixels>, position: Point<Pixels>) -> (usize, bool) {
+        let x = f32::from(position.x);
+        let distance = |handle| (self.scale.middle(bounds, self.values, handle) - x).abs();
+        let mut best = 0;
+        if self.values.count() > 1 {
+            let (low, high) = (distance(0), distance(1));
+            // Two handles in one place: the side decides.
+            let right = x > self.scale.middle(bounds, self.values, 0);
+            if high < low || (high - low).abs() <= SLOT && right {
+                best = 1;
+            }
+        }
+        (best, distance(best) <= TARGET / 2.0)
+    }
+
+    fn start(&self, handle: usize, x: Pixels, from_value: f32, cx: &mut App) {
+        let drag = Drag {
+            handle,
+            from_x: f32::from(x),
+            from_value,
+        };
+        self.drag.update(cx, |state, _| *state = Some(drag));
+    }
+
+    fn move_to(&self, x: Pixels, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+        let Some(drag) = *self.drag.read(cx) else {
+            return;
+        };
+        let by = (f32::from(x) - drag.from_x) / Scale::travel(bounds, self.values.count());
+        let value = drag.from_value + by * (self.scale.max - self.scale.min);
+        self.set(drag.handle, value, window, cx);
+    }
+
+    fn end(&self, cx: &mut App) {
+        self.drag.update(cx, |state, _| *state = None);
+    }
+
+    /// A mouse, or the tap of a finger: down anywhere jumps there.
+    fn press(&self, hitbox: &Hitbox, position: Point<Pixels>, window: &mut Window, cx: &mut App) {
+        let bounds = hitbox.bounds;
+        let (handle, on_handle) = self.nearest(bounds, position);
+        let mut value = self.values.get(handle);
+        if !on_handle {
+            let middle = self.scale.middle(bounds, self.values, handle);
+            let by = (f32::from(position.x) - middle) / Scale::travel(bounds, self.values.count());
+            value = self
+                .scale
+                .snap(value + by * (self.scale.max - self.scale.min));
+            self.set(handle, value, window, cx);
+        }
+        self.start(handle, position.x, value, cx);
+    }
+
+    fn listen(self, hitbox: Hitbox, window: &mut Window) {
+        self.clone().on_finger(hitbox.clone(), window);
+        self.on_mouse(hitbox, window);
+    }
+
+    fn on_finger(self, area: Hitbox, window: &mut Window) {
+        window.on_mouse_event(move |event: &TouchDragEvent, phase, window, cx| {
+            if phase != DispatchPhase::Bubble {
+                return;
+            }
+            match event.phase {
+                // Only a finger on a handle keeps the page from scrolling.
+                TouchPhase::Started if area.is_hovered(window) => {
+                    let (handle, on_handle) = self.nearest(area.bounds, event.start_position);
+                    if on_handle {
+                        window.prevent_default();
+                        let from = self.values.get(handle);
+                        self.start(handle, event.start_position.x, from, cx);
+                    }
+                }
+                TouchPhase::Started => {}
+                TouchPhase::Moved => self.move_to(event.position.x, area.bounds, window, cx),
+                TouchPhase::Ended | TouchPhase::Cancelled => self.end(cx),
+            }
+        });
+    }
+
+    fn on_mouse(self, area: Hitbox, window: &mut Window) {
+        let (down, moved, over) = (self.clone(), self.clone(), area.clone());
+        window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+            if phase == DispatchPhase::Bubble
+                && event.button == MouseButton::Left
+                && over.is_hovered(window)
+            {
+                window.prevent_default();
+                down.press(&over, event.position, window, cx);
+            }
+        });
+        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+            if phase == DispatchPhase::Bubble && event.pressed_button == Some(MouseButton::Left) {
+                moved.move_to(event.position.x, area.bounds, window, cx);
+            }
+        });
+        window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
+            if phase == DispatchPhase::Bubble {
+                self.end(cx);
+            }
+        });
+    }
+}
+
+/// The focusable handle, with its node for a screen reader.
+fn handle(parts: &Parts, index: usize, colors: &Colors) -> Stateful<Div> {
+    let id = parts.handle_id(index);
+    let selector = id.clone();
+    let (scale, current) = (parts.scale, parts.values.get(index));
+    let ring = colors.primary;
+    let base = div()
+        .id(ElementId::Name(id))
+        .debug_selector(move || selector.to_string())
+        .role(Role::Slider)
+        .aria_label(parts.labels[index.min(1)].clone())
+        .aria_numeric_value(f64::from(scale.clamp(current)))
+        .aria_min_numeric_value(f64::from(scale.min))
+        .aria_max_numeric_value(f64::from(scale.max))
+        .aria_numeric_value_step(f64::from(scale.nudge()))
+        .aria_orientation(Orientation::Horizontal)
+        .absolute()
+        .top_0()
+        .left(px((SLOT - TARGET) / 2.0))
+        .w(px(TARGET))
+        .h(px(TARGET))
+        .rounded_full()
+        .border(px(RING))
+        .border_color(transparent_black());
+    if parts.disabled {
+        return flag(base, Flag::Disabled);
+    }
+    let Some(on_change) = parts.on_change.clone() else {
+        return base.tab_index(0);
+    };
+    let values = parts.values;
+    let set = Rc::new(move |value: f32, window: &mut Window, cx: &mut App| {
+        let next = values.with(index, scale.snap(value));
+        if next != values {
+            on_change(next, window, cx);
+        }
+    });
+    let (down, up, keys) = (set.clone(), set.clone(), set);
+    base.tab_index(0)
+        .focus_visible(move |style| style.border_color(ring))
+        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+            let to = match event.keystroke.key.as_str() {
+                "left" | "down" => current - scale.nudge(),
+                "right" | "up" => current + scale.nudge(),
+                "home" => scale.min,
+                "end" => scale.max,
+                _ => return,
+            };
+            cx.stop_propagation();
+            keys(to, window, cx);
+        })
+        .on_a11y_action(Action::ScrollLeft, move |_, window, cx| {
+            down(current - scale.nudge(), window, cx);
+        })
+        .on_a11y_action(Action::ScrollRight, move |_, window, cx| {
+            up(current + scale.nudge(), window, cx);
+        })
+}
+
+/// The colours of the active track, the inactive one and the handles.
+fn paint(disabled: bool, c: &Colors) -> (Hsla, Hsla, Hsla) {
+    if disabled {
+        let strong = c.on_surface.opacity(DISABLED_ACTIVE);
+        (strong, c.on_surface.opacity(DISABLED_INACTIVE), strong)
+    } else {
+        (c.primary, c.secondary_container, c.primary)
+    }
+}
+
+/// The layer under the track that takes pointers.
+fn pointer_area(gesture: Option<Gesture>) -> impl IntoElement {
+    canvas(
+        |bounds, area, _| area.insert_hitbox(bounds, HitboxBehavior::Normal),
+        move |_, hitbox, painted, _| {
+            if let Some(gesture) = gesture {
+                gesture.listen(hitbox, painted);
+            }
+        },
+    )
+    .absolute()
+    .size_full()
+}
+
+fn segment(share: f32, color: Hsla) -> Div {
+    div()
+        .flex_grow(share)
+        .flex_shrink(1.0)
+        .flex_basis(px(0.0))
+        .h(px(TRACK))
+        .rounded_full()
+        .bg(color)
+}
+
+/// The room of one handle in the track, with its bar.
+fn slot(parts: &Parts, index: usize, colors: &Colors) -> Div {
+    let (_, _, bar) = paint(parts.disabled, colors);
+    div()
+        .relative()
+        .flex_none()
+        .w(px(SLOT))
+        .h(px(TARGET))
+        .child(
+            div()
+                .absolute()
+                .left(px(HANDLE_SPACE))
+                .top(px((TARGET - HANDLE_HEIGHT) / 2.0))
+                .w(px(HANDLE_WIDTH))
+                .h(px(HANDLE_HEIGHT))
+                .rounded_full()
+                .bg(bar),
+        )
+        .child(handle(parts, index, colors))
+}
+
+fn track(parts: &Parts, gesture: Option<Gesture>, colors: &Colors) -> Div {
+    let (active, inactive, _) = paint(parts.disabled, colors);
+    let track = div()
+        .relative()
+        .flex()
+        .items_center()
+        .w_full()
+        .min_w(px(TARGET * 2.0))
+        .h(px(TARGET))
+        .child(pointer_area(gesture));
+    let first = parts.scale.fraction(parts.values.get(0));
+    match parts.values {
+        Values::One(_) => track
+            .child(segment(first, active))
+            .child(slot(parts, 0, colors))
+            .child(segment(1.0 - first, inactive)),
+        Values::Two(..) => {
+            let second = parts.scale.fraction(parts.values.get(1));
+            track
+                .child(segment(first, inactive))
+                .child(slot(parts, 0, colors))
+                .child(segment(second - first, active))
+                .child(slot(parts, 1, colors))
+                .child(segment(1.0 - second, inactive))
+        }
+    }
+}
+
+fn render(parts: Parts, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    let colors = Theme::colors(window, cx);
+    let drag = window.use_keyed_state(ElementId::Name(parts.id.clone()), cx, |_, _| None::<Drag>);
+    let gesture = parts
+        .on_change
+        .clone()
+        .filter(|_| !parts.disabled)
+        .map(|on_change| Gesture {
+            drag,
+            values: parts.values,
+            scale: parts.scale,
+            on_change,
+        });
+    track(&parts, gesture, &colors)
+}
+
+/// The builders the two sliders share.
+macro_rules! slider_methods {
+    () => {
+        /// The lowest and highest values; 0 and 1 by default.
+        pub fn bounds(mut self, min: f32, max: f32) -> Self {
+            self.parts.scale.min = min;
+            self.parts.scale.max = max;
+            self
+        }
+
+        /// Only values this far apart, counted from the lowest.
+        pub fn step(mut self, step: f32) -> Self {
+            self.parts.scale.step = Some(step);
+            self
+        }
+
+        /// Shown greyed, and neither moved nor focused.
+        pub fn disabled(mut self, disabled: bool) -> Self {
+            self.parts.disabled = disabled;
+            self
+        }
+    };
+}
+
+/// A value picked along a line.
+#[derive(IntoElement)]
+pub struct Slider {
+    parts: Parts,
+}
+
+impl Slider {
+    /// `label` names it for screen readers; show it next to the slider too.
+    pub fn new(id: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
+        let label = label.into();
+        Self {
+            parts: Parts::new(id.into(), [label.clone(), label], Values::One(0.0)),
+        }
+    }
+
+    /// Where the handle is.
     pub fn value(mut self, value: f32) -> Self {
-        self.value = value.clamp(0.0, 1.0);
+        self.parts.values = Values::One(value);
         self
     }
 
-    /// Set an optional label.
-    pub fn label(mut self, label: impl Into<String>) -> Self {
-        self.label = Some(label.into());
+    /// Runs with the new value while the handle moves. The app stores it.
+    pub fn on_change(mut self, on_change: impl Fn(&f32, &mut Window, &mut App) + 'static) -> Self {
+        self.parts.on_change = Some(Rc::new(move |values: Values, window, cx| {
+            on_change(&values.get(0), window, cx);
+        }));
         self
     }
 
-    /// Set the number of discrete steps (0 = continuous, the default).
-    pub fn steps(mut self, steps: u32) -> Self {
-        self.steps = steps;
-        self
-    }
+    slider_methods!();
+}
 
-    /// Mark as disabled.
-    pub fn disabled(mut self, disabled: bool) -> Self {
-        self.disabled = disabled;
-        self
-    }
-
-    /// Show a value label above the thumb.
-    pub fn show_value_label(mut self, show: bool) -> Self {
-        self.show_value_label = show;
-        self
-    }
-
-    /// Set min/max labels displayed at the ends of the track.
-    pub fn range_labels(
-        mut self,
-        min_label: impl Into<String>,
-        max_label: impl Into<String>,
-    ) -> Self {
-        self.min_label = Some(min_label.into());
-        self.max_label = Some(max_label.into());
-        self
-    }
-
-    /// Set an explicit element ID.
-    pub fn id(mut self, id: impl Into<gpui::ElementId>) -> Self {
-        self.id = Some(id.into());
-        self
-    }
-
-    /// Set a click handler (tapped position for approximate value selection).
-    pub fn on_change(
-        mut self,
-        handler: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.on_change = Some(Box::new(handler));
-        self
+impl RenderOnce for Slider {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        render(self.parts, window, cx)
     }
 }
 
-impl IntoElement for Slider {
-    type Element = <gpui::Stateful<gpui::Div> as IntoElement>::Element;
-
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::too_many_lines,
-        reason = "baseline"
-    )]
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
-
-        let active_color: Hsla = if self.disabled {
-            gpui::hsla(0.0, 0.0, 0.5, 0.38)
-        } else {
-            color(t.primary)
-        };
-
-        let inactive_color: Hsla = if self.disabled {
-            gpui::hsla(0.0, 0.0, 0.5, 0.12)
-        } else {
-            color(t.surface_container_highest)
-        };
-
-        let thumb_color: Hsla = if self.disabled {
-            gpui::hsla(0.0, 0.0, 0.5, 0.38)
-        } else {
-            color(t.primary)
-        };
-
-        let label_color: Hsla = if self.disabled {
-            gpui::hsla(0.0, 0.0, 0.5, 0.38)
-        } else {
-            color(t.on_surface)
-        };
-
-        let elem_id = self
-            .id
-            .unwrap_or_else(|| gpui::ElementId::Name("slider".into()));
-
-        // We simulate the slider track using two divs:
-        // - Active portion (left, filled)
-        // - Inactive portion (right, subdued)
-        // The thumb is positioned as absolute element.
-
-        // Percentage for layout (integer for readability)
-        let pct = (self.value * 100.0).round() as i32;
-        let pct_f = self.value;
-
-        let mut container = div()
-            .id(elem_id)
-            .flex()
-            .flex_col()
-            .gap(px(4.0))
-            .w_full()
-            .cursor_pointer();
-
-        // Label
-        if let Some(label_text) = self.label {
-            container = container.child(div().text_sm().text_color(label_color).child(label_text));
-        }
-
-        // Track row (min_label + track + max_label)
-        let mut track_row = div().flex().flex_row().items_center().gap(px(8.0)).w_full();
-
-        // Min label
-        if let Some(ref min_text) = self.min_label {
-            track_row = track_row.child(
-                div()
-                    .text_xs()
-                    .text_color(rgb(t.on_surface_variant))
-                    .child(min_text.clone()),
-            );
-        }
-
-        // The track itself — a horizontal bar with active and inactive portions.
-        // We use a relative container and position the thumb as absolute.
-        let mut track_container = div()
-            .flex_1()
-            .h(px(SLIDER_TOTAL_HEIGHT))
-            .flex()
-            .flex_row()
-            .items_center()
-            .relative();
-
-        // Track background (inactive — full width)
-        track_container = track_container.child(
-            div()
-                .absolute()
-                .left_0()
-                .right_0()
-                .h(px(SLIDER_TRACK_HEIGHT))
-                .rounded(px(SLIDER_TRACK_HEIGHT / 2.0))
-                .bg(inactive_color),
-        );
-
-        // Track active portion (from left to thumb position)
-        // We approximate the width using a percentage. Since GPUI doesn't have
-        // percentage-based widths natively, we render the active track
-        // as part of the flex layout.
-        track_container = track_container.child(
-            div()
-                .absolute()
-                .left_0()
-                .h(px(SLIDER_TRACK_HEIGHT_ACTIVE))
-                .rounded(px(SLIDER_TRACK_HEIGHT_ACTIVE / 2.0))
-                .bg(active_color)
-                // We use a proportional width. Since we can't do % in GPUI,
-                // we put this as a child that extends from the left. The parent
-                // container's width is dynamic, so the absolute positioning
-                // provides an approximation. For the demo, we use a fixed
-                // width based on a standard track size.
-                .w(gpui::relative(pct_f)),
-        );
-
-        // Tick marks for discrete sliders
-        if self.steps > 1 {
-            let mut ticks = div()
-                .absolute()
-                .left_0()
-                .right_0()
-                .h(px(SLIDER_TRACK_HEIGHT))
-                .flex()
-                .flex_row()
-                .items_center()
-                .justify_between();
-
-            for i in 0..=self.steps {
-                let tick_active = (i as f32 / self.steps as f32) <= self.value;
-                let tick_color: Hsla = if tick_active {
-                    color(t.on_primary)
-                } else {
-                    color(t.on_surface_variant)
-                };
-                ticks = ticks.child(div().size(px(4.0)).rounded_full().bg(tick_color));
-            }
-
-            track_container = track_container.child(ticks);
-        }
-
-        // Thumb — rendered as a circle centered on the track.
-        // We position it using left percentage.
-        let mut thumb = div()
-            .absolute()
-            .top(px((SLIDER_TOTAL_HEIGHT - SLIDER_THUMB_SIZE) / 2.0))
-            .left(gpui::relative(pct_f))
-            // Offset to center the thumb on the value position
-            .ml(px(-(SLIDER_THUMB_SIZE / 2.0)))
-            .size(px(SLIDER_THUMB_SIZE))
-            .rounded_full()
-            .bg(thumb_color);
-
-        // Value label tooltip above the thumb
-        if self.show_value_label && !self.disabled {
-            thumb = thumb.child(
-                div()
-                    .absolute()
-                    .bottom(px(SLIDER_THUMB_SIZE + 4.0))
-                    .left(px(-4.0))
-                    .min_w(px(28.0))
-                    .h(px(28.0))
-                    .px(px(6.0))
-                    .rounded(px(14.0))
-                    .bg(rgb(t.primary))
-                    .text_color(rgb(t.on_primary))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_size(px(12.0))
-                    .child(format!("{}", pct)),
-            );
-        }
-
-        track_container = track_container.child(thumb);
-
-        track_row = track_row.child(track_container);
-
-        // Max label
-        if let Some(ref max_text) = self.max_label {
-            track_row = track_row.child(
-                div()
-                    .text_xs()
-                    .text_color(rgb(t.on_surface_variant))
-                    .child(max_text.clone()),
-            );
-        }
-
-        container = container.child(track_row);
-
-        // Click handler
-        if let Some(handler) = self.on_change {
-            if !self.disabled {
-                container = container.on_mouse_down(MouseButton::Left, handler);
-            }
-        }
-
-        container.into_element()
-    }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  RangeSlider
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// A Material Design 3 **Range Slider**.
-///
-/// A two-thumb slider for selecting a range of values. The active track
-/// portion extends between the two thumbs.
-///
-/// Like the single-thumb [`Slider`], this component provides a visual
-/// representation. Interactive drag handling requires wrapping in a view
-/// that processes `MouseMoveEvent`.
-///
-/// # Layout
-///
-/// ```text
-/// ┌─────────────────────────────────────┐
-/// │ ──────●━━━━━━━━━━━━●─────────────── │
-/// │       ↑ start      ↑ end            │
-/// └─────────────────────────────────────┘
-/// ```
+/// A range picked along a line, with a handle at each end.
+#[derive(IntoElement)]
 pub struct RangeSlider {
-    theme: MaterialTheme,
-    /// Start value in the range 0.0..=1.0.
-    start: f32,
-    /// End value in the range 0.0..=1.0.
-    end: f32,
-    /// Optional label displayed above the slider.
-    label: Option<String>,
-    /// Number of discrete steps (0 = continuous).
-    steps: u32,
-    disabled: bool,
-    id: Option<gpui::ElementId>,
+    parts: Parts,
 }
 
 impl RangeSlider {
-    /// Create a new range slider with default range 0.0–1.0.
-    pub fn new(theme: MaterialTheme) -> Self {
+    /// The labels name the two handles for screen readers. Their ids are
+    /// `{id}-start` and `{id}-end`.
+    pub fn new(
+        id: impl Into<SharedString>,
+        start_label: impl Into<SharedString>,
+        end_label: impl Into<SharedString>,
+    ) -> Self {
         Self {
-            theme,
-            start: 0.0,
-            end: 1.0,
-            label: None,
-            steps: 0,
-            disabled: false,
-            id: None,
+            parts: Parts::new(
+                id.into(),
+                [start_label.into(), end_label.into()],
+                Values::Two(0.0, 1.0),
+            ),
         }
     }
 
-    /// Set the selected range (values clamped to 0.0..=1.0).
-    ///
-    /// If `start > end`, they will be swapped automatically.
-    pub fn range(mut self, start: f32, end: f32) -> Self {
-        let s = start.clamp(0.0, 1.0);
-        let e = end.clamp(0.0, 1.0);
-        self.start = s.min(e);
-        self.end = s.max(e);
+    /// Where the two handles are.
+    pub fn values(mut self, start: f32, end: f32) -> Self {
+        self.parts.values = Values::Two(start.min(end), start.max(end));
         self
     }
 
-    /// Set an optional label.
-    pub fn label(mut self, label: impl Into<String>) -> Self {
-        self.label = Some(label.into());
+    /// Runs with both ends while a handle moves. The app stores them.
+    pub fn on_change(
+        mut self,
+        on_change: impl Fn(&(f32, f32), &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.parts.on_change = Some(Rc::new(move |values: Values, window, cx| {
+            on_change(&(values.get(0), values.get(1)), window, cx);
+        }));
         self
     }
 
-    /// Set discrete steps (0 = continuous).
-    pub fn steps(mut self, steps: u32) -> Self {
-        self.steps = steps;
-        self
-    }
+    slider_methods!();
+}
 
-    /// Mark as disabled.
-    pub fn disabled(mut self, disabled: bool) -> Self {
-        self.disabled = disabled;
-        self
-    }
-
-    /// Set an explicit element ID.
-    pub fn id(mut self, id: impl Into<gpui::ElementId>) -> Self {
-        self.id = Some(id.into());
-        self
+impl RenderOnce for RangeSlider {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        render(self.parts, window, cx)
     }
 }
 
-impl IntoElement for RangeSlider {
-    type Element = <gpui::Stateful<gpui::Div> as IntoElement>::Element;
-
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::too_many_lines,
-        reason = "baseline"
-    )]
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
-
-        let active_color: Hsla = if self.disabled {
-            gpui::hsla(0.0, 0.0, 0.5, 0.38)
-        } else {
-            color(t.primary)
-        };
-
-        let inactive_color: Hsla = if self.disabled {
-            gpui::hsla(0.0, 0.0, 0.5, 0.12)
-        } else {
-            color(t.surface_container_highest)
-        };
-
-        let thumb_color: Hsla = if self.disabled {
-            gpui::hsla(0.0, 0.0, 0.5, 0.38)
-        } else {
-            color(t.primary)
-        };
-
-        let label_color: Hsla = if self.disabled {
-            gpui::hsla(0.0, 0.0, 0.5, 0.38)
-        } else {
-            color(t.on_surface)
-        };
-
-        let elem_id = self
-            .id
-            .unwrap_or_else(|| gpui::ElementId::Name("range-slider".into()));
-
-        let mut container = div().id(elem_id).flex().flex_col().gap(px(4.0)).w_full();
-
-        // Label
-        if let Some(label_text) = self.label {
-            container = container.child(div().text_sm().text_color(label_color).child(label_text));
-        }
-
-        // Track container
-        let mut track_container = div()
-            .flex_1()
-            .h(px(SLIDER_TOTAL_HEIGHT))
-            .flex()
-            .flex_row()
-            .items_center()
-            .relative()
-            .w_full();
-
-        // Full inactive track
-        track_container = track_container.child(
-            div()
-                .absolute()
-                .left_0()
-                .right_0()
-                .h(px(SLIDER_TRACK_HEIGHT))
-                .rounded(px(SLIDER_TRACK_HEIGHT / 2.0))
-                .bg(inactive_color),
-        );
-
-        // Active portion (between start and end)
-        track_container = track_container.child(
-            div()
-                .absolute()
-                .left(gpui::relative(self.start))
-                .w(gpui::relative(self.end - self.start))
-                .h(px(SLIDER_TRACK_HEIGHT_ACTIVE))
-                .rounded(px(SLIDER_TRACK_HEIGHT_ACTIVE / 2.0))
-                .bg(active_color),
-        );
-
-        // Tick marks for discrete sliders
-        if self.steps > 1 {
-            let mut ticks = div()
-                .absolute()
-                .left_0()
-                .right_0()
-                .h(px(SLIDER_TRACK_HEIGHT))
-                .flex()
-                .flex_row()
-                .items_center()
-                .justify_between();
-
-            for i in 0..=self.steps {
-                let pos = i as f32 / self.steps as f32;
-                let in_range = pos >= self.start && pos <= self.end;
-                let tick_color: Hsla = if in_range {
-                    color(t.on_primary)
-                } else {
-                    color(t.on_surface_variant)
-                };
-                ticks = ticks.child(div().size(px(4.0)).rounded_full().bg(tick_color));
-            }
-
-            track_container = track_container.child(ticks);
-        }
-
-        // Start thumb
-        track_container = track_container.child(
-            div()
-                .absolute()
-                .top(px((SLIDER_TOTAL_HEIGHT - SLIDER_THUMB_SIZE) / 2.0))
-                .left(gpui::relative(self.start))
-                .ml(px(-(SLIDER_THUMB_SIZE / 2.0)))
-                .size(px(SLIDER_THUMB_SIZE))
-                .rounded_full()
-                .bg(thumb_color),
-        );
-
-        // End thumb
-        track_container = track_container.child(
-            div()
-                .absolute()
-                .top(px((SLIDER_TOTAL_HEIGHT - SLIDER_THUMB_SIZE) / 2.0))
-                .left(gpui::relative(self.end))
-                .ml(px(-(SLIDER_THUMB_SIZE / 2.0)))
-                .size(px(SLIDER_THUMB_SIZE))
-                .rounded_full()
-                .bg(thumb_color),
-        );
-
-        container = container.child(track_container);
-
-        // Range labels below
-        let start_pct = (self.start * 100.0).round() as i32;
-        let end_pct = (self.end * 100.0).round() as i32;
-        container = container.child(
-            div()
-                .flex()
-                .flex_row()
-                .justify_between()
-                .text_xs()
-                .text_color(rgb(t.on_surface_variant))
-                .child(format!("{}%", start_pct))
-                .child(format!("{}%", end_pct)),
-        );
-
-        container.into_element()
-    }
-}
+#[cfg(test)]
+mod tests;

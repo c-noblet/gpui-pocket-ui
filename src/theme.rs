@@ -349,6 +349,7 @@ mod tests {
                 colors.surface,
                 colors.surface_container_low,
                 colors.surface_container_high,
+                colors.surface_container_highest,
             ] {
                 assert!(contrast(colors.outline, surface) >= 3.0);
                 assert!(contrast(colors.primary, surface) >= 3.0);

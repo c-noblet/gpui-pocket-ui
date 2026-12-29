@@ -122,7 +122,6 @@ pub mod fab;
 
 // ── Form controls ────────────────────────────────────────────────────────────
 pub mod checkbox;
-pub mod controls;
 pub mod radio;
 pub mod slider;
 pub mod switch;
