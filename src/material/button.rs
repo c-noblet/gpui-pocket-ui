@@ -60,10 +60,10 @@ pub enum Variant {
 
 /// What one button is drawn with.
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Paint {
-    fill: Option<Hsla>,
-    content: Hsla,
-    outline: Option<Hsla>,
+pub(super) struct Paint {
+    pub(super) fill: Option<Hsla>,
+    pub(super) content: Hsla,
+    pub(super) outline: Option<Hsla>,
 }
 
 /// A button with a label, or with an icon that has one.
@@ -140,7 +140,12 @@ impl Button {
     }
 }
 
-fn paint(variant: Variant, icon_only: bool, selected: Option<bool>, c: &Colors) -> Paint {
+pub(super) fn paint(
+    variant: Variant,
+    icon_only: bool,
+    selected: Option<bool>,
+    c: &Colors,
+) -> Paint {
     let off = selected == Some(false);
     let on = selected == Some(true);
     let (fill, content, outline) = match variant {
@@ -167,7 +172,7 @@ fn paint(variant: Variant, icon_only: bool, selected: Option<bool>, c: &Colors) 
 }
 
 impl Paint {
-    fn disabled(self, c: &Colors) -> Self {
+    pub(super) fn disabled(self, c: &Colors) -> Self {
         Self {
             fill: self.fill.map(|_| c.on_surface.opacity(DISABLED_FILL)),
             content: c.on_surface.opacity(DISABLED_CONTENT),

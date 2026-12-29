@@ -219,6 +219,7 @@ pub use text_field::{TextField, TextFieldEvent};
 
 // ── Inputs ───────────────────────────────────────────────────────────────────
 pub mod autocomplete;
+pub mod button_group;
 mod calendar;
 pub mod code_input;
 pub mod date_picker;
@@ -229,6 +230,7 @@ pub mod select;
 pub mod time_input;
 
 pub use autocomplete::Autocomplete;
+pub use button_group::{ButtonGroup, SplitButton};
 pub use code_input::{CodeInput, CodeInputEvent};
 pub use date_picker::{Date, DateNames, DatePicker, Month, Weekday};
 pub use flow_stepper::{FlowStepper, Step};

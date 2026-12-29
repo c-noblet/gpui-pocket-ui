@@ -1,13 +1,16 @@
 //! The pages of the input Components.
 
-use gpui::{App, Context, Div, Entity, SharedString, Window, prelude::*};
+use gpui::{App, ClickEvent, Context, Div, Entity, SharedString, Window, div, prelude::*};
 use gpui_pocket_ui::material::code_input::{CodeInput, CodeInputEvent};
 use gpui_pocket_ui::material::date_picker::{Date, DateNames, Month, Weekday};
 use gpui_pocket_ui::material::flow_stepper::{FlowStepper, Step};
-use gpui_pocket_ui::material::menu::MenuAnchor;
+use gpui_pocket_ui::material::menu::{Menu, MenuAnchor, MenuItem};
 use gpui_pocket_ui::material::text_field::{TextField, TextFieldEvent};
 use gpui_pocket_ui::material::time_input::{Time, TimeInput, TimeInputEvent, TimeLabels};
-use gpui_pocket_ui::material::{Autocomplete, DatePicker, NumberStepper, Rating, Select};
+use gpui_pocket_ui::material::{
+    Autocomplete, Button, ButtonGroup, DatePicker, NumberStepper, Rating, Select, SplitButton,
+    Variant,
+};
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 
 use super::Router;
@@ -31,6 +34,9 @@ pub(crate) struct State {
     wrong_code: Entity<CodeInput>,
     stars: u8,
     step: usize,
+    sent: SharedString,
+    send_menu: OverlayState,
+    send_anchor: MenuAnchor,
 }
 
 impl State {
@@ -67,6 +73,9 @@ impl State {
             wrong_code,
             stars: 0,
             step: 1,
+            sent: "Nothing sent".into(),
+            send_menu: OverlayState::new(cx),
+            send_anchor: MenuAnchor::new(),
         }
     }
 }
@@ -108,7 +117,7 @@ pub(crate) fn select(router: &Router, cx: &mut Context<Router>) -> Div {
 
 /// The overlays of the input pages.
 pub(crate) fn host(host: OverlayHost, state: &State, cx: &mut Context<Router>) -> OverlayHost {
-    host.overlay(size(state).menu(
+    host.overlay(send_menu(state, cx)).overlay(size(state).menu(
         &state.size_menu,
         &state.size_anchor,
         cx.listener(|this: &mut Router, index: &usize, window, cx| {
@@ -362,5 +371,59 @@ pub(crate) fn steps(router: &Router, cx: &mut Context<Router>) -> Div {
                 .step(Step::new("Send it").error("The server refused it"))
                 .step(Step::new("Publish").supporting("Once it is sent"))
                 .current(1),
+        )
+}
+
+fn sent(
+    cx: &mut Context<Router>,
+    what: &'static str,
+) -> impl Fn(&ClickEvent, &mut Window, &mut App) + use<> {
+    let router = cx.entity();
+    move |_, window, app| {
+        router.update(app, |this, inner| {
+            this.inputs.sent = what.into();
+            this.inputs.send_menu.close(window, inner);
+            inner.notify();
+        });
+    }
+}
+
+fn send_menu<'a>(state: &'a State, cx: &mut Context<Router>) -> Menu<'a> {
+    let close = cx.listener(|this: &mut Router, _, window, cx| {
+        this.inputs.send_menu.close(window, cx);
+        cx.notify();
+    });
+    Menu::new(&state.send_menu, &state.send_anchor, "Ways to send", close)
+        .item(MenuItem::new("send-later", "Send later").on_click(sent(cx, "Sent later")))
+        .item(MenuItem::new("send-silent", "Send silently").on_click(sent(cx, "Sent silently")))
+}
+
+/// The button group page.
+pub(crate) fn groups(router: &Router, cx: &mut Context<Router>) -> Div {
+    let state = &router.inputs;
+    let more = cx.listener(|this: &mut Router, _, window, cx| {
+        this.inputs.send_menu.open(window, cx);
+        cx.notify();
+    });
+    let split = SplitButton::new("send", "Send", "More ways to send")
+        .on_click(sent(cx, "Sent"))
+        .on_more(more);
+    let other = |id: &'static str, variant| {
+        SplitButton::new(id, "Save", "More ways to save").variant(variant)
+    };
+    column()
+        .child(section_label("Split button"))
+        .child(div().flex().child(state.send_anchor.wrap(split)))
+        .child(state.sent.clone())
+        .child(other("save-tonal", Variant::Tonal))
+        .child(other("save-elevated", Variant::Elevated))
+        .child(other("save-outlined", Variant::Outlined))
+        .child(other("save-off", Variant::Filled).disabled(true))
+        .child(section_label("Button group"))
+        .child(
+            ButtonGroup::new("actions", "Actions")
+                .button(Button::new("reply", "Reply"))
+                .button(Button::new("forward", "Forward").variant(Variant::Tonal))
+                .button(Button::new("archive", "Archive").variant(Variant::Outlined)),
         )
 }
