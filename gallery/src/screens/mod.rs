@@ -20,6 +20,7 @@ pub mod navigation;
 pub mod overlays;
 pub mod selection;
 pub mod shared;
+pub mod tooltips;
 
 use crate::common;
 
@@ -73,10 +74,11 @@ pub enum Screen {
     Form,
     Fields,
     Drawer,
+    Tooltips,
 }
 
 impl Screen {
-    const PAGES: [Screen; 13] = [
+    const PAGES: [Screen; 14] = [
         Screen::Buttons,
         Screen::Chips,
         Screen::Selection,
@@ -90,6 +92,7 @@ impl Screen {
         Screen::Form,
         Screen::Fields,
         Screen::Drawer,
+        Screen::Tooltips,
     ];
 
     /// Title shown in the app bar and on the index.
@@ -109,6 +112,7 @@ impl Screen {
             Screen::Form => "Form",
             Screen::Fields => "Text fields and search",
             Screen::Drawer => "Navigation drawer",
+            Screen::Tooltips => "Tooltips",
         }
     }
 
@@ -129,6 +133,7 @@ impl Screen {
             Screen::Form => "form",
             Screen::Fields => "fields",
             Screen::Drawer => "drawer",
+            Screen::Tooltips => "tooltips",
         }
     }
 
@@ -275,6 +280,7 @@ impl Router {
             Screen::Form => form::render(self, cx).into_any_element(),
             Screen::Fields => fields::render(&self.fields, theme).into_any_element(),
             Screen::Drawer => drawer::render(self, theme, cx).into_any_element(),
+            Screen::Tooltips => tooltips::render(self, theme, cx).into_any_element(),
         }
     }
 

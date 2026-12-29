@@ -204,7 +204,7 @@ pub use divider::Divider;
 pub use expansion_tile::ExpansionTile;
 pub use list_tile::{ListTile, ListTileDensity};
 pub use segmented::SegmentedButton;
-pub use tooltip::{Tooltip, TooltipVariant};
+pub use tooltip::{RichTooltip, Tooltip};
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  Convenience re-exports — Feedback & Overlays

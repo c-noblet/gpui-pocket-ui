@@ -2,7 +2,7 @@
 
 use gpui::{Div, prelude::*};
 use gpui_pocket_ui::material::{
-    Badge, CardBuilder, CardVariant, Divider, ExpansionTile, ListTile, MaterialTheme, Tooltip,
+    Badge, CardBuilder, CardVariant, Divider, ExpansionTile, ListTile, MaterialTheme,
 };
 
 use crate::common::{column, section_label};
@@ -48,8 +48,6 @@ pub fn render(theme: MaterialTheme) -> Div {
         )
         .child(section_label("Divider", theme))
         .child(Divider::new(theme))
-        .child(section_label("Tooltip", theme))
-        .child(Tooltip::plain("Save to favorites", theme))
         .child(section_label("Badge", theme))
         .child(
             column()

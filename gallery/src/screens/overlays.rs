@@ -3,7 +3,7 @@
 use gpui::{App, Context, Window, prelude::*};
 use gpui_pocket_ui::material::{
     BottomSheet, Button, DialogOption, DrawerItem, FullScreenDialog, Menu, MenuAnchor, MenuItem,
-    NavigationDrawer, SimpleDialog, Variant,
+    NavigationDrawer, RichTooltip, SimpleDialog, Variant,
 };
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 
@@ -18,6 +18,8 @@ pub(crate) struct State {
     pub(crate) event: OverlayState,
     pub(crate) share: OverlayState,
     pub(crate) drawer: OverlayState,
+    pub(crate) tip: OverlayState,
+    pub(crate) tip_anchor: MenuAnchor,
     pub(crate) chosen: &'static str,
 }
 
@@ -31,6 +33,8 @@ impl State {
             event: OverlayState::new(cx),
             share: OverlayState::new(cx),
             drawer: OverlayState::new(cx),
+            tip: OverlayState::new(cx),
+            tip_anchor: MenuAnchor::new(),
             chosen: "Nothing chosen yet",
         }
     }
@@ -153,12 +157,25 @@ pub(crate) fn destinations(
         .item(item("bin", "Bin", cx))
 }
 
+fn tip<'a>(state: &'a State, cx: &mut Context<Router>) -> RichTooltip<'a> {
+    let pick: Pick = |s| &mut s.tip;
+    RichTooltip::new(
+        &state.tip,
+        &state.tip_anchor,
+        "Auto-delete",
+        "What stays in the bin for 30 days is deleted.",
+        closes(cx, pick, None),
+    )
+    .action("Keep longer", closes(cx, pick, Some("Keep longer")))
+}
+
 /// Add every overlay of the gallery to `host`.
 pub(crate) fn host(host: OverlayHost, state: &State, cx: &mut Context<Router>) -> OverlayHost {
     host.overlay(menu(state, cx))
         .overlay(account(state, cx))
         .overlay(event(state, cx))
         .overlay(share(state, cx))
+        .overlay(tip(state, cx))
         .overlay(
             destinations("modal", state, cx)
                 .modal(&state.drawer, closes(cx, |s| &mut s.drawer, None)),

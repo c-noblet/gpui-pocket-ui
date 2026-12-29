@@ -1,220 +1,312 @@
 // Modified by the shared fork (c-noblet/gpui-mobile).
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
 
-//! Material Design 3 Tooltip.
-use gpui::{MouseButton, MouseDownEvent, Stateful, Window, div, prelude::*, px, rgb};
+//! Material 3 tooltips: the plain one, a few words over a control, and the rich one, with a
+//! title and an action.
+//!
+//! ```rust,ignore
+//! Tooltip::new("save-tip", "Save to favourites", Button::icon("save", Icon::new(path, "Save to favourites")));
+//! ```
+//!
+//! The plain tooltip shows while a finger rests on its target or a mouse is over it, and
+//! while the target has the focus of a keyboard. It is no part of the target's name: give
+//! the target a label that says at least the same to screen readers.
+//!
+//! The rich tooltip is an overlay the app opens, from a button for instance:
+//!
+//! ```rust,ignore
+//! let target = self.anchor.wrap(Button::new("why", "Why?").on_click(cx.listener(Self::open)));
+//! OverlayHost::new(page).overlay(
+//!     RichTooltip::new(&self.tip, &self.anchor, "Auto-delete", "After 30 days.", close)
+//!         .action("Settings", settings),
+//! )
+//! ```
+//!
+//! <https://m3.material.io/components/tooltips/specs>
+//!
+//! The numbers come from the source of androidx.compose (Apache-2.0): [`PlainTooltipTokens`],
+//! [`RichTooltipTokens`], [`Tooltip.kt`] and, for how long it stays, [`BasicTooltip.kt`].
+//!
+//! [`PlainTooltipTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/PlainTooltipTokens.kt
+//! [`RichTooltipTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/RichTooltipTokens.kt
+//! [`Tooltip.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Tooltip.kt
+//! [`BasicTooltip.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/BasicTooltip.kt
 
-use super::list_tile::ClickHandler;
-use super::theme::{MaterialTheme, ShapeScale};
+use std::rc::Rc;
+use std::time::Duration;
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Tooltip
-// ═══════════════════════════════════════════════════════════════════════════════
+use gpui::{
+    Anchor, AnyElement, App, Bounds, ClickEvent, DismissEvent, DispatchPhase, ElementId, Entity,
+    FocusHandle, Hitbox, HitboxBehavior, LongPressEvent, Pixels, SharedString, Task, TouchPhase,
+    Window, anchored, canvas, deferred, div, point, prelude::*, px, rems,
+};
 
-/// The visual variant of a tooltip.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum TooltipVariant {
-    /// Plain tooltip — a single line of text on an inverse surface.
-    #[default]
-    Plain,
-    /// Rich tooltip — supports a title, body text, and an optional action button.
-    Rich,
-}
+use crate::material::button::{Button, Variant};
+use crate::overlay::{AnchorState, OnDismiss, Overlay, OverlayState};
+use crate::pressable::OnClick;
+use crate::theme::Theme;
 
-/// A Material Design 3 **Tooltip**.
-///
-/// Tooltips display informative text when users hover over, focus on, or
-/// tap an element. MD3 defines two tooltip variants:
-///
-/// - **Plain** — a short single-line label on `inverse_surface`
-/// - **Rich** — a multi-line tooltip with optional title and action
-///
-/// Since GPUI does not have built-in hover-triggered overlays, this
-/// component renders the tooltip as an inline element. In a real app,
-/// you would show/hide it based on interaction state.
-///
-/// # Layout (Plain)
-///
-/// ```text
-/// ╭──────────────────────╮
-/// │  Save to favorites   │
-/// ╰──────────────────────╯
-/// ```
-///
-/// # Layout (Rich)
-///
-/// ```text
-/// ╭──────────────────────────────────╮
-/// │  Rich tooltip title              │
-/// │  Supporting text that explains   │
-/// │  the element in more detail.     │
-/// │                       [Action]   │
-/// ╰──────────────────────────────────╯
-/// ```
-///
-/// # Examples
-///
-/// ```rust,ignore
-/// use gpui_pocket_ui::material::tooltip::Tooltip;
-/// use gpui_pocket_ui::material::theme::MaterialTheme;
-///
-/// let theme = MaterialTheme::dark();
-///
-/// let plain = Tooltip::plain("Save to favorites", theme);
-/// let rich = Tooltip::rich(theme)
-///     .title("Auto-delete")
-///     .body("Items in the trash will be permanently deleted after 30 days.")
-///     .action("Learn more", |_, _, _| {});
-/// ```
+/// How long a plain tooltip stays once the finger lifts.
+const STAYS: Duration = Duration::from_millis(1500);
+/// Room between a tooltip and its target.
+const GAP: f32 = 4.0;
+/// Room between a tooltip and the edge of the window.
+const MARGIN: f32 = 8.0;
+
+/// The plain tooltip.
+const PLAIN_RADIUS: f32 = 4.0;
+const PLAIN_PADDING: (f32, f32) = (8.0, 4.0);
+const PLAIN_MIN: (f32, f32) = (40.0, 24.0);
+const PLAIN_MAX_WIDTH: f32 = 200.0;
+/// Size and line, in rems so that they follow the text size.
+const PLAIN_TEXT: (f32, f32) = (0.75, 1.0);
+
+/// The rich tooltip.
+const RICH_RADIUS: f32 = 12.0;
+const RICH_PADDING: (f32, f32) = (16.0, 12.0);
+const RICH_MAX_WIDTH: f32 = 320.0;
+const RICH_TEXT: (f32, f32) = (0.875, 1.25);
+
+/// A few words shown over `target`.
+#[derive(IntoElement)]
 pub struct Tooltip {
-    theme: MaterialTheme,
-    variant: TooltipVariant,
-    text: Option<String>,
-    title: Option<String>,
-    body_text: Option<String>,
-    action_label: Option<String>,
-    action_handler: Option<ClickHandler>,
+    id: ElementId,
+    text: SharedString,
+    target: AnyElement,
 }
 
 impl Tooltip {
-    /// Create a **plain** tooltip with a single line of text.
-    pub fn plain(text: impl Into<String>, theme: MaterialTheme) -> Self {
+    /// `target` is what the text is about. It keeps its own clicks.
+    pub fn new(
+        id: impl Into<ElementId>,
+        text: impl Into<SharedString>,
+        target: impl IntoElement,
+    ) -> Self {
         Self {
-            theme,
-            variant: TooltipVariant::Plain,
-            text: Some(text.into()),
-            title: None,
-            body_text: None,
-            action_label: None,
-            action_handler: None,
+            id: id.into(),
+            text: text.into(),
+            target: target.into_any_element(),
+        }
+    }
+}
+
+/// What a plain tooltip remembers between two frames.
+struct Shown {
+    bounds: Bounds<Pixels>,
+    held: bool,
+    hovered: bool,
+    focus: FocusHandle,
+    hide: Task<()>,
+}
+
+impl Shown {
+    fn new(cx: &mut App) -> Self {
+        Self {
+            bounds: Bounds::default(),
+            held: false,
+            hovered: false,
+            focus: cx.focus_handle(),
+            hide: Task::ready(()),
+        }
+    }
+}
+
+impl RenderOnce for Tooltip {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let shown = window.use_keyed_state(self.id.clone(), cx, |_, cx| Shown::new(cx));
+        let state = shown.read(cx);
+        let (bounds, focus) = (state.bounds, state.focus.clone());
+        let visible = state.held
+            // A finger that lifts leaves the pointer behind.
+            || (state.hovered && !window.last_input_was_touch())
+            || (window.last_input_was_keyboard() && focus.contains_focused(window, cx));
+
+        let bubble = visible.then(|| {
+            let bubble = div()
+                .debug_selector(|| "tooltip".into())
+                .flex()
+                .items_center()
+                .justify_center()
+                .min_w(px(PLAIN_MIN.0))
+                .min_h(px(PLAIN_MIN.1))
+                .max_w(px(PLAIN_MAX_WIDTH))
+                .px(px(PLAIN_PADDING.0))
+                .py(px(PLAIN_PADDING.1))
+                .rounded(px(PLAIN_RADIUS))
+                .bg(colors.inverse_surface)
+                .text_color(colors.inverse_on_surface)
+                .text_size(rems(PLAIN_TEXT.0))
+                .line_height(rems(PLAIN_TEXT.1))
+                .child(div().min_w_0().child(self.text));
+            deferred(
+                anchored()
+                    .anchor(Anchor::BottomCenter)
+                    .attach(bounds, Anchor::TopCenter)
+                    .offset(point(px(0.0), px(-GAP)))
+                    .snap_to_window_with_margin(px(MARGIN))
+                    .child(bubble),
+            )
+        });
+
+        let hover = shown.clone();
+        div()
+            .id(self.id)
+            .relative()
+            .flex()
+            .flex_col()
+            .track_focus(&focus)
+            .on_hover(move |hovered, _, app| {
+                hover.update(app, |tip, ctx| {
+                    tip.hovered = *hovered;
+                    ctx.notify();
+                });
+            })
+            .child(self.target)
+            .child(long_press(shown))
+            .children(bubble)
+    }
+}
+
+/// Follow where the target is drawn and a finger that rests on it.
+fn long_press(shown: Entity<Shown>) -> impl IntoElement {
+    let seen = shown.clone();
+    canvas(
+        move |bounds, window, app| {
+            seen.update(app, |state, _| state.bounds = bounds);
+            window.insert_hitbox(bounds, HitboxBehavior::Normal)
+        },
+        move |_, hitbox, window, _| listen(shown, hitbox, window),
+    )
+    .absolute()
+    .inset_0()
+}
+
+fn listen(shown: Entity<Shown>, hitbox: Hitbox, window: &mut Window) {
+    window.on_mouse_event(move |event: &LongPressEvent, phase, window, cx| {
+        if phase != DispatchPhase::Bubble {
+            return;
+        }
+        match event.phase {
+            TouchPhase::Started if !window.default_prevented() && hitbox.is_hovered(window) => {
+                // Claimed: the finger that lifts clicks nothing.
+                window.prevent_default();
+                cx.stop_propagation();
+                shown.update(cx, |state, ctx| {
+                    state.held = true;
+                    state.hide = Task::ready(());
+                    ctx.notify();
+                });
+            }
+            TouchPhase::Ended | TouchPhase::Cancelled => {
+                shown.update(cx, hide_later);
+            }
+            TouchPhase::Started | TouchPhase::Moved => {}
+        }
+    });
+}
+
+fn hide_later(state: &mut Shown, cx: &mut gpui::Context<Shown>) {
+    if !state.held {
+        return;
+    }
+    state.hide = cx.spawn(async move |this, app| {
+        app.background_executor().timer(STAYS).await;
+        // The tooltip may be gone with its page.
+        this.update(app, |tip, ctx| {
+            tip.held = false;
+            ctx.notify();
+        })
+        .ok();
+    });
+}
+
+/// A title, a text and an action next to their target. Give it to an `OverlayHost`.
+pub struct RichTooltip<'a> {
+    state: &'a OverlayState,
+    anchor: &'a AnchorState,
+    content: Content,
+    on_dismiss: OnDismiss,
+}
+
+#[derive(IntoElement)]
+struct Content {
+    title: SharedString,
+    body: SharedString,
+    action: Option<(SharedString, OnClick)>,
+}
+
+impl<'a> RichTooltip<'a> {
+    /// `on_dismiss` runs for Back, escape and a tap outside, and closes `state`.
+    pub fn new(
+        state: &'a OverlayState,
+        anchor: &'a AnchorState,
+        title: impl Into<SharedString>,
+        body: impl Into<SharedString>,
+        on_dismiss: impl Fn(&DismissEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            state,
+            anchor,
+            content: Content {
+                title: title.into(),
+                body: body.into(),
+                action: None,
+            },
+            on_dismiss: Rc::new(on_dismiss),
         }
     }
 
-    /// Create a **rich** tooltip (use builder methods to add content).
-    pub fn rich(theme: MaterialTheme) -> Self {
-        Self {
-            theme,
-            variant: TooltipVariant::Rich,
-            text: None,
-            title: None,
-            body_text: None,
-            action_label: None,
-            action_handler: None,
-        }
-    }
-
-    /// Set the title (rich tooltip only).
-    pub fn title(mut self, title: impl Into<String>) -> Self {
-        self.title = Some(title.into());
-        self
-    }
-
-    /// Set the body text (rich tooltip only).
-    pub fn body(mut self, body: impl Into<String>) -> Self {
-        self.body_text = Some(body.into());
-        self
-    }
-
-    /// Set an action button (rich tooltip only).
+    /// A button under the text.
     pub fn action(
         mut self,
-        label: impl Into<String>,
-        handler: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
+        label: impl Into<SharedString>,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.action_label = Some(label.into());
-        self.action_handler = Some(Box::new(handler));
+        self.content.action = Some((label.into(), Rc::new(on_click)));
         self
     }
 }
 
-impl IntoElement for Tooltip {
-    type Element = <Stateful<gpui::Div> as IntoElement>::Element;
-
-    #[expect(clippy::too_many_lines, reason = "baseline")]
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
-
-        match self.variant {
-            TooltipVariant::Plain => {
-                let text = self.text.unwrap_or_default();
-
-                div()
-                    .id("tooltip-plain")
-                    .flex()
-                    .items_center()
-                    .px(px(8.0))
-                    .py(px(4.0))
-                    .min_h(px(24.0))
-                    .rounded(px(ShapeScale::EXTRA_SMALL))
-                    .bg(rgb(t.inverse_surface))
-                    .text_color(rgb(t.inverse_on_surface))
-                    .text_size(px(12.0))
-                    .line_height(px(16.0))
-                    .child(text)
-                    .into_element()
-            }
-
-            TooltipVariant::Rich => {
-                let mut container = div()
-                    .id("tooltip-rich")
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.0))
-                    .px(px(16.0))
-                    .py(px(12.0))
-                    .min_w(px(200.0))
-                    .max_w(px(320.0))
-                    .rounded(px(ShapeScale::MEDIUM))
-                    .bg(rgb(t.surface_container))
-                    .border_1()
-                    .border_color(rgb(t.outline_variant));
-
-                // Title
-                if let Some(title_text) = self.title {
-                    container = container.child(
-                        div()
-                            .text_base()
-                            .line_height(px(24.0))
-                            .text_color(rgb(t.on_surface))
-                            .child(title_text),
-                    );
-                }
-
-                // Body
-                if let Some(body_content) = self.body_text {
-                    container = container.child(
-                        div()
-                            .text_sm()
-                            .line_height(px(20.0))
-                            .text_color(rgb(t.on_surface_variant))
-                            .child(body_content),
-                    );
-                }
-
-                // Action button
-                if let Some(label) = self.action_label {
-                    let mut action_row = div().flex().flex_row().justify_end().pt(px(8.0));
-
-                    let mut btn = div()
-                        .id("tooltip-action")
-                        .px(px(12.0))
-                        .py(px(6.0))
-                        .rounded(px(ShapeScale::FULL))
-                        .text_sm()
-                        .text_color(rgb(t.primary))
-                        .cursor_pointer()
-                        .child(label);
-
-                    if let Some(handler) = self.action_handler {
-                        btn = btn.on_mouse_down(MouseButton::Left, handler);
-                    }
-
-                    action_row = action_row.child(btn);
-                    container = container.child(action_row);
-                }
-
-                container.into_element()
-            }
-        }
+impl From<RichTooltip<'_>> for Overlay {
+    fn from(tooltip: RichTooltip<'_>) -> Self {
+        let title = tooltip.content.title.clone();
+        Overlay::new(tooltip.state, title, tooltip.content, tooltip.on_dismiss)
+            .placement(tooltip.anchor.placement())
     }
 }
+
+impl RenderOnce for Content {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let action = self.action.map(|(label, on_click)| {
+            let mut button = Button::new("tooltip-action", label).variant(Variant::Text);
+            button.set_on_click(on_click);
+            div().flex().child(button)
+        });
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .max_w(px(RICH_MAX_WIDTH))
+            .px(px(RICH_PADDING.0))
+            .py(px(RICH_PADDING.1))
+            .gap(px(GAP))
+            .rounded(px(RICH_RADIUS))
+            .bg(colors.surface_container)
+            .shadow_md()
+            .text_size(rems(RICH_TEXT.0))
+            .line_height(rems(RICH_TEXT.1))
+            .text_color(colors.on_surface_variant)
+            .child(
+                div()
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .child(self.title),
+            )
+            .child(self.body)
+            .children(action)
+    }
+}
+
+#[cfg(test)]
+mod tests;
