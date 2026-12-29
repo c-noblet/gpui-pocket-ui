@@ -15,7 +15,7 @@
 //! OverlayHost::new(page).overlay(drawer.modal(&self.drawer, cx.listener(Self::close)));
 //! ```
 //!
-//! A standing drawer takes the width its parent leaves, up to 360 dp.
+//! A standing drawer is 360 dp wide, and narrower when its parent is.
 //!
 //! <https://m3.material.io/components/navigation-drawer/specs>
 //!
@@ -221,7 +221,6 @@ impl RenderOnce for NavigationDrawer {
             .debug_selector(|| "drawer".into())
             .flex()
             .flex_col()
-            .flex_1()
             .min_h_0()
             .h_full()
             .max_w(px(WIDTH))
@@ -231,10 +230,12 @@ impl RenderOnce for NavigationDrawer {
         if self.modal {
             // The overlay has the role and the name.
             drawer
+                .flex_1()
                 .rounded_r(px(RADIUS))
                 .bg(colors.surface_container_low)
         } else {
             drawer
+                .w(px(WIDTH))
                 .role(Role::Navigation)
                 .aria_label(self.label)
                 .bg(colors.surface)
