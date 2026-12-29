@@ -2,7 +2,7 @@
 
 use gpui::{Div, prelude::*};
 use gpui_pocket_ui::material::{
-    Badge, CardBuilder, CardVariant, Divider, ExpansionTile, ListTile, MaterialTheme,
+    Badge, Card, CardVariant, Divider, ExpansionTile, ListTile, MaterialTheme,
 };
 
 use crate::common::{column, section_label};
@@ -34,17 +34,28 @@ pub fn render(theme: MaterialTheme) -> Div {
         .child(section_label("Cards", theme))
         .children(
             [
-                CardVariant::Filled,
-                CardVariant::Elevated,
-                CardVariant::Outlined,
+                ("card-filled", "Filled card", CardVariant::Filled),
+                ("card-elevated", "Elevated card", CardVariant::Elevated),
+                ("card-outlined", "Outlined card", CardVariant::Outlined),
             ]
-            .map(|variant| {
-                CardBuilder::new(theme)
+            .map(|(id, label, variant)| {
+                Card::new(id, label)
                     .variant(variant)
-                    .title(format!("{variant:?} card"))
+                    .title(label)
                     .body("Supporting text.")
-                    .build()
             }),
+        )
+        .child(
+            Card::new("card-pressed", "Open the trip")
+                .title("Pressed card")
+                .body("The whole card is one button.")
+                .on_click(|_, _, _| {}),
+        )
+        .child(
+            Card::new("card-disabled", "Closed trip")
+                .title("Disabled card")
+                .disabled(true)
+                .on_click(|_, _, _| {}),
         )
         .child(section_label("Divider", theme))
         .child(Divider::new())

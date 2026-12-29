@@ -198,7 +198,7 @@ pub use switch::Switch;
 
 pub use badge::{Badge, BadgeType};
 pub use bottom_app_bar::BottomAppBar;
-pub use card::{Card, CardBuilder, CardVariant};
+pub use card::{Card, CardVariant};
 pub use chip::{Chip, ChipKind};
 pub use divider::Divider;
 pub use expansion_tile::ExpansionTile;

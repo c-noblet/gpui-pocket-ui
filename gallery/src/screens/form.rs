@@ -5,8 +5,8 @@
 
 use gpui::{Context, div, prelude::*, px, rgb};
 use gpui_pocket_ui::material::{
-    Button, Card, Checkbox, CircularProgressIndicator, MaterialTheme, Radio, RadioGroup, Slider,
-    Switch, Variant,
+    Button, Card, CardVariant, Checkbox, CircularProgressIndicator, MaterialTheme, Radio,
+    RadioGroup, Slider, Switch, Variant,
 };
 use std::cell::RefCell;
 
@@ -155,179 +155,189 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
         // ── Section: Preferences ─────────────────────────────────────────
         .child(section_header("Preferences", sub_text))
         .child(
-            Card::outlined(theme).full_width().child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .p_4()
-                    .child(
-                        Switch::new("notif-switch", "Enable notifications")
-                            .on(notifications)
-                            .on_click(cx.listener(|_this, _, _, cx| {
-                                FORM_STATE.with(|s| {
-                                    let mut state = s.borrow_mut();
-                                    state.form.notifications = !state.form.notifications;
-                                });
-                                cx.notify();
-                            })),
-                    )
-                    .child(div().h(px(1.0)).mx_4().bg(rgb(theme.outline_variant)))
-                    .child(
-                        Switch::new("dark-switch", "Dark mode")
-                            .on(router.dark_mode)
-                            .on_click(cx.listener(|this, _, _, cx| this.toggle_dark(cx))),
-                    )
-                    .child(div().h(px(1.0)).mx_4().bg(rgb(theme.outline_variant)))
-                    .child(
-                        Switch::new("update-switch", "Auto-update")
-                            .on(auto_update)
-                            .on_click(cx.listener(|_this, _, _, cx| {
-                                FORM_STATE.with(|s| {
-                                    let mut state = s.borrow_mut();
-                                    state.form.auto_update = !state.form.auto_update;
-                                });
-                                cx.notify();
-                            })),
-                    ),
-            ),
+            Card::new("prefs", "Preferences")
+                .variant(CardVariant::Outlined)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_3()
+                        .p_4()
+                        .child(
+                            Switch::new("notif-switch", "Enable notifications")
+                                .on(notifications)
+                                .on_click(cx.listener(|_this, _, _, cx| {
+                                    FORM_STATE.with(|s| {
+                                        let mut state = s.borrow_mut();
+                                        state.form.notifications = !state.form.notifications;
+                                    });
+                                    cx.notify();
+                                })),
+                        )
+                        .child(div().h(px(1.0)).mx_4().bg(rgb(theme.outline_variant)))
+                        .child(
+                            Switch::new("dark-switch", "Dark mode")
+                                .on(router.dark_mode)
+                                .on_click(cx.listener(|this, _, _, cx| this.toggle_dark(cx))),
+                        )
+                        .child(div().h(px(1.0)).mx_4().bg(rgb(theme.outline_variant)))
+                        .child(
+                            Switch::new("update-switch", "Auto-update")
+                                .on(auto_update)
+                                .on_click(cx.listener(|_this, _, _, cx| {
+                                    FORM_STATE.with(|s| {
+                                        let mut state = s.borrow_mut();
+                                        state.form.auto_update = !state.form.auto_update;
+                                    });
+                                    cx.notify();
+                                })),
+                        ),
+                ),
         )
         // ── Section: Account Type ────────────────────────────────────────
         .child(section_header("Account Type", sub_text))
         .child(
-            Card::outlined(theme).full_width().child(
-                div().flex().flex_col().gap_3().p_4().child(
-                    RadioGroup::new("account", "Account type")
-                        .option("Personal")
-                        .option("Business")
-                        .option("Education")
-                        .selected(Some(usize::from(account_type)))
-                        .on_select(cx.listener(|_this, index, _, cx| {
-                            FORM_STATE.with(|s| {
-                                s.borrow_mut().form.account_type =
-                                    u8::try_from(*index).unwrap_or_default();
-                            });
-                            cx.notify();
-                        })),
+            Card::new("account-card", "Account type")
+                .variant(CardVariant::Outlined)
+                .child(
+                    div().flex().flex_col().gap_3().p_4().child(
+                        RadioGroup::new("account", "Account type")
+                            .option("Personal")
+                            .option("Business")
+                            .option("Education")
+                            .selected(Some(usize::from(account_type)))
+                            .on_select(cx.listener(|_this, index, _, cx| {
+                                FORM_STATE.with(|s| {
+                                    s.borrow_mut().form.account_type =
+                                        u8::try_from(*index).unwrap_or_default();
+                                });
+                                cx.notify();
+                            })),
+                    ),
                 ),
-            ),
         )
         // ── Section: Interests ───────────────────────────────────────────
         .child(section_header("Interests", sub_text))
         .child(
-            Card::outlined(theme).full_width().child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .p_4()
-                    .child(
-                        Checkbox::new("cb-tech", "Technology")
-                            .checked(interests[0])
-                            .on_click(cx.listener(|_this, _, _, cx| {
-                                FORM_STATE.with(|s| {
-                                    let mut state = s.borrow_mut();
-                                    state.form.interests[0] = !state.form.interests[0];
-                                });
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Checkbox::new("cb-design", "Design")
-                            .checked(interests[1])
-                            .on_click(cx.listener(|_this, _, _, cx| {
-                                FORM_STATE.with(|s| {
-                                    let mut state = s.borrow_mut();
-                                    state.form.interests[1] = !state.form.interests[1];
-                                });
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Checkbox::new("cb-science", "Science")
-                            .checked(interests[2])
-                            .on_click(cx.listener(|_this, _, _, cx| {
-                                FORM_STATE.with(|s| {
-                                    let mut state = s.borrow_mut();
-                                    state.form.interests[2] = !state.form.interests[2];
-                                });
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Checkbox::new("cb-music", "Music")
-                            .checked(interests[3])
-                            .on_click(cx.listener(|_this, _, _, cx| {
-                                FORM_STATE.with(|s| {
-                                    let mut state = s.borrow_mut();
-                                    state.form.interests[3] = !state.form.interests[3];
-                                });
-                                cx.notify();
-                            })),
-                    ),
-            ),
+            Card::new("interests", "Interests")
+                .variant(CardVariant::Outlined)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_3()
+                        .p_4()
+                        .child(
+                            Checkbox::new("cb-tech", "Technology")
+                                .checked(interests[0])
+                                .on_click(cx.listener(|_this, _, _, cx| {
+                                    FORM_STATE.with(|s| {
+                                        let mut state = s.borrow_mut();
+                                        state.form.interests[0] = !state.form.interests[0];
+                                    });
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Checkbox::new("cb-design", "Design")
+                                .checked(interests[1])
+                                .on_click(cx.listener(|_this, _, _, cx| {
+                                    FORM_STATE.with(|s| {
+                                        let mut state = s.borrow_mut();
+                                        state.form.interests[1] = !state.form.interests[1];
+                                    });
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Checkbox::new("cb-science", "Science")
+                                .checked(interests[2])
+                                .on_click(cx.listener(|_this, _, _, cx| {
+                                    FORM_STATE.with(|s| {
+                                        let mut state = s.borrow_mut();
+                                        state.form.interests[2] = !state.form.interests[2];
+                                    });
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Checkbox::new("cb-music", "Music")
+                                .checked(interests[3])
+                                .on_click(cx.listener(|_this, _, _, cx| {
+                                    FORM_STATE.with(|s| {
+                                        let mut state = s.borrow_mut();
+                                        state.form.interests[3] = !state.form.interests[3];
+                                    });
+                                    cx.notify();
+                                })),
+                        ),
+                ),
         )
         // ── Section: Experience Level ────────────────────────────────────
         .child(section_header("Experience Level", sub_text))
         .child(
-            Card::outlined(theme).full_width().child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .p_4()
-                    .child("Skill level, beginner to expert")
-                    .child(
-                        Slider::new("skill-slider", "Skill level")
-                            .value(skill_level)
-                            .on_change(cx.listener(|_this, value, _, cx| {
-                                FORM_STATE.with(|s| s.borrow_mut().form.skill_level = *value);
-                                cx.notify();
-                            })),
-                    )
-                    .child("Years of experience, 0 to 10")
-                    .child(
-                        Slider::new("exp-slider", "Years of experience")
-                            .step(0.1)
-                            .value(experience)
-                            .on_change(cx.listener(|_this, value, _, cx| {
-                                FORM_STATE.with(|s| s.borrow_mut().form.experience = *value);
-                                cx.notify();
-                            })),
-                    ),
-            ),
+            Card::new("experience", "Experience level")
+                .variant(CardVariant::Outlined)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_3()
+                        .p_4()
+                        .child("Skill level, beginner to expert")
+                        .child(
+                            Slider::new("skill-slider", "Skill level")
+                                .value(skill_level)
+                                .on_change(cx.listener(|_this, value, _, cx| {
+                                    FORM_STATE.with(|s| s.borrow_mut().form.skill_level = *value);
+                                    cx.notify();
+                                })),
+                        )
+                        .child("Years of experience, 0 to 10")
+                        .child(
+                            Slider::new("exp-slider", "Years of experience")
+                                .step(0.1)
+                                .value(experience)
+                                .on_change(cx.listener(|_this, value, _, cx| {
+                                    FORM_STATE.with(|s| s.borrow_mut().form.experience = *value);
+                                    cx.notify();
+                                })),
+                        ),
+                ),
         )
         // ── Section: Terms ───────────────────────────────────────────────
         .child(
-            Card::outlined(theme).full_width().child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .p_4()
-                    .child(
-                        Checkbox::new("cb-terms", "I agree to the Terms of Service")
-                            .checked(terms_accepted)
-                            .on_click(cx.listener(|_this, _, _, cx| {
-                                FORM_STATE.with(|s| {
-                                    let mut state = s.borrow_mut();
-                                    state.form.terms_accepted = !state.form.terms_accepted;
-                                });
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Checkbox::new("cb-newsletter", "Subscribe to newsletter")
-                            .checked(newsletter)
-                            .on_click(cx.listener(|_this, _, _, cx| {
-                                FORM_STATE.with(|s| {
-                                    let mut state = s.borrow_mut();
-                                    state.form.newsletter = !state.form.newsletter;
-                                });
-                                cx.notify();
-                            })),
-                    ),
-            ),
+            Card::new("terms", "Terms")
+                .variant(CardVariant::Outlined)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_3()
+                        .p_4()
+                        .child(
+                            Checkbox::new("cb-terms", "I agree to the Terms of Service")
+                                .checked(terms_accepted)
+                                .on_click(cx.listener(|_this, _, _, cx| {
+                                    FORM_STATE.with(|s| {
+                                        let mut state = s.borrow_mut();
+                                        state.form.terms_accepted = !state.form.terms_accepted;
+                                    });
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Checkbox::new("cb-newsletter", "Subscribe to newsletter")
+                                .checked(newsletter)
+                                .on_click(cx.listener(|_this, _, _, cx| {
+                                    FORM_STATE.with(|s| {
+                                        let mut state = s.borrow_mut();
+                                        state.form.newsletter = !state.form.newsletter;
+                                    });
+                                    cx.notify();
+                                })),
+                        ),
+                ),
         )
         // ── Action buttons ───────────────────────────────────────────────
         .child(
@@ -343,33 +353,35 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
         // ── Disabled state examples ──────────────────────────────────────
         .child(section_header("Disabled States", sub_text))
         .child(
-            Card::outlined(theme).full_width().child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .p_4()
-                    .child(
-                        Checkbox::new("cb-disabled", "Disabled checked")
-                            .checked(true)
-                            .disabled(true),
-                    )
-                    .child(
-                        Switch::new("sw-disabled", "Disabled switch")
-                            .on(true)
-                            .disabled(true),
-                    )
-                    .child(
-                        Radio::new("radio-disabled", "Disabled radio")
-                            .selected(true)
-                            .disabled(true),
-                    )
-                    .child(
-                        Slider::new("slider-disabled", "Disabled slider")
-                            .value(0.5)
-                            .disabled(true),
-                    ),
-            ),
+            Card::new("disabled-states", "Disabled states")
+                .variant(CardVariant::Outlined)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_3()
+                        .p_4()
+                        .child(
+                            Checkbox::new("cb-disabled", "Disabled checked")
+                                .checked(true)
+                                .disabled(true),
+                        )
+                        .child(
+                            Switch::new("sw-disabled", "Disabled switch")
+                                .on(true)
+                                .disabled(true),
+                        )
+                        .child(
+                            Radio::new("radio-disabled", "Disabled radio")
+                                .selected(true)
+                                .disabled(true),
+                        )
+                        .child(
+                            Slider::new("slider-disabled", "Disabled slider")
+                                .value(0.5)
+                                .disabled(true),
+                        ),
+                ),
         )
         // ── Footer ───────────────────────────────────────────────────────
         .child(
