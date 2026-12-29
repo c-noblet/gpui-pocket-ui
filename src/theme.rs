@@ -319,6 +319,8 @@ mod tests {
             (c.on_error_container, c.error_container),
             (c.inverse_on_surface, c.inverse_surface),
             (c.inverse_primary, c.inverse_surface),
+            // The label of the selected destination of a navigation bar.
+            (c.secondary, c.surface_container),
         ];
         for surface in surfaces(c) {
             pairs.extend([
