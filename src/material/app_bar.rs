@@ -1,598 +1,204 @@
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Material Design 3 App Bar components.
-//!
-//! App bars display information and actions at the top or bottom of a screen.
-//! MD3 defines four top app bar types:
-//!
-//! - **Center-aligned** — title centered, single leading/trailing icon
-//! - **Small** — title left-aligned, leading icon, up to 3 trailing icons
-//! - **Medium** — larger title below the bar area (two-row)
-//! - **Large** — even larger title below the bar area (two-row)
-//!
-//! # Example
+//! The Material 3 top app bar: where the app is, and the actions of the screen.
 //!
 //! ```rust,ignore
-//! use gpui_pocket_ui::material::app_bar::TopAppBar;
-//! use gpui_pocket_ui::material::theme::MaterialTheme;
-//!
-//! let theme = MaterialTheme::dark();
-//!
-//! // Small top app bar with a back button and two actions
-//! let bar = TopAppBar::small("My Screen", theme)
-//!     .leading_icon("←", |_, _, _| { /* go back */ })
-//!     .trailing_icon("🔍", |_, _, _| { /* search */ })
-//!     .trailing_icon("⋮", |_, _, _| { /* overflow menu */ })
-//!     .build();
-//!
-//! // Center-aligned top app bar
-//! let bar = TopAppBar::center_aligned("Home", theme)
-//!     .leading_icon("☰", |_, _, _| { /* open drawer */ })
-//!     .trailing_icon("👤", |_, _, _| { /* profile */ })
-//!     .build();
+//! TopAppBar::new("bar", "Inbox")
+//!     .leading(Button::icon("menu", Icon::new(MENU, "Open the menu")).on_click(open))
+//!     .action(Button::icon("search", Icon::new(SEARCH, "Search")).on_click(search));
 //! ```
+//!
+//! It does not collapse while the page scrolls. The app says when something scrolled under
+//! it with [`TopAppBar::scrolled`].
+//!
+//! <https://m3.material.io/components/top-app-bar/specs>
+//!
+//! The numbers come from the source of androidx.compose.material3 (Apache-2.0):
+//! [`AppBarTokens`], the token files of the small, medium and large bars beside it, and
+//! [`AppBar.kt`].
+//!
+//! [`AppBarTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/AppBarTokens.kt
+//! [`AppBar.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/AppBar.kt
 
-use gpui::{AnyElement, MouseButton, MouseDownEvent, Window, div, prelude::*, px, rgb};
+use gpui::accesskit::Role;
+use gpui::{App, Div, ElementId, SharedString, Stateful, Window, div, prelude::*, px, rems};
 
-use super::theme::{MaterialTheme, ShapeScale};
+use super::button::Button;
+use crate::theme::Theme;
 
-// ── Top App Bar variant ──────────────────────────────────────────────────────
+/// Height of the row of buttons, which is the whole of a small bar.
+const ROW: f32 = 64.0;
+/// Room beside the row.
+const SIDE: f32 = 4.0;
+/// Where the title starts.
+const TITLE_START: f32 = 16.0;
 
-/// The visual variant of a top app bar.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The kind of a top app bar.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum TopAppBarVariant {
-    /// Title centered horizontally, typically one leading and one trailing icon.
-    CenterAligned,
-    /// Title left-aligned, leading icon, up to 3 trailing action icons.
+    /// The title in the row, on the left.
+    #[default]
     Small,
-    /// Two-row bar: top row has icons, bottom row has a medium-sized title.
+    /// The title in the row, centred between the buttons.
+    CenterAligned,
+    /// A larger title under the row.
     Medium,
-    /// Two-row bar: top row has icons, bottom row has a large title.
+    /// The largest title under the row.
     Large,
 }
 
-// ── Icon entry ───────────────────────────────────────────────────────────────
-
-/// An icon button in the app bar (leading or trailing).
-#[allow(clippy::type_complexity, reason = "baseline")]
-struct AppBarIconEntry {
-    /// Icon text — an emoji or short string.
-    icon: String,
-    /// Click handler invoked when the icon is tapped.
-    on_click: Box<dyn Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static>,
+/// What a title under the row is drawn with. androidx keeps 24 and 28 dp under the
+/// baseline; `bottom` is counted from the line, so it is that less the descent.
+struct Headline {
+    height: f32,
+    /// Size and line, in rems so that they follow the text size.
+    text: (f32, f32),
+    bottom: f32,
 }
 
-// ── TopAppBar builder ────────────────────────────────────────────────────────
+impl TopAppBarVariant {
+    fn headline(self) -> Option<Headline> {
+        match self {
+            TopAppBarVariant::Small | TopAppBarVariant::CenterAligned => None,
+            TopAppBarVariant::Medium => Some(Headline {
+                height: 112.0,
+                text: (1.5, 2.0),
+                bottom: 16.0,
+            }),
+            TopAppBarVariant::Large => Some(Headline {
+                height: 152.0,
+                text: (1.75, 2.25),
+                bottom: 20.0,
+            }),
+        }
+    }
+}
 
-/// Builder for a Material Design 3 top app bar.
-///
-/// Construct via [`TopAppBar::small`], [`TopAppBar::center_aligned`],
-/// [`TopAppBar::medium`], or [`TopAppBar::large`], add icons, and
-/// finalise with [`build`](TopAppBar::build).
+/// Title size and line in the row.
+const TITLE: (f32, f32) = (1.375, 1.75);
+
+/// The bar at the top of a screen.
+#[derive(IntoElement)]
 pub struct TopAppBar {
-    title: String,
+    id: ElementId,
+    title: SharedString,
     variant: TopAppBarVariant,
-    theme: MaterialTheme,
-    leading: Option<AppBarIconEntry>,
-    trailing: Vec<AppBarIconEntry>,
-    /// Whether the bar is in a "scrolled" state (elevated).
+    leading: Option<Button>,
+    actions: Vec<Button>,
     scrolled: bool,
 }
 
 impl TopAppBar {
-    // ── Constructors ─────────────────────────────────────────────────
-
-    /// Create a **small** top app bar with a left-aligned title.
-    pub fn small(title: impl Into<String>, theme: MaterialTheme) -> Self {
+    /// A small bar that shows `title`.
+    pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Self {
         Self {
+            id: id.into(),
             title: title.into(),
             variant: TopAppBarVariant::Small,
-            theme,
             leading: None,
-            trailing: Vec::new(),
+            actions: Vec::new(),
             scrolled: false,
         }
     }
 
-    /// Create a **center-aligned** top app bar with a centered title.
-    pub fn center_aligned(title: impl Into<String>, theme: MaterialTheme) -> Self {
-        Self {
-            title: title.into(),
-            variant: TopAppBarVariant::CenterAligned,
-            theme,
-            leading: None,
-            trailing: Vec::new(),
-            scrolled: false,
-        }
-    }
-
-    /// Create a **medium** top app bar with a two-row layout and medium title.
-    pub fn medium(title: impl Into<String>, theme: MaterialTheme) -> Self {
-        Self {
-            title: title.into(),
-            variant: TopAppBarVariant::Medium,
-            theme,
-            leading: None,
-            trailing: Vec::new(),
-            scrolled: false,
-        }
-    }
-
-    /// Create a **large** top app bar with a two-row layout and large title.
-    pub fn large(title: impl Into<String>, theme: MaterialTheme) -> Self {
-        Self {
-            title: title.into(),
-            variant: TopAppBarVariant::Large,
-            theme,
-            leading: None,
-            trailing: Vec::new(),
-            scrolled: false,
-        }
-    }
-
-    // ── Configuration ────────────────────────────────────────────────
-
-    /// Set the leading (left-side) navigation icon.
-    ///
-    /// Typically a back arrow or hamburger menu icon. Only one leading
-    /// icon is supported per the MD3 spec.
-    ///
-    /// The `on_click` handler matches GPUI's `on_mouse_down` signature,
-    /// so `cx.listener(...)` can be used directly.
-    pub fn leading_icon(
-        mut self,
-        icon: impl Into<String>,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.leading = Some(AppBarIconEntry {
-            icon: icon.into(),
-            on_click: Box::new(on_click),
-        });
+    /// Its kind.
+    pub fn variant(mut self, variant: TopAppBarVariant) -> Self {
+        self.variant = variant;
         self
     }
 
-    /// Add a trailing (right-side) action icon.
-    ///
-    /// MD3 recommends a maximum of 3 trailing icons. Icons are rendered
-    /// in the order they are added (left to right).
-    pub fn trailing_icon(
-        mut self,
-        icon: impl Into<String>,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.trailing.push(AppBarIconEntry {
-            icon: icon.into(),
-            on_click: Box::new(on_click),
-        });
+    /// The button before the title, normally back or the menu.
+    pub fn leading(mut self, button: Button) -> Self {
+        self.leading = Some(button);
         self
     }
 
-    /// Mark the app bar as in a "scrolled" state.
-    ///
-    /// When scrolled, the bar adopts a slightly elevated surface tone
-    /// (`surface_container`) instead of the default transparent/surface
-    /// background, providing visual separation from the scrolled content.
+    /// Add a button at the end.
+    pub fn action(mut self, button: Button) -> Self {
+        self.actions.push(button);
+        self
+    }
+
+    /// Whether the page has scrolled under the bar, which tints it.
     pub fn scrolled(mut self, scrolled: bool) -> Self {
         self.scrolled = scrolled;
         self
     }
+}
 
-    // ── Build ────────────────────────────────────────────────────────
+fn heading(id: ElementId, title: SharedString, size: (f32, f32)) -> Stateful<Div> {
+    let selector = format!("{id}-title");
+    div()
+        .id((id, "title"))
+        .debug_selector(move || selector)
+        .role(Role::Heading)
+        .aria_label(title.clone())
+        .min_w_0()
+        .text_size(rems(size.0))
+        .line_height(rems(size.1))
+        .child(title)
+}
 
-    /// Build and return the top app bar element.
-    ///
-    /// Consumes the builder.
-    pub fn build(self) -> impl IntoElement {
-        match self.variant {
-            TopAppBarVariant::CenterAligned => self.build_center_aligned(),
-            TopAppBarVariant::Small => self.build_small(),
-            TopAppBarVariant::Medium => self.build_medium(),
-            TopAppBarVariant::Large => self.build_large(),
-        }
-    }
-
-    // ── Private build methods ────────────────────────────────────────
-
-    /// Build a center-aligned top app bar.
-    fn build_center_aligned(self) -> AnyElement {
-        let t = &self.theme;
-        let bar_bg = if self.scrolled {
-            t.surface_container
+impl RenderOnce for TopAppBar {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let fill = if self.scrolled {
+            colors.surface_container
         } else {
-            t.surface
+            colors.surface
         };
-
-        let mut row = div()
+        let headline = self.variant.headline();
+        let (in_row, under) = match headline {
+            None => (Some(heading(self.id.clone(), self.title, TITLE)), None),
+            Some(h) => {
+                let title = heading(self.id.clone(), self.title, h.text);
+                (None, Some((title, h)))
+            }
+        };
+        let row = div()
             .flex()
-            .flex_row()
             .items_center()
             .w_full()
-            .h(px(64.0))
-            .px_1()
-            .bg(rgb(bar_bg));
-
-        // Leading icon (or spacer)
-        row = row.child(self.build_leading_slot());
-
-        // Center title (flex-1 + text-center)
-        row = row.child(
-            div()
-                .flex_1()
-                .text_center()
-                .line_height(px(24.0))
-                .text_color(rgb(t.on_surface))
-                .child(div().text_size(px(22.0)).child(self.title.clone())),
-        );
-
-        // Trailing icons (or spacer to balance)
-        row = row.child(self.build_trailing_slot());
-
-        row.into_any_element()
-    }
-
-    /// Build a small top app bar.
-    fn build_small(self) -> AnyElement {
-        let t = &self.theme;
-        let bar_bg = if self.scrolled {
-            t.surface_container
-        } else {
-            t.surface
-        };
-
-        let mut row = div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .w_full()
-            .h(px(64.0))
-            .px_1()
-            .bg(rgb(bar_bg));
-
-        // Leading icon
-        row = row.child(self.build_leading_slot());
-
-        // Title (left-aligned, takes remaining space)
-        row = row.child(
-            div()
-                .flex_1()
-                .pl_2()
-                .line_height(px(24.0))
-                .text_color(rgb(t.on_surface))
-                .child(div().text_size(px(22.0)).child(self.title.clone())),
-        );
-
-        // Trailing icons
-        row = row.child(self.build_trailing_slot());
-
-        row.into_any_element()
-    }
-
-    /// Build a medium top app bar (two rows).
-    fn build_medium(self) -> AnyElement {
-        let t = &self.theme;
-        let bar_bg = if self.scrolled {
-            t.surface_container
-        } else {
-            t.surface
-        };
-
-        let mut container = div().flex().flex_col().w_full().bg(rgb(bar_bg));
-
-        // Top row: leading + trailing icons
-        let mut top_row = div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .w_full()
-            .h(px(64.0))
-            .px_1();
-
-        top_row = top_row.child(self.build_leading_slot());
-        top_row = top_row.child(div().flex_1()); // spacer
-        top_row = top_row.child(self.build_trailing_slot());
-
-        container = container.child(top_row);
-
-        // Bottom row: medium title
-        container = container.child(
-            div()
-                .w_full()
-                .px_4()
-                .pb_4()
-                .line_height(px(32.0))
-                .text_color(rgb(t.on_surface))
-                .child(div().text_size(px(28.0)).child(self.title.clone())),
-        );
-
-        container.into_any_element()
-    }
-
-    /// Build a large top app bar (two rows).
-    fn build_large(self) -> AnyElement {
-        let t = &self.theme;
-        let bar_bg = if self.scrolled {
-            t.surface_container
-        } else {
-            t.surface
-        };
-
-        let mut container = div().flex().flex_col().w_full().bg(rgb(bar_bg));
-
-        // Top row: leading + trailing icons
-        let mut top_row = div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .w_full()
-            .h(px(64.0))
-            .px_1();
-
-        top_row = top_row.child(self.build_leading_slot());
-        top_row = top_row.child(div().flex_1());
-        top_row = top_row.child(self.build_trailing_slot());
-
-        container = container.child(top_row);
-
-        // Bottom row: large title
-        container = container.child(
-            div()
-                .w_full()
-                .px_4()
-                .pb_6()
-                .line_height(px(40.0))
-                .text_color(rgb(t.on_surface))
-                .child(div().text_size(px(36.0)).child(self.title.clone())),
-        );
-
-        container.into_any_element()
-    }
-
-    // ── Slot builders ────────────────────────────────────────────────
-
-    /// Build the leading icon slot.
-    ///
-    /// Returns the leading icon button, or a 48px spacer if no leading
-    /// icon was configured.
-    fn build_leading_slot(&self) -> AnyElement {
-        let t = &self.theme;
-
-        if let Some(entry) = &self.leading {
-            // We need to clone values out to avoid borrow issues
-            let icon = entry.icon.clone();
-            // Can't move out of &self, so we build a static placeholder.
-            // The actual click handler requires ownership. Since we're in &self,
-            // we'll build the interactive version in the consuming builder path.
-            div()
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(48.0))
-                .rounded(px(ShapeScale::FULL))
-                .cursor_pointer()
-                .text_xl()
-                .text_color(rgb(t.on_surface))
-                .child(icon)
-                .into_any_element()
-        } else {
-            div().w(px(48.0)).h(px(48.0)).into_any_element()
-        }
-    }
-
-    /// Build the trailing icons slot.
-    ///
-    /// Returns a row of trailing icon buttons, or a 48px spacer if none
-    /// were configured.
-    fn build_trailing_slot(&self) -> AnyElement {
-        let t = &self.theme;
-
-        if self.trailing.is_empty() {
-            return div().w(px(48.0)).h(px(48.0)).into_any_element();
-        }
-
-        let mut row = div().flex().flex_row().items_center();
-
-        for entry in &self.trailing {
-            let icon = entry.icon.clone();
-            row = row.child(
+            .min_h(px(ROW))
+            .px(px(SIDE))
+            .children(self.leading)
+            .child(
                 div()
                     .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(48.0))
-                    .rounded(px(ShapeScale::FULL))
-                    .cursor_pointer()
-                    .text_xl()
-                    .text_color(rgb(t.on_surface_variant))
-                    .child(icon),
-            );
-        }
+                    .flex_1()
+                    .min_w_0()
+                    .px(px(SIDE))
+                    .when(self.variant == TopAppBarVariant::CenterAligned, |middle| {
+                        middle.justify_center().text_center()
+                    })
+                    .children(in_row),
+            )
+            .children(self.actions);
+        let selector = self.id.clone();
 
-        row.into_any_element()
+        div()
+            .id(self.id)
+            .debug_selector(move || selector.to_string())
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w_full()
+            .bg(fill)
+            .text_color(colors.on_surface)
+            .child(row)
+            .children(under.map(|(title, h)| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .justify_end()
+                    .min_h(px(h.height - ROW))
+                    .px(px(TITLE_START))
+                    .pb(px(h.bottom))
+                    .child(title)
+            }))
     }
 }
 
-/// Build a top app bar with functional click handlers.
-///
-/// This is the consuming version that takes ownership of the handlers.
-/// Use this when you need interactive icons. The [`TopAppBar::build`]
-/// method calls this internally.
-impl IntoElement for TopAppBar {
-    type Element = <gpui::Div as IntoElement>::Element;
-
-    #[expect(clippy::too_many_lines, reason = "baseline")]
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
-        let bar_bg = if self.scrolled {
-            t.surface_container
-        } else {
-            t.surface
-        };
-
-        match self.variant {
-            TopAppBarVariant::CenterAligned | TopAppBarVariant::Small => {
-                let is_center = self.variant == TopAppBarVariant::CenterAligned;
-
-                let mut row = div()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .w_full()
-                    .h(px(64.0))
-                    .px_1()
-                    .bg(rgb(bar_bg));
-
-                // Leading icon
-                if let Some(entry) = self.leading {
-                    row = row.child(
-                        div()
-                            .id("app-bar-leading")
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .size(px(48.0))
-                            .rounded(px(ShapeScale::FULL))
-                            .cursor_pointer()
-                            .text_xl()
-                            .text_color(rgb(t.on_surface))
-                            .child(entry.icon)
-                            .on_mouse_down(MouseButton::Left, entry.on_click),
-                    );
-                } else {
-                    row = row.child(div().w(px(48.0)).h(px(48.0)));
-                }
-
-                // Title
-                if is_center {
-                    row = row.child(
-                        div()
-                            .flex_1()
-                            .text_center()
-                            .line_height(px(24.0))
-                            .text_color(rgb(t.on_surface))
-                            .child(div().text_size(px(22.0)).child(self.title)),
-                    );
-                } else {
-                    row = row.child(
-                        div()
-                            .flex_1()
-                            .pl_2()
-                            .line_height(px(24.0))
-                            .text_color(rgb(t.on_surface))
-                            .child(div().text_size(px(22.0)).child(self.title)),
-                    );
-                }
-
-                // Trailing icons
-                if self.trailing.is_empty() {
-                    row = row.child(div().w(px(48.0)).h(px(48.0)));
-                } else {
-                    let mut trailing_row = div().flex().flex_row().items_center();
-                    for (i, entry) in self.trailing.into_iter().enumerate() {
-                        trailing_row = trailing_row.child(
-                            div()
-                                .id(gpui::ElementId::Name(
-                                    format!("app-bar-trailing-{i}").into(),
-                                ))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .size(px(48.0))
-                                .rounded(px(ShapeScale::FULL))
-                                .cursor_pointer()
-                                .text_xl()
-                                .text_color(rgb(t.on_surface_variant))
-                                .child(entry.icon)
-                                .on_mouse_down(MouseButton::Left, entry.on_click),
-                        );
-                    }
-                    row = row.child(trailing_row);
-                }
-
-                row.into_element()
-            }
-
-            TopAppBarVariant::Medium | TopAppBarVariant::Large => {
-                let is_large = self.variant == TopAppBarVariant::Large;
-
-                let mut container = div().flex().flex_col().w_full().bg(rgb(bar_bg));
-
-                // Top row
-                let mut top_row = div()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .w_full()
-                    .h(px(64.0))
-                    .px_1();
-
-                if let Some(entry) = self.leading {
-                    top_row = top_row.child(
-                        div()
-                            .id("app-bar-leading")
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .size(px(48.0))
-                            .rounded(px(ShapeScale::FULL))
-                            .cursor_pointer()
-                            .text_xl()
-                            .text_color(rgb(t.on_surface))
-                            .child(entry.icon)
-                            .on_mouse_down(MouseButton::Left, entry.on_click),
-                    );
-                } else {
-                    top_row = top_row.child(div().w(px(48.0)).h(px(48.0)));
-                }
-
-                top_row = top_row.child(div().flex_1());
-
-                if self.trailing.is_empty() {
-                    top_row = top_row.child(div().w(px(48.0)).h(px(48.0)));
-                } else {
-                    let mut trailing_row = div().flex().flex_row().items_center();
-                    for (i, entry) in self.trailing.into_iter().enumerate() {
-                        trailing_row = trailing_row.child(
-                            div()
-                                .id(gpui::ElementId::Name(
-                                    format!("app-bar-trailing-{i}").into(),
-                                ))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .size(px(48.0))
-                                .rounded(px(ShapeScale::FULL))
-                                .cursor_pointer()
-                                .text_xl()
-                                .text_color(rgb(t.on_surface_variant))
-                                .child(entry.icon)
-                                .on_mouse_down(MouseButton::Left, entry.on_click),
-                        );
-                    }
-                    top_row = top_row.child(trailing_row);
-                }
-
-                container = container.child(top_row);
-
-                // Bottom row: title
-                let (font_size, line_h, pad_bottom) = if is_large {
-                    (36.0, 40.0, 6.0)
-                } else {
-                    (28.0, 32.0, 4.0)
-                };
-
-                container = container.child(
-                    div()
-                        .w_full()
-                        .px_4()
-                        .pb(px(pad_bottom * 4.0))
-                        .line_height(px(line_h))
-                        .text_color(rgb(t.on_surface))
-                        .child(div().text_size(px(font_size)).child(self.title)),
-                );
-
-                container.into_element()
-            }
-        }
-    }
-}
+#[cfg(test)]
+mod tests;

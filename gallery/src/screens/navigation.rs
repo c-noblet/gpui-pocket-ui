@@ -1,27 +1,17 @@
 //! App bars, navigation, tabs and scaffold.
 
 use gpui::{Div, div, prelude::*, px};
-use gpui_pocket_ui::icon::{CHECK, Icon, MORE, SEARCH};
+use gpui_pocket_ui::icon::{CHECK, Icon, MENU, MORE, SEARCH};
 use gpui_pocket_ui::material::{
     BottomAppBar, Button, MaterialTheme, NavigationBarBuilder, NavigationRail, Scaffold, TabBar,
-    TopAppBar, Variant,
+    TopAppBar, TopAppBarVariant, Variant,
 };
 
 use crate::common::{column, section_label};
 
 /// The page.
 pub fn render(theme: MaterialTheme, dark: bool) -> Div {
-    column()
-        .child(section_label("Top app bar", theme))
-        .child(TopAppBar::medium("Medium", theme).leading_icon("←", |_, _, _| {}))
-        .child(TopAppBar::large("Large", theme))
-        .child(section_label("Bottom app bar", theme))
-        .child(
-            BottomAppBar::new("bottom-bar", "Note actions")
-                .action(Button::icon("bottom-search", Icon::new(SEARCH, "Search")))
-                .action(Button::icon("bottom-more", Icon::new(MORE, "More")))
-                .end(Button::icon("bottom-done", Icon::new(CHECK, "Done")).variant(Variant::Tonal)),
-        )
+    bars(column(), theme)
         .child(section_label("Navigation bar", theme))
         .child(
             NavigationBarBuilder::new(dark)
@@ -47,8 +37,31 @@ pub fn render(theme: MaterialTheme, dark: bool) -> Div {
         .child(
             div().h(px(240.0)).child(
                 Scaffold::new(theme)
-                    .top_bar(TopAppBar::small("Scaffold", theme))
+                    .top_bar(TopAppBar::new("scaffold-bar", "Scaffold"))
                     .body(div().p_4().child("Body")),
             ),
+        )
+}
+
+fn bars(page: Div, theme: MaterialTheme) -> Div {
+    page.child(section_label("Top app bar", theme))
+        .child(
+            TopAppBar::new("bar-small", "Small")
+                .leading(Button::icon("bar-menu", Icon::new(MENU, "Menu")))
+                .action(Button::icon(
+                    "bar-search",
+                    Icon::new(SEARCH, "Search in bar"),
+                ))
+                .action(Button::icon("bar-more", Icon::new(MORE, "More actions"))),
+        )
+        .child(TopAppBar::new("bar-scrolled", "Scrolled under").scrolled(true))
+        .child(TopAppBar::new("bar-medium", "Medium").variant(TopAppBarVariant::Medium))
+        .child(TopAppBar::new("bar-large", "Large").variant(TopAppBarVariant::Large))
+        .child(section_label("Bottom app bar", theme))
+        .child(
+            BottomAppBar::new("bottom-bar", "Note actions")
+                .action(Button::icon("bottom-search", Icon::new(SEARCH, "Search")))
+                .action(Button::icon("bottom-more", Icon::new(MORE, "More")))
+                .end(Button::icon("bottom-done", Icon::new(CHECK, "Done")).variant(Variant::Tonal)),
         )
 }

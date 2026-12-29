@@ -170,7 +170,7 @@ pub use scaffold::Scaffold;
 //  Convenience re-exports — Navigation
 // ═══════════════════════════════════════════════════════════════════════════════
 
-pub use app_bar::TopAppBar;
+pub use app_bar::{TopAppBar, TopAppBarVariant};
 pub use navigation_bar::{NavigationBarBuilder, NavigationItem};
 pub use navigation_drawer::{DrawerItem, NavigationDrawer};
 pub use navigation_rail::NavigationRail;

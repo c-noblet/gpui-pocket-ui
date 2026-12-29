@@ -28,7 +28,10 @@ use gpui::{
     App, Context, Edges, FocusHandle, KeyBinding, Pixels, Window, actions, div, prelude::*, px,
 };
 use gpui_pocket::{StatusBarContentStyle, SystemChromeStyle, set_system_chrome};
-use gpui_pocket_ui::material::{Button, Dialog, MaterialTheme, TopAppBar, Variant};
+use gpui_pocket_ui::icon::{ARROW_BACK, Icon};
+use gpui_pocket_ui::material::{
+    Button, Dialog, MaterialTheme, TopAppBar, TopAppBarVariant, Variant,
+};
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 use gpui_pocket_ui::theme::{Appearance, Theme};
 
@@ -219,16 +222,16 @@ impl Router {
         cx.notify();
     }
 
-    fn render_app_bar(&self, theme: MaterialTheme, cx: &mut Context<Self>) -> impl IntoElement {
-        let title = self.current_screen.title();
+    fn render_app_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let bar = TopAppBar::new("app-bar", self.current_screen.title());
 
         if self.current_screen == Screen::Index {
-            return TopAppBar::center_aligned(title, theme);
+            return bar.variant(TopAppBarVariant::CenterAligned);
         }
 
-        TopAppBar::small(title, theme).leading_icon(
-            "←",
-            cx.listener(|this, _, window, cx| this.show(Screen::Index, window, cx)),
+        bar.leading(
+            Button::icon("back", Icon::new(ARROW_BACK, "Back"))
+                .on_click(cx.listener(|this, _, window, cx| this.show(Screen::Index, window, cx))),
         )
     }
 
@@ -366,7 +369,7 @@ impl Render for Router {
             .pt(insets.top)
             // Keep clear of the keyboard too.
             .pb(insets.bottom.max(window.insets().ime.bottom))
-            .child(self.render_app_bar(theme, cx))
+            .child(self.render_app_bar(cx))
             .child(self.render_scroll(content));
 
         let host = OverlayHost::new(page).overlay(self.dialog(cx));
