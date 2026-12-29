@@ -4,7 +4,7 @@
 //! and a working text input composer bar.
 
 use gpui::{MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, div, prelude::*, px, rgb};
-use gpui_mobile::KeyboardType;
+use gpui_pocket::KeyboardType;
 use std::cell::RefCell;
 
 use super::Router;
@@ -219,17 +219,17 @@ pub fn dismiss_chat() {
     CHAT_STATE.with(|s| {
         s.borrow_mut().focused = false;
     });
-    gpui_mobile::hide_keyboard();
-    gpui_mobile::set_text_input_callback(None);
+    gpui_pocket::hide_keyboard();
+    gpui_pocket::set_text_input_callback(None);
 }
 
 fn install_chat_keyboard_callback() {
-    gpui_mobile::set_text_input_callback(Some(Box::new(|text: &str| {
+    gpui_pocket::set_text_input_callback(Some(Box::new(|text: &str| {
         CHAT_STATE.with(|s| {
             s.borrow_mut().pending_text.push(text.to_string());
         });
     })));
-    gpui_mobile::TEXT_INPUT_DIRTY.store(true, std::sync::atomic::Ordering::Release);
+    gpui_pocket::TEXT_INPUT_DIRTY.store(true, std::sync::atomic::Ordering::Release);
 }
 
 #[expect(clippy::drain_collect, clippy::excessive_nesting, reason = "baseline")]
@@ -304,7 +304,7 @@ pub fn render(router: &Router, cx: &mut gpui::Context<Router>) -> impl IntoEleme
         )
     });
 
-    let kb_height = gpui_mobile::keyboard_height();
+    let kb_height = gpui_pocket::keyboard_height();
     // Don't subtract safe_bottom — the chat screen has no bottom safe-area
     // spacer (it's not a tab-root), and the iOS keyboard height already
     // includes the safe area. Add a small margin so the composer doesn't
@@ -1146,7 +1146,7 @@ fn render_composer(
                     move |_event: &MouseDownEvent, _window, _cx| {
                         CHAT_STATE.with(|s| s.borrow_mut().field_tapped = true);
                         install_chat_keyboard_callback();
-                        gpui_mobile::show_keyboard_with_type(KeyboardType::Default);
+                        gpui_pocket::show_keyboard_with_type(KeyboardType::Default);
                     },
                 ),
         )
@@ -1214,12 +1214,12 @@ fn render_composer(
                         CHAT_STATE.with(|s| {
                             let mut st = s.borrow_mut();
                             if st.mic_recording {
-                                let _ = gpui_mobile::packages::microphone::stop_recording();
+                                let _ = gpui_pocket::packages::microphone::stop_recording();
                                 st.mic_recording = false;
                             } else {
                                 let config =
-                                    gpui_mobile::packages::microphone::RecordingConfig::default();
-                                match gpui_mobile::packages::microphone::start_recording(&config) {
+                                    gpui_pocket::packages::microphone::RecordingConfig::default();
+                                match gpui_pocket::packages::microphone::start_recording(&config) {
                                     Ok(_) => {
                                         st.mic_recording = true;
                                     }

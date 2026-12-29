@@ -1,3 +1,4 @@
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
 //! Glass segmented control component.
 //!
 //! An iOS-style multi-segment picker with a translucent track background
@@ -14,7 +15,7 @@ use gpui::{div, hsla, prelude::*, px};
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::glass;
+/// use gpui_pocket::components::glass;
 ///
 /// let control = glass::segmented_control(true); // dark mode
 /// ```

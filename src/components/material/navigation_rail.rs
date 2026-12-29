@@ -18,8 +18,8 @@
 //! # Examples
 //!
 //! ```rust,ignore
-//! use gpui_mobile::components::material::navigation_rail::NavigationRail;
-//! use gpui_mobile::components::material::theme::MaterialTheme;
+//! use gpui_pocket::components::material::navigation_rail::NavigationRail;
+//! use gpui_pocket::components::material::theme::MaterialTheme;
 //!
 //! let theme = MaterialTheme::dark();
 //!
@@ -543,7 +543,7 @@ impl IntoElement for NavigationRail {
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material::navigation_rail;
+/// use gpui_pocket::components::material::navigation_rail;
 ///
 /// let demo = navigation_rail::navigation_rail_demo(true); // dark mode
 /// ```

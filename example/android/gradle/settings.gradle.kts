@@ -1,4 +1,5 @@
-// Settings for the GPUI Mobile Android Example project.
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
+// Settings for the GPUI Pocket Android Example project.
 //
 // This is a minimal single-module Gradle project that packages the Rust
 // native library (compiled via cargo-ndk) into an APK using NativeActivity.
@@ -19,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "GPUIMobileExample"
+rootProject.name = "GPUIPocketExample"
 include(":app")

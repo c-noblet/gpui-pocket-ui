@@ -1,3 +1,4 @@
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
 //! Material surface component — elevated card base with shadow simulation.
 //!
 //! The [`surface`] function returns a `Div` container styled as a Material
@@ -28,7 +29,7 @@ use gpui::{div, hsla, prelude::*, px, rgb};
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material;
+/// use gpui_pocket::components::material;
 ///
 /// let card = material::surface(true, 2) // dark mode, elevation 2
 ///     .child(content)

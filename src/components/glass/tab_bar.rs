@@ -1,3 +1,4 @@
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
 //! Glass tab bar component.
 //!
 //! A bottom tab bar inspired by the iOS tab bar — featuring icon + label
@@ -23,7 +24,7 @@ use gpui::{div, hsla, prelude::*, px};
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::glass;
+/// use gpui_pocket::components::glass;
 ///
 /// let bar = glass::tab_bar(true); // dark mode
 /// ```

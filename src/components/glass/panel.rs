@@ -1,3 +1,4 @@
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
 //! Glass panel and separator primitives.
 //!
 //! These are the foundational building blocks for the Apple Glass design
@@ -16,7 +17,7 @@ use gpui::{div, hsla, prelude::*, px};
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::glass;
+/// use gpui_pocket::components::glass;
 ///
 /// let card = glass::panel(dark)
 ///     .child(some_content)

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified by gpui-pocket (c-noblet/gpui-pocket). -->
 <!--
-  Application theme for the GPUI Mobile Android Example.
+  Application theme for the GPUI Pocket Android Example.
 
   The key fix here is `android:windowBackground` set to white.  The old
   theme (`Theme.NoTitleBar.Fullscreen`) used a black window background,

@@ -20,8 +20,8 @@
 //! ## Quick Start
 //!
 //! ```rust,ignore
-//! use gpui_mobile::components::material::dialog::{BasicDialog, FullScreenDialog, SimpleDialog};
-//! use gpui_mobile::components::material::MaterialTheme;
+//! use gpui_pocket::components::material::dialog::{BasicDialog, FullScreenDialog, SimpleDialog};
+//! use gpui_pocket::components::material::MaterialTheme;
 //!
 //! let theme = MaterialTheme::dark();
 //!

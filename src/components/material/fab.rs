@@ -19,8 +19,8 @@
 //! # Examples
 //!
 //! ```rust,ignore
-//! use gpui_mobile::components::material::fab::*;
-//! use gpui_mobile::components::material::theme::MaterialTheme;
+//! use gpui_pocket::components::material::fab::*;
+//! use gpui_pocket::components::material::theme::MaterialTheme;
 //!
 //! let theme = MaterialTheme::dark();
 //!
@@ -555,7 +555,7 @@ pub fn fabs(dark: bool) -> impl IntoElement {
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material::fab;
+/// use gpui_pocket::components::material::fab;
 ///
 /// let demo = fab::fab_demo(true); // dark mode
 /// ```

@@ -1,4 +1,5 @@
-// App module build.gradle.kts for the GPUI Mobile Android Example.
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
+// App module build.gradle.kts for the GPUI Pocket Android Example.
 //
 // This module packages the pre-compiled Rust native library into an APK
 // that uses Android's NativeActivity to host the GPUI application.
@@ -35,7 +36,7 @@ android {
         }
 
         // Forward the library name to the manifest via a placeholder.
-        manifestPlaceholders["nativeLibraryName"] = "gpui_mobile_example"
+        manifestPlaceholders["nativeLibraryName"] = "gpui_pocket_example"
     }
 
     buildTypes {
@@ -89,10 +90,10 @@ android {
         // release mode and stripping again can break backtraces.
         jniLibs {
             keepDebugSymbols += listOf(
-                "*/arm64-v8a/libgpui_mobile_example.so",
-                "*/armeabi-v7a/libgpui_mobile_example.so",
-                "*/x86_64/libgpui_mobile_example.so",
-                "*/x86/libgpui_mobile_example.so"
+                "*/arm64-v8a/libgpui_pocket_example.so",
+                "*/armeabi-v7a/libgpui_pocket_example.so",
+                "*/x86_64/libgpui_pocket_example.so",
+                "*/x86/libgpui_pocket_example.so"
             )
         }
     }

@@ -49,17 +49,17 @@
 //! ```text
 //! # Android
 //! rustup target add aarch64-linux-android
-//! cargo ndk -t arm64-v8a build -p gpui-mobile-example
+//! cargo ndk -t arm64-v8a build -p gpui-pocket-example
 //!
 //! # iOS simulator
-//! cargo build --target aarch64-apple-ios-sim -p gpui-mobile-example --features font-kit
+//! cargo build --target aarch64-apple-ios-sim -p gpui-pocket-example --features font-kit
 //!
 //! # iOS device
-//! cargo build --target aarch64-apple-ios -p gpui-mobile-example --features font-kit
+//! cargo build --target aarch64-apple-ios -p gpui-pocket-example --features font-kit
 //! ```
 
-// Link gpui-mobile so its symbols (jni helpers, platform, etc.) are available.
-extern crate gpui_mobile;
+// Link gpui-pocket so its symbols (jni helpers, platform, etc.) are available.
+extern crate gpui_pocket;
 
 pub mod demos;
 pub mod screens;
@@ -78,7 +78,7 @@ use screens::Router;
 // ═══════════════════════════════════════════════════════════════════════════
 
 #[cfg(target_os = "android")]
-use gpui_mobile::android::jni;
+use gpui_pocket::android::jni;
 
 /// Called by the `android-activity` crate on a dedicated native thread.
 /// Does NOT return until the app is ready to exit.
@@ -89,7 +89,7 @@ fn android_main(app: android_activity::AndroidApp) {
     android_logger::init_once(
         android_logger::Config::default()
             .with_max_level(log::LevelFilter::Info)
-            .with_tag("gpui-mobile-example"),
+            .with_tag("gpui-pocket-example"),
     );
 
     // Panic hook — routes panics to logcat instead of silently aborting.
@@ -144,7 +144,7 @@ fn android_main(app: android_activity::AndroidApp) {
 /// when the GPUI run loop starts it knows which view to create.
 ///
 /// The symbol lives in the example crate's static lib which is force-loaded
-/// alongside `libgpui_mobile.a` by the Xcode linker.
+/// alongside `libgpui_pocket.a` by the Xcode linker.
 /// Minimal logger that routes Rust `log` crate messages through NSLog.
 #[cfg(target_os = "ios")]
 struct NsLogLogger;
@@ -199,7 +199,7 @@ pub extern "C" fn gpui_ios_register_app() {
         nslog(&msg);
     }));
 
-    gpui_mobile::ios::ffi::set_app_callback(Box::new(|cx: &mut App| {
+    gpui_pocket::ios::ffi::set_app_callback(Box::new(|cx: &mut App| {
         gpui_kit::init(cx);
         gpui_kit::component::Theme::change(gpui_kit::component::ThemeMode::Light, None, cx);
         screens::markdown::init(cx);
@@ -217,7 +217,7 @@ pub extern "C" fn gpui_ios_register_app() {
 #[cfg(target_os = "ios")]
 pub fn ios_main() {
     gpui_ios_register_app();
-    gpui_mobile::ios::ffi::run_app();
+    gpui_pocket::ios::ffi::run_app();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -239,14 +239,14 @@ fn open_main_window(cx: &mut App) {
     // Certificates are checked against the system roots and the bundled ones
     // (see `reqwest` in Cargo.toml).
     log::info!("Setting up HTTP client for image loading...");
-    let http_client = reqwest_client::ReqwestClient::user_agent("gpui-mobile-example")
+    let http_client = reqwest_client::ReqwestClient::user_agent("gpui-pocket-example")
         .expect("Failed to create reqwest client");
     cx.set_http_client(std::sync::Arc::new(http_client));
     log::info!("HTTP client configured successfully");
     screens::markdown::init(cx);
 
     // Check if the app was launched via a deeplink and determine the initial screen.
-    let initial_screen = match gpui_mobile::packages::deeplink::get_initial_link() {
+    let initial_screen = match gpui_pocket::packages::deeplink::get_initial_link() {
         Ok(Some(url)) => {
             log::info!("Deeplink: launched with URL: {url}");
             screens::Screen::from_deeplink_url(&url).unwrap_or_default()

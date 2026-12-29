@@ -17,7 +17,7 @@ use gpui::{div, hsla, linear_color_stop, linear_gradient, prelude::*, px};
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::glass;
+/// use gpui_pocket::components::glass;
 ///
 /// let card = glass::hero_card(true); // dark mode
 /// ```

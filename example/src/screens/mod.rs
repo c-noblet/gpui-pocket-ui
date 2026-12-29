@@ -36,8 +36,8 @@ use gpui::{
     Bounds, Context, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, SharedString,
     Window, div, point, prelude::*, px, rgb, size,
 };
-use gpui_mobile::components::material::{MaterialTheme, NavigationBarBuilder, TopAppBar};
-use gpui_mobile::{StatusBarContentStyle, SystemChromeStyle, set_system_chrome};
+use gpui_pocket::components::material::{MaterialTheme, NavigationBarBuilder, TopAppBar};
+use gpui_pocket::{StatusBarContentStyle, SystemChromeStyle, set_system_chrome};
 
 // ── Screen enum ──────────────────────────────────────────────────────────────
 
@@ -272,7 +272,7 @@ impl Router {
     fn query_safe_area() -> SafeArea {
         #[cfg(target_os = "android")]
         {
-            use gpui_mobile::android::jni;
+            use gpui_pocket::android::jni;
             if let Some(platform) = jni::platform() {
                 if let Some(win) = platform.primary_window() {
                     let insets = win.safe_area_insets_logical();
@@ -295,7 +295,7 @@ impl Router {
 
         #[cfg(target_os = "ios")]
         {
-            let (top, bottom, left, right) = gpui_mobile::safe_area_insets();
+            let (top, bottom, left, right) = gpui_pocket::safe_area_insets();
             if top > 0.0 || bottom > 0.0 {
                 return SafeArea {
                     top,
@@ -400,7 +400,7 @@ impl Render for Router {
         log::info!("Router: render() screen={:?}", self.current_screen);
         let show_tab_bar = self.current_screen.is_tab_root();
         let theme =
-            gpui_mobile::components::material::MaterialTheme::from_appearance(self.dark_mode);
+            gpui_pocket::components::material::MaterialTheme::from_appearance(self.dark_mode);
         let bg_color = theme.surface;
         let text_color = theme.on_surface;
         let safe_top = self.safe_area.top;
@@ -447,7 +447,7 @@ impl Router {
         let is_fullscreen_demo =
             matches!(self.current_screen, Screen::Animations | Screen::Shaders);
         let theme =
-            gpui_mobile::components::material::MaterialTheme::from_appearance(self.dark_mode);
+            gpui_pocket::components::material::MaterialTheme::from_appearance(self.dark_mode);
 
         if is_fullscreen_demo {
             SystemChromeStyle {

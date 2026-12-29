@@ -1,3 +1,4 @@
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
 //! Material snackbar components — single-line and multi-line variants.
 //!
 //! Snackbars provide brief messages about app processes at the bottom of
@@ -23,7 +24,7 @@ use gpui::{div, prelude::*, px, rgb};
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material;
+/// use gpui_pocket::components::material;
 ///
 /// let bars = material::snackbar(true); // dark mode
 /// ```

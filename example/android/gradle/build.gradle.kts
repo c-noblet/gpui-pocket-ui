@@ -1,4 +1,5 @@
-// Root build.gradle.kts for the GPUI Mobile Android Example project.
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
+// Root build.gradle.kts for the GPUI Pocket Android Example project.
 //
 // This is a minimal Gradle project that packages the Rust native library
 // (compiled separately via cargo-ndk) into an APK using NativeActivity.

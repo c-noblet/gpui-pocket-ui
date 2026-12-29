@@ -58,8 +58,8 @@ pub enum ListTileDensity {
 /// # Examples
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material::list_tile::ListTile;
-/// use gpui_mobile::components::material::theme::MaterialTheme;
+/// use gpui_pocket::components::material::list_tile::ListTile;
+/// use gpui_pocket::components::material::theme::MaterialTheme;
 ///
 /// let theme = MaterialTheme::dark();
 ///
@@ -427,8 +427,8 @@ impl IntoElement for ListTile {
 /// # Examples
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material::list_tile::Divider;
-/// use gpui_mobile::components::material::theme::MaterialTheme;
+/// use gpui_pocket::components::material::list_tile::Divider;
+/// use gpui_pocket::components::material::theme::MaterialTheme;
 ///
 /// let theme = MaterialTheme::dark();
 ///
@@ -551,8 +551,8 @@ pub enum BadgeType {
 /// # Examples
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material::list_tile::Badge;
-/// use gpui_mobile::components::material::theme::MaterialTheme;
+/// use gpui_pocket::components::material::list_tile::Badge;
+/// use gpui_pocket::components::material::theme::MaterialTheme;
 ///
 /// let theme = MaterialTheme::dark();
 ///
@@ -698,8 +698,8 @@ pub enum TooltipVariant {
 /// # Examples
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material::list_tile::Tooltip;
-/// use gpui_mobile::components::material::theme::MaterialTheme;
+/// use gpui_pocket::components::material::list_tile::Tooltip;
+/// use gpui_pocket::components::material::theme::MaterialTheme;
 ///
 /// let theme = MaterialTheme::dark();
 ///
@@ -911,8 +911,8 @@ struct SegmentEntry {
 /// # Examples
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material::list_tile::SegmentedButton;
-/// use gpui_mobile::components::material::theme::MaterialTheme;
+/// use gpui_pocket::components::material::list_tile::SegmentedButton;
+/// use gpui_pocket::components::material::theme::MaterialTheme;
 ///
 /// let theme = MaterialTheme::dark();
 ///
@@ -1133,8 +1133,8 @@ pub enum ChipType {
 /// # Examples
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material::list_tile::{Chip, ChipType};
-/// use gpui_mobile::components::material::theme::MaterialTheme;
+/// use gpui_pocket::components::material::list_tile::{Chip, ChipType};
+/// use gpui_pocket::components::material::theme::MaterialTheme;
 ///
 /// let theme = MaterialTheme::dark();
 ///
@@ -1420,8 +1420,8 @@ struct BottomAppBarIcon {
 /// # Examples
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material::list_tile::BottomAppBar;
-/// use gpui_mobile::components::material::theme::MaterialTheme;
+/// use gpui_pocket::components::material::list_tile::BottomAppBar;
+/// use gpui_pocket::components::material::theme::MaterialTheme;
 ///
 /// let theme = MaterialTheme::dark();
 ///
@@ -1582,8 +1582,8 @@ impl IntoElement for BottomAppBar {
 /// # Examples
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material::list_tile::ExpansionTile;
-/// use gpui_mobile::components::material::theme::MaterialTheme;
+/// use gpui_pocket::components::material::list_tile::ExpansionTile;
+/// use gpui_pocket::components::material::theme::MaterialTheme;
 ///
 /// let theme = MaterialTheme::dark();
 ///
@@ -1870,7 +1870,7 @@ pub fn chips(dark: bool) -> impl IntoElement {
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material::list_tile;
+/// use gpui_pocket::components::material::list_tile;
 ///
 /// let demo = list_tile::list_tile_demo(true); // dark mode
 /// ```

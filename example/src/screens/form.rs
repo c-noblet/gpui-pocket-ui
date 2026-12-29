@@ -4,8 +4,8 @@
 //! composed into a realistic form layout with interactive state.
 
 use gpui::{Context, MouseDownEvent, div, prelude::*, px, rgb};
-use gpui_mobile::KeyboardType;
-use gpui_mobile::components::material::{
+use gpui_pocket::KeyboardType;
+use gpui_pocket::components::material::{
     Card, Checkbox, CircularProgressIndicator, FilledButton, MaterialTheme, OutlinedButton, Radio,
     RadioGroup, Slider, Switch, TextButton, TextField, TextInput,
 };
@@ -94,13 +94,13 @@ thread_local! {
 
 /// Install the keyboard callback that pushes typed text into PENDING_TEXT.
 fn install_keyboard_callback() {
-    gpui_mobile::set_text_input_callback(Some(Box::new(|text: &str| {
+    gpui_pocket::set_text_input_callback(Some(Box::new(|text: &str| {
         PENDING_TEXT.with(|pending| {
             pending.borrow_mut().push(text.to_string());
         });
     })));
     // Mark dirty so the next frame picks up the focused field change.
-    gpui_mobile::TEXT_INPUT_DIRTY.store(true, std::sync::atomic::Ordering::Release);
+    gpui_pocket::TEXT_INPUT_DIRTY.store(true, std::sync::atomic::Ordering::Release);
 }
 
 /// Approximate average character width in logical pixels for tap-to-cursor.
@@ -119,8 +119,8 @@ pub fn dismiss_form_keyboard() {
             state.form.full_name.selection = None;
             state.form.email.selection = None;
             state.form.phone.selection = None;
-            gpui_mobile::hide_keyboard();
-            gpui_mobile::set_text_input_callback(None);
+            gpui_pocket::hide_keyboard();
+            gpui_pocket::set_text_input_callback(None);
         }
     });
 }
@@ -331,7 +331,7 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
                                 TAPPED_X
                                     .with(|x| *x.borrow_mut() = Some(event.position.x.as_f32()));
                                 install_keyboard_callback();
-                                gpui_mobile::show_keyboard_with_type(KeyboardType::Default);
+                                gpui_pocket::show_keyboard_with_type(KeyboardType::Default);
                             })
                             .render(cx),
                     )
@@ -350,7 +350,7 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
                                 TAPPED_X
                                     .with(|x| *x.borrow_mut() = Some(event.position.x.as_f32()));
                                 install_keyboard_callback();
-                                gpui_mobile::show_keyboard_with_type(KeyboardType::EmailAddress);
+                                gpui_pocket::show_keyboard_with_type(KeyboardType::EmailAddress);
                             })
                             .render(cx),
                     )
@@ -369,7 +369,7 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
                                 TAPPED_X
                                     .with(|x| *x.borrow_mut() = Some(event.position.x.as_f32()));
                                 install_keyboard_callback();
-                                gpui_mobile::show_keyboard_with_type(KeyboardType::Phone);
+                                gpui_pocket::show_keyboard_with_type(KeyboardType::Phone);
                             })
                             .render(cx),
                     ),

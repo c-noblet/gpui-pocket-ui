@@ -1,3 +1,4 @@
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
 //! Glass notification banner components.
 //!
 //! Banner-style notification cards inspired by iOS notification centre.
@@ -37,7 +38,7 @@ const BLUE: u32 = 0x89b4fa;
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::glass;
+/// use gpui_pocket::components::glass;
 ///
 /// let banner = glass::notification(
 ///     "📱", "Messages", "Hey!", "now",
@@ -116,7 +117,7 @@ pub fn notification(
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::glass;
+/// use gpui_pocket::components::glass;
 ///
 /// let banners = glass::notification_banners(true); // dark mode
 /// ```

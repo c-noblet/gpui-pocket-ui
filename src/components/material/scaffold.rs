@@ -10,10 +10,10 @@
 //! # Example
 //!
 //! ```rust,ignore
-//! use gpui_mobile::components::material::scaffold::Scaffold;
-//! use gpui_mobile::components::material::app_bar::TopAppBar;
-//! use gpui_mobile::components::material::navigation_bar::NavigationBarBuilder;
-//! use gpui_mobile::components::material::theme::MaterialTheme;
+//! use gpui_pocket::components::material::scaffold::Scaffold;
+//! use gpui_pocket::components::material::app_bar::TopAppBar;
+//! use gpui_pocket::components::material::navigation_bar::NavigationBarBuilder;
+//! use gpui_pocket::components::material::theme::MaterialTheme;
 //!
 //! let theme = MaterialTheme::dark();
 //!
@@ -296,7 +296,7 @@ impl IntoElement for Scaffold {
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material::scaffold;
+/// use gpui_pocket::components::material::scaffold;
 ///
 /// let demo = scaffold::scaffold_demo(true); // dark mode
 /// ```

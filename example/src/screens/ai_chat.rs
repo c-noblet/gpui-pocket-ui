@@ -38,8 +38,8 @@ impl AiChat {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("Ask anything"));
         let subscription =
             cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
-                InputEvent::Focus => gpui_mobile::show_keyboard(),
-                InputEvent::Blur => gpui_mobile::hide_keyboard(),
+                InputEvent::Focus => gpui_pocket::show_keyboard(),
+                InputEvent::Blur => gpui_pocket::hide_keyboard(),
                 InputEvent::PressEnter { shift: false, .. } => this.send(window, cx),
                 _ => cx.notify(),
             });
@@ -116,7 +116,7 @@ impl AiChat {
         self.input
             .update(cx, |input, cx| input.set_value("", window, cx));
         window.blur(cx);
-        gpui_mobile::hide_keyboard();
+        gpui_pocket::hide_keyboard();
         self.pending = true;
         self.scroll.scroll_to_bottom();
         cx.notify();

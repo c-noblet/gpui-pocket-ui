@@ -1,3 +1,4 @@
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
 //! # Material Design 3 Components
 //!
 //! A comprehensive library of Material Design 3 components built with raw
@@ -85,10 +86,10 @@
 //! ## Quick Start
 //!
 //! ```rust,ignore
-//! use gpui_mobile::components::material::theme::MaterialTheme;
-//! use gpui_mobile::components::material::button::FilledButton;
-//! use gpui_mobile::components::material::card::CardBuilder;
-//! use gpui_mobile::components::material::scaffold::Scaffold;
+//! use gpui_pocket::components::material::theme::MaterialTheme;
+//! use gpui_pocket::components::material::button::FilledButton;
+//! use gpui_pocket::components::material::card::CardBuilder;
+//! use gpui_pocket::components::material::scaffold::Scaffold;
 //!
 //! let theme = MaterialTheme::dark();
 //!

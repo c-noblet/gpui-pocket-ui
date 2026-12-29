@@ -31,7 +31,7 @@ use super::surface::surface;
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material;
+/// use gpui_pocket::components::material;
 ///
 /// let showcase = material::cards(true); // dark mode
 /// ```

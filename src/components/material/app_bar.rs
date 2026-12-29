@@ -13,8 +13,8 @@
 //! # Example
 //!
 //! ```rust,ignore
-//! use gpui_mobile::components::material::app_bar::TopAppBar;
-//! use gpui_mobile::components::material::theme::MaterialTheme;
+//! use gpui_pocket::components::material::app_bar::TopAppBar;
+//! use gpui_pocket::components::material::theme::MaterialTheme;
 //!
 //! let theme = MaterialTheme::dark();
 //!
@@ -605,7 +605,7 @@ impl IntoElement for TopAppBar {
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material::app_bar;
+/// use gpui_pocket::components::material::app_bar;
 ///
 /// let demo = app_bar::app_bar_demo(true); // dark mode
 /// ```

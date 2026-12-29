@@ -20,8 +20,8 @@
 //! # Examples
 //!
 //! ```rust,ignore
-//! use gpui_mobile::components::material::card::*;
-//! use gpui_mobile::components::material::theme::MaterialTheme;
+//! use gpui_pocket::components::material::card::*;
+//! use gpui_pocket::components::material::theme::MaterialTheme;
 //!
 //! let theme = MaterialTheme::dark();
 //!
@@ -395,8 +395,8 @@ enum CardActionStyle {
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material::card::*;
-/// use gpui_mobile::components::material::theme::MaterialTheme;
+/// use gpui_pocket::components::material::card::*;
+/// use gpui_pocket::components::material::theme::MaterialTheme;
 ///
 /// let theme = MaterialTheme::dark();
 ///
@@ -958,7 +958,7 @@ pub fn cards(dark: bool) -> impl IntoElement {
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material::card;
+/// use gpui_pocket::components::material::card;
 ///
 /// let demo = card::card_demo(true); // dark mode
 /// ```

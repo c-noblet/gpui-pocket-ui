@@ -1,3 +1,4 @@
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
 //! Material chip components — assist, filter, and suggestion chips.
 //!
 //! Chips are compact elements that represent an input, attribute, or action.
@@ -32,7 +33,7 @@ use gpui::{div, prelude::*, px, rgb};
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material;
+/// use gpui_pocket::components::material;
 ///
 /// let active = material::chip("✓ Nearby", true, outline, on_surface, selected_bg);
 /// let inactive = material::chip("Open Now", false, outline, on_surface, selected_bg);
@@ -70,7 +71,7 @@ pub fn chip(
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material;
+/// use gpui_pocket::components::material;
 ///
 /// let showcase = material::chips(true); // dark mode
 /// ```

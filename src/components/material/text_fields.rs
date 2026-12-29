@@ -27,7 +27,7 @@ use gpui::{div, prelude::*, px, rgb};
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material;
+/// use gpui_pocket::components::material;
 ///
 /// let fields = material::text_fields(true); // dark mode
 /// ```

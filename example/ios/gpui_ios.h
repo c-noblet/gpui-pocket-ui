@@ -1,3 +1,4 @@
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
 //
 //  gpui_ios.h
 //  GPUI iOS FFI Header
@@ -110,7 +111,7 @@ void* gpui_ios_get_window(void);
 /// Register the example app's root view with the GPUI platform.
 ///
 /// This must be called BEFORE gpui_ios_run_demo() so that the GPUI run loop
-/// knows which view to create. Defined by the example crate (not gpui-mobile).
+/// knows which view to create. Defined by the example crate (not gpui-pocket).
 void gpui_ios_register_app(void);
 
 /// Run the GPUI iOS application.

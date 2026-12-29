@@ -1,3 +1,4 @@
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
 //! Glass settings list, settings row, and iOS toggle components.
 //!
 //! A grouped list of settings rows inspired by the iOS Settings app.
@@ -18,7 +19,7 @@ use super::panel::{panel, separator};
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::glass;
+/// use gpui_pocket::components::glass;
 ///
 /// let on  = glass::toggle(true, dark);
 /// let off = glass::toggle(false, dark);
@@ -127,7 +128,7 @@ pub fn settings_row(
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::glass;
+/// use gpui_pocket::components::glass;
 ///
 /// let list = glass::settings_list(true); // dark mode
 /// ```

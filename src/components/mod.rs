@@ -1,4 +1,5 @@
-//! # GPUI Mobile Components
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
+//! # GPUI Pocket Components
 //!
 //! A library of ready-to-use UI components built with raw GPUI primitives,
 //! organised into three design-language modules:
@@ -13,9 +14,9 @@
 //! ## Quick start
 //!
 //! ```rust,ignore
-//! use gpui_mobile::components::glass;
-//! use gpui_mobile::components::material;
-//! use gpui_mobile::components::shared;
+//! use gpui_pocket::components::glass;
+//! use gpui_pocket::components::material;
+//! use gpui_pocket::components::shared;
 //!
 //! // Use individual components
 //! let panel = glass::panel(dark);

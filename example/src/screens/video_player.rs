@@ -7,8 +7,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use gpui::{div, prelude::*, px, rgb};
-use gpui_mobile::packages::media_session;
-use gpui_mobile::packages::video_player::VideoPlayer;
+use gpui_pocket::packages::media_session;
+use gpui_pocket::packages::video_player::VideoPlayer;
 
 use super::{
     BLUE, GREEN, LIGHT_CARD_BG, LIGHT_SUBTEXT, LIGHT_TEXT, MAUVE, RED, Router, SUBTEXT, SURFACE0,

@@ -6,8 +6,8 @@ use std::cell::RefCell;
 use std::time::Duration;
 
 use gpui::{div, prelude::*, px, rgb};
-use gpui_mobile::packages::audio::{AudioPlayer, LoopMode, PlayerState};
-use gpui_mobile::packages::media_session;
+use gpui_pocket::packages::audio::{AudioPlayer, LoopMode, PlayerState};
+use gpui_pocket::packages::media_session;
 
 use super::{
     BLUE, GREEN, LIGHT_CARD_BG, LIGHT_SUBTEXT, LIGHT_TEXT, MAUVE, RED, Router, SUBTEXT, SURFACE0,

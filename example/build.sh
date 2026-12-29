@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Modified by gpui-pocket (c-noblet/gpui-pocket).
 # ──────────────────────────────────────────────────────────────────────────────
 # build.sh — Build & run the GPUI example app on iOS or Android
 #
@@ -184,7 +185,7 @@ build_ios() {
         fi
     fi
 
-    # ── Build the example crate (it depends on gpui-mobile, so both are built) ─
+    # ── Build the example crate (it depends on gpui-pocket, so both are built) ─
     step "Building example crate for ${rust_target} (${PROFILE})"
 
     cd "$EXAMPLES_DIR"
@@ -193,7 +194,7 @@ build_ios() {
         $cargo_profile_flag \
         2>&1
 
-    local example_lib="$EXAMPLES_DIR/target/${rust_target}/${cargo_profile_dir}/libgpui_mobile_example.a"
+    local example_lib="$EXAMPLES_DIR/target/${rust_target}/${cargo_profile_dir}/libgpui_pocket_example.a"
     if [[ ! -f "$example_lib" ]]; then
         error "Example static library not found at: $example_lib"
         exit 1
@@ -446,7 +447,7 @@ build_android() {
         $cargo_profile_flag \
         2>&1
 
-    local so_path="$jni_libs_dir/${ndk_abi}/libgpui_mobile_example.so"
+    local so_path="$jni_libs_dir/${ndk_abi}/libgpui_pocket_example.so"
     if [[ ! -f "$so_path" ]]; then
         error "Shared library not found at: $so_path"
         exit 1
@@ -531,7 +532,7 @@ _android_install_and_launch() {
     info "App launched on Android! 🚀"
 
     echo ""
-    info "View logs with:  adb logcat -s gpui-mobile-example:D"
+    info "View logs with:  adb logcat -s gpui-pocket-example:D"
 }
 
 # ═════════════════════════════════════════════════════════════════════════════

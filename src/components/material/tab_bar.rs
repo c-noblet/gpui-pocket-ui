@@ -23,8 +23,8 @@
 //! # Examples
 //!
 //! ```rust,ignore
-//! use gpui_mobile::components::material::tab_bar::*;
-//! use gpui_mobile::components::material::theme::MaterialTheme;
+//! use gpui_pocket::components::material::tab_bar::*;
+//! use gpui_pocket::components::material::theme::MaterialTheme;
 //!
 //! let theme = MaterialTheme::dark();
 //!
@@ -598,7 +598,7 @@ impl IntoElement for TabBar {
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::material::tab_bar;
+/// use gpui_pocket::components::material::tab_bar;
 ///
 /// let demo = tab_bar::tab_bar_demo(true); // dark mode
 /// ```

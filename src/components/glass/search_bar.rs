@@ -1,3 +1,4 @@
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
 //! Glass search bar component.
 //!
 //! A rounded search input field inspired by the iOS search bar — featuring
@@ -22,7 +23,7 @@ use gpui::{div, hsla, prelude::*, px};
 /// # Example
 ///
 /// ```rust,ignore
-/// use gpui_mobile::components::glass;
+/// use gpui_pocket::components::glass;
 ///
 /// let bar = glass::search_bar(true); // dark mode
 /// ```
