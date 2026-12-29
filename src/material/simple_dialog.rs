@@ -1,270 +1,200 @@
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Material Design 3 simple dialog: a list of choices.
+//! The Material 3 simple dialog: a title and a list of choices, taken with one tap.
+//!
+//! ```rust,ignore
+//! OverlayHost::new(page).overlay(
+//!     SimpleDialog::new(&self.account, "Account", cx.listener(Self::keep))
+//!         .item(DialogOption::new("work", "Work").selected(true).on_click(work))
+//!         .item(DialogOption::new("home", "Home").on_click(home)),
+//! )
+//! ```
+//!
+//! The app closes the dialog from the click of a choice.
+//!
+//! <https://m3.material.io/components/dialogs/specs>
+//!
+//! The numbers come from the source of androidx.compose.material3 (Apache-2.0):
+//! [`DialogTokens`], and [`ListTokens`] for the choices.
+//!
+//! [`DialogTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/DialogTokens.kt
+//! [`ListTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ListTokens.kt
 
-use gpui::{Hsla, MouseButton, MouseDownEvent, Stateful, Window, div, prelude::*, px};
+use std::rc::Rc;
 
-use super::theme::{MaterialTheme, ShapeScale, color};
+use gpui::accesskit::Role;
+use gpui::{
+    App, ClickEvent, DismissEvent, ElementId, SharedString, Window, div, prelude::*, px, rems,
+};
 
-/// Dialog container corner radius (MD3: extra-large = 28dp).
-const DIALOG_RADIUS: f32 = ShapeScale::EXTRA_LARGE;
+use super::row::{Look, Row};
+use crate::icon;
+use crate::overlay::{OnDismiss, Overlay, OverlayState};
+use crate::theme::Theme;
 
-/// Padding inside the dialog container.
-const DIALOG_PADDING: f32 = 24.0;
+/// Corner radius of the container.
+const RADIUS: f32 = 28.0;
+/// Padding inside the container.
+const PADDING: f32 = 24.0;
+/// Room between the title and the choices.
+const GAP: f32 = 16.0;
+/// Title size and line, in rems so that they follow the text size.
+const TITLE_SIZE: f32 = 1.5;
+const TITLE_LINE: f32 = 2.0;
+/// The smallest height of a choice.
+const OPTION: f32 = 56.0;
+/// Room between the icon and the label.
+const ICON_GAP: f32 = 16.0;
+/// Label size and line.
+const TEXT: (f32, f32) = (1.0, 1.5);
 
-/// Gap between the title and the content.
-const TITLE_CONTENT_GAP: f32 = 16.0;
-
-/// Minimum dialog width.
-const MIN_DIALOG_WIDTH: f32 = 280.0;
-
-/// Maximum dialog width.
-const MAX_DIALOG_WIDTH: f32 = 560.0;
-
-/// Scrim (overlay backdrop) opacity.
-const SCRIM_OPACITY: f32 = 0.32;
-
-type ClickHandler = Box<dyn Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static>;
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Simple Dialog
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// A single item in a [`SimpleDialog`].
-struct SimpleDialogItem {
-    label: String,
-    icon: Option<String>,
-    on_click: ClickHandler,
-    selected: bool,
+/// One choice of a [`SimpleDialog`].
+#[derive(IntoElement)]
+pub struct DialogOption {
+    id: ElementId,
+    row: Row,
+    selected: Option<bool>,
 }
 
-/// A Material Design 3 **simple dialog**.
-///
-/// Simple dialogs present a list of items (choices) and an optional title.
-/// Selecting an item immediately performs the action and closes the dialog
-/// (no explicit confirm/cancel buttons).
-///
-/// # MD3 Specification
-///
-/// - Container: surface-container-high, extra-large shape
-/// - Title: headline-small, on-surface
-/// - Items: body-large, on-surface-variant, full-width tap targets
-/// - Scrim behind the dialog
-///
-/// # Example
-///
-/// ```rust,ignore
-/// SimpleDialog::new(theme)
-///     .title("Set backup account")
-///     .item_with_icon("✉️", "user@example.com", false, cx.listener(...))
-///     .item_with_icon("✉️", "user2@example.com", true, cx.listener(...))
-///     .item_with_icon("➕", "Add account", false, cx.listener(...))
-/// ```
-pub struct SimpleDialog {
-    theme: MaterialTheme,
-    title: Option<String>,
-    items: Vec<SimpleDialogItem>,
-    on_scrim_tap: Option<ClickHandler>,
-    show_scrim: bool,
-    id: Option<gpui::ElementId>,
-}
-
-impl SimpleDialog {
-    /// Create a new simple dialog builder.
-    pub fn new(theme: MaterialTheme) -> Self {
+impl DialogOption {
+    /// A choice that shows `label`.
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
-            theme,
-            title: None,
-            items: Vec::new(),
-            on_scrim_tap: None,
-            show_scrim: true,
-            id: None,
+            id: id.into(),
+            row: Row::new(label),
+            selected: None,
         }
     }
 
-    /// Set the dialog title.
-    pub fn title(mut self, title: impl Into<String>) -> Self {
-        self.title = Some(title.into());
+    /// An SVG drawn before the label.
+    pub fn icon(mut self, path: impl Into<SharedString>) -> Self {
+        self.row.icon = Some(path.into());
         self
     }
 
-    /// Add a text-only choice item.
-    pub fn item(
+    /// Whether it is the current one; a tick marks it.
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = Some(selected);
+        self
+    }
+
+    /// Shown greyed, and neither pressed nor focused.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.row.disabled = disabled;
+        self
+    }
+
+    /// Runs on release, by touch, enter, space or a screen reader.
+    pub fn on_click(
         mut self,
-        label: impl Into<String>,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.items.push(SimpleDialogItem {
-            label: label.into(),
-            icon: None,
-            on_click: Box::new(on_click),
-            selected: false,
-        });
-        self
-    }
-
-    /// Add a choice item with a leading icon and optional selected state.
-    pub fn item_with_icon(
-        mut self,
-        icon: impl Into<String>,
-        label: impl Into<String>,
-        selected: bool,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.items.push(SimpleDialogItem {
-            label: label.into(),
-            icon: Some(icon.into()),
-            on_click: Box::new(on_click),
-            selected,
-        });
-        self
-    }
-
-    /// Set a handler for tapping the scrim to dismiss.
-    pub fn on_scrim_tap(
-        mut self,
-        handler: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.on_scrim_tap = Some(Box::new(handler));
-        self
-    }
-
-    /// Whether to show the scrim backdrop. Default: `true`.
-    pub fn show_scrim(mut self, show: bool) -> Self {
-        self.show_scrim = show;
-        self
-    }
-
-    /// Set a custom element ID.
-    pub fn id(mut self, id: impl Into<gpui::ElementId>) -> Self {
-        self.id = Some(id.into());
+        self.row.on_click = Some(Rc::new(on_click));
         self
     }
 }
 
-impl IntoElement for SimpleDialog {
-    type Element = <Stateful<gpui::Div> as IntoElement>::Element;
-
-    #[expect(clippy::too_many_lines, reason = "baseline")]
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
-
-        let scrim_color: Hsla = {
-            let base = color(t.scrim);
-            gpui::hsla(base.h, base.s, base.l, SCRIM_OPACITY)
+impl RenderOnce for DialogOption {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let (label, icons) = if self.row.disabled {
+            let grey = colors.on_surface.opacity(0.38);
+            (grey, grey)
+        } else if self.selected == Some(true) {
+            (colors.primary, colors.primary)
+        } else {
+            (colors.on_surface, colors.on_surface_variant)
         };
-
-        let container_bg = color(t.surface_container_high);
-        let title_color = color(t.on_surface);
-        let item_color = color(t.on_surface_variant);
-        let selected_color = color(t.primary);
-        let selected_bg = color(t.secondary_container);
-
-        let elem_id = self
-            .id
-            .unwrap_or_else(|| gpui::ElementId::Name("simple-dialog".into()));
-
-        // ── Scrim ────────────────────────────────────────────────────────
-
-        let mut scrim = div()
-            .id(elem_id)
-            .size_full()
-            .absolute()
-            .top_0()
-            .left_0()
-            .flex()
-            .items_center()
-            .justify_center();
-
-        if self.show_scrim {
-            scrim = scrim.bg(scrim_color);
-
-            if let Some(handler) = self.on_scrim_tap {
-                scrim = scrim.on_mouse_down(MouseButton::Left, handler);
-            }
+        if self.selected == Some(true) && self.row.icon.is_none() {
+            self.row.icon = Some(icon::CHECK.into());
         }
+        let look = Look {
+            radius: 0.0,
+            height: OPTION,
+            start: PADDING,
+            end: PADDING,
+            gap: ICON_GAP,
+            text: TEXT,
+            label,
+            icons,
+            fill: None,
+            ring: colors.primary,
+        };
+        self.row
+            .draw(self.id, Role::Button, &look)
+            .when_some(self.selected, |element, selected| {
+                element.aria_selected(selected)
+            })
+    }
+}
 
-        // ── Dialog container ─────────────────────────────────────────────
+/// A list of choices that interrupts. Give it to an `OverlayHost`.
+pub struct SimpleDialog<'a> {
+    state: &'a OverlayState,
+    content: Content,
+    on_dismiss: OnDismiss,
+}
 
-        let mut dialog = div()
+#[derive(IntoElement)]
+struct Content {
+    title: SharedString,
+    options: Vec<DialogOption>,
+}
+
+impl<'a> SimpleDialog<'a> {
+    /// `on_dismiss` runs for Back, escape and the scrim, and closes `state`.
+    pub fn new(
+        state: &'a OverlayState,
+        title: impl Into<SharedString>,
+        on_dismiss: impl Fn(&DismissEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            state,
+            content: Content {
+                title: title.into(),
+                options: Vec::new(),
+            },
+            on_dismiss: Rc::new(on_dismiss),
+        }
+    }
+
+    /// Add a choice.
+    pub fn item(mut self, option: DialogOption) -> Self {
+        self.content.options.push(option);
+        self
+    }
+}
+
+impl From<SimpleDialog<'_>> for Overlay {
+    fn from(dialog: SimpleDialog<'_>) -> Self {
+        let title = dialog.content.title.clone();
+        Overlay::new(dialog.state, title, dialog.content, dialog.on_dismiss)
+    }
+}
+
+impl RenderOnce for Content {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        div()
             .flex()
             .flex_col()
-            .min_w(px(MIN_DIALOG_WIDTH))
-            .max_w(px(MAX_DIALOG_WIDTH))
-            .py(px(DIALOG_PADDING))
-            .rounded(px(DIALOG_RADIUS))
-            .bg(container_bg)
-            .mx_6();
-
-        // Title
-        if let Some(title_text) = self.title {
-            dialog = dialog.child(
+            .flex_none()
+            .py(px(PADDING))
+            .rounded(px(RADIUS))
+            .bg(colors.surface_container_high)
+            .child(
                 div()
-                    .w_full()
-                    .px(px(DIALOG_PADDING))
-                    .pb(px(TITLE_CONTENT_GAP))
-                    .text_xl()
-                    .line_height(px(32.0))
-                    .text_color(title_color)
-                    .child(title_text),
-            );
-        }
-
-        // Items
-        for (i, item) in self.items.into_iter().enumerate() {
-            let text_col = if item.selected {
-                selected_color
-            } else {
-                item_color
-            };
-
-            let mut row = div()
-                .id(gpui::ElementId::Name(
-                    format!("simple-dialog-item-{i}").into(),
-                ))
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(16.0))
-                .w_full()
-                .px(px(DIALOG_PADDING))
-                .py(px(12.0))
-                .cursor_pointer();
-
-            if item.selected {
-                row = row.bg(selected_bg);
-            }
-
-            // Leading icon
-            if let Some(icon_text) = item.icon {
-                row = row.child(div().text_lg().text_color(text_col).child(icon_text));
-            }
-
-            // Label
-            row = row.child(
-                div()
-                    .flex_1()
-                    .text_base()
-                    .line_height(px(24.0))
-                    .text_color(text_col)
-                    .child(item.label),
-            );
-
-            // Selected indicator
-            if item.selected {
-                row = row.child(div().text_sm().text_color(selected_color).child("✓"));
-            }
-
-            row = row.on_mouse_down(MouseButton::Left, item.on_click);
-
-            dialog = dialog.child(row);
-        }
-
-        // Stop propagation inside dialog
-        dialog = dialog.on_mouse_down(MouseButton::Left, |_, _, _| {});
-
-        scrim = scrim.child(dialog);
-        scrim.into_element()
+                    .px(px(PADDING))
+                    .pb(px(GAP))
+                    .text_size(rems(TITLE_SIZE))
+                    .line_height(rems(TITLE_LINE))
+                    .text_color(colors.on_surface)
+                    .child(self.title),
+            )
+            .children(self.options)
     }
 }
+
+#[cfg(test)]
+mod tests;

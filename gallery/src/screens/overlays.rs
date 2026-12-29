@@ -1,7 +1,7 @@
 //! What the pages open over the window: it has to sit at the root, in the `OverlayHost`.
 
 use gpui::{App, Context, Window};
-use gpui_pocket_ui::material::{Menu, MenuAnchor, MenuItem};
+use gpui_pocket_ui::material::{DialogOption, Menu, MenuAnchor, MenuItem, SimpleDialog};
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 
 use super::Router;
@@ -11,6 +11,7 @@ pub(crate) struct State {
     pub(crate) menu: OverlayState,
     pub(crate) menu_anchor: MenuAnchor,
     wrap_lines: bool,
+    pub(crate) account: OverlayState,
     pub(crate) chosen: &'static str,
 }
 
@@ -20,6 +21,7 @@ impl State {
             menu: OverlayState::new(cx),
             menu_anchor: MenuAnchor::new(),
             wrap_lines: false,
+            account: OverlayState::new(cx),
             chosen: "Nothing chosen yet",
         }
     }
@@ -85,7 +87,22 @@ fn menu<'a>(state: &'a State, cx: &mut Context<Router>) -> Menu<'a> {
     .item(MenuItem::new("menu-paste", "Paste").disabled(true))
 }
 
+fn account<'a>(state: &'a State, cx: &mut Context<Router>) -> SimpleDialog<'a> {
+    let pick: Pick = |s| &mut s.account;
+    SimpleDialog::new(&state.account, "Account", closes(cx, pick, None))
+        .item(
+            DialogOption::new("account-work", "Work")
+                .selected(state.chosen == "Work")
+                .on_click(closes(cx, pick, Some("Work"))),
+        )
+        .item(
+            DialogOption::new("account-home", "Home")
+                .selected(state.chosen == "Home")
+                .on_click(closes(cx, pick, Some("Home"))),
+        )
+}
+
 /// Add every overlay of the gallery to `host`.
 pub(crate) fn host(host: OverlayHost, state: &State, cx: &mut Context<Router>) -> OverlayHost {
-    host.overlay(menu(state, cx))
+    host.overlay(menu(state, cx)).overlay(account(state, cx))
 }

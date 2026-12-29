@@ -216,6 +216,6 @@ pub use full_screen_dialog::FullScreenDialog;
 pub use menu::{Menu, MenuAnchor, MenuItem};
 pub use progress_indicator::{CircularProgressIndicator, LinearProgressIndicator};
 pub use search_view::SearchView;
-pub use simple_dialog::SimpleDialog;
+pub use simple_dialog::{DialogOption, SimpleDialog};
 pub use snackbar::snackbar;
 pub use text_field::{TextField, TextFieldEvent};
