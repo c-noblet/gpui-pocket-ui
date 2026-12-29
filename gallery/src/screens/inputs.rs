@@ -1,9 +1,10 @@
 //! The pages of the input Components.
 
-use gpui::{App, Context, Div, Entity, prelude::*};
+use gpui::{App, Context, Div, Entity, SharedString, prelude::*};
+use gpui_pocket_ui::material::date_picker::{Date, DateNames, Month, Weekday};
 use gpui_pocket_ui::material::menu::MenuAnchor;
 use gpui_pocket_ui::material::text_field::{TextField, TextFieldEvent};
-use gpui_pocket_ui::material::{Autocomplete, NumberStepper, Select};
+use gpui_pocket_ui::material::{Autocomplete, DatePicker, NumberStepper, Select};
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 
 use super::Router;
@@ -17,6 +18,8 @@ pub(crate) struct State {
     city: Entity<TextField>,
     city_typed: bool,
     guests: i64,
+    month: Option<Month>,
+    date: Option<Date>,
 }
 
 impl State {
@@ -36,6 +39,8 @@ impl State {
             city,
             city_typed: false,
             guests: 2,
+            month: Month::new(2026, 3),
+            date: None,
         }
     }
 }
@@ -150,4 +155,68 @@ pub(crate) fn numbers(router: &Router, cx: &mut Context<Router>) -> Div {
         )
         .child(section_label("Disabled"))
         .child(NumberStepper::new("number-off", "Rooms", ["One less", "One more"]).disabled(true))
+}
+
+fn names() -> DateNames {
+    let words = |text: &str| SharedString::from(text.to_owned());
+    DateNames {
+        months: [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+        ]
+        .map(words),
+        weekdays: [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+            "Sunday",
+        ]
+        .map(words),
+        short_weekdays: ["M", "T", "W", "T", "F", "S", "S"].map(words),
+        previous_month: "Previous month".into(),
+        next_month: "Next month".into(),
+        today: "today".into(),
+    }
+}
+
+/// The date picker page. The gallery reads no clock: today is 4 March 2026.
+pub(crate) fn date(router: &Router, cx: &mut Context<Router>) -> Div {
+    let state = &router.inputs;
+    let label = |text| gpui::div().px_4().child(section_label(text));
+    let page = column().p_0().child(label("Month grid, 2 March to 20 May"));
+    let Some(month) = state.month else {
+        return page;
+    };
+    let mut picker = DatePicker::new("date", "Departure", month, names())
+        .selected(state.date)
+        .bounds(Date::new(2026, 3, 2), Date::new(2026, 5, 20))
+        .on_select(cx.listener(|this, date, _, cx| {
+            this.inputs.date = Some(*date);
+            cx.notify();
+        }))
+        .on_month(cx.listener(|this, turned, _, cx| {
+            this.inputs.month = Some(*turned);
+            cx.notify();
+        }));
+    if let Some(today) = Date::new(2026, 3, 4) {
+        picker = picker.today(today);
+    }
+    let sunday = DatePicker::new("date-sunday", "Week from Sunday", month, names())
+        .first_day(Weekday::Sunday);
+    page.child(picker)
+        .child(label("Week from Sunday, nothing to press"))
+        .child(sunday)
 }
