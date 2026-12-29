@@ -33,8 +33,8 @@ mod gestures;
 mod ime;
 mod keyboard;
 mod layout;
-mod model;
-mod overlay;
+pub(crate) mod model;
+pub(crate) mod overlay;
 #[cfg(test)]
 mod tests;
 mod view;

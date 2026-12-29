@@ -21,7 +21,7 @@ const GAP: f32 = 8.0;
 /// Corner of the bar.
 const BAR_RADIUS: f32 = 8.0;
 /// Diameter of the drawn part of a handle.
-pub(super) const KNOB: f32 = 22.0;
+pub(crate) const KNOB: f32 = 22.0;
 
 pub(super) struct Overlay {
     field: Entity<TextField>,
@@ -138,7 +138,7 @@ impl Overlay {
 }
 
 /// Moves a box of `side` at `corner` inside `visible`.
-pub(super) fn inside(
+pub(crate) fn inside(
     corner: Point<Pixels>,
     side: gpui::Size<Pixels>,
     visible: Bounds<Pixels>,

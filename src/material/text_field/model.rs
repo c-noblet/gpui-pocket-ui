@@ -13,6 +13,31 @@ use unicode_segmentation::UnicodeSegmentation;
 /// What one mask character stands for in [`Editor::text_utf16`] of a secret.
 const MASK: char = '•';
 
+/// The word at `offset`, which must be a character boundary; dictionary breaks for Japanese.
+/// Empty on blank space away from a word.
+pub(crate) fn word_at(text: &str, offset: usize) -> Range<usize> {
+    let segmenter = WordSegmenter::new_dictionary(WordBreakInvariantOptions::default());
+    let mut start = 0;
+    let mut previous = None;
+    for (end, _) in segmenter.segment_str(text).iter_with_word_type() {
+        if end == 0 {
+            continue;
+        }
+        let segment = start..end;
+        let blank = text[segment.clone()].trim().is_empty();
+        if offset < end {
+            return match (blank, previous) {
+                (false, _) => segment,
+                (true, Some(word)) if offset == start => word,
+                (true, _) => offset..offset,
+            };
+        }
+        previous = (!blank).then_some(segment);
+        start = end;
+    }
+    previous.unwrap_or(offset..offset)
+}
+
 #[derive(Default)]
 pub(super) struct Editor {
     text: String,
@@ -163,27 +188,7 @@ impl Editor {
     /// The word at `offset`, by dictionary so that Japanese has words too. Empty on blank space
     /// that follows no word.
     pub(super) fn word_at(&self, offset: usize) -> Range<usize> {
-        let offset = self.floor(offset);
-        let segmenter = WordSegmenter::new_dictionary(WordBreakInvariantOptions::default());
-        let mut start = 0;
-        let mut previous = None;
-        for (end, _) in segmenter.segment_str(&self.text).iter_with_word_type() {
-            if end == 0 {
-                continue;
-            }
-            let segment = start..end;
-            let blank = self.text[segment.clone()].trim().is_empty();
-            if offset < end {
-                return match (blank, previous) {
-                    (false, _) => segment,
-                    (true, Some(word)) if offset == start => word,
-                    (true, _) => offset..offset,
-                };
-            }
-            previous = (!blank).then_some(segment);
-            start = end;
-        }
-        previous.unwrap_or(offset..offset)
+        word_at(&self.text, self.floor(offset))
     }
 
     // The keyboard's edge, in UTF-16.
