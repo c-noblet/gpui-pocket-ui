@@ -2,6 +2,7 @@
 
 use gpui::{App, ClickEvent, Context, Div, Entity, SharedString, Window, div, prelude::*};
 use gpui_pocket_ui::icon::{ADD, Icon};
+use gpui_pocket_ui::icon::{CHECK, CLOSE, SEARCH};
 use gpui_pocket_ui::material::code_input::{CodeInput, CodeInputEvent};
 use gpui_pocket_ui::material::date_picker::{Date, DateNames, Month, Weekday};
 use gpui_pocket_ui::material::fab::Fab;
@@ -10,6 +11,7 @@ use gpui_pocket_ui::material::flow_stepper::{FlowStepper, Step};
 use gpui_pocket_ui::material::menu::{Menu, MenuAnchor, MenuItem};
 use gpui_pocket_ui::material::text_field::{TextField, TextFieldEvent};
 use gpui_pocket_ui::material::time_input::{Time, TimeInput, TimeInputEvent, TimeLabels};
+use gpui_pocket_ui::material::toolbar::{Toolbar, ToolbarVariant};
 use gpui_pocket_ui::material::{
     Autocomplete, Button, ButtonGroup, DatePicker, NumberStepper, Rating, Select, SplitButton,
     Variant,
@@ -485,4 +487,34 @@ pub(crate) fn fab_menu(router: &Router, cx: &mut Context<Router>) -> Div {
                         .wrap(Fab::new("add", Icon::new(ADD, "Add")).on_click(open)),
                 ),
         )
+}
+
+/// The toolbar page.
+pub(crate) fn toolbar(_: &Router, _: &mut Context<Router>) -> Div {
+    let bar = |id: &'static str, label: &'static str, variant| {
+        let button =
+            |name: &str, icon: Icon| Button::icon(SharedString::from(format!("{id}-{name}")), icon);
+        Toolbar::new(id, label)
+            .variant(variant)
+            .child(button("add", Icon::new(ADD, "Add")))
+            .child(button("check", Icon::new(CHECK, "Done")))
+            .child(button("search", Icon::new(SEARCH, "Search")))
+            .child(button("close", Icon::new(CLOSE, "Close")))
+    };
+    column()
+        .child(section_label("Floating"))
+        .child(
+            div()
+                .flex()
+                .justify_center()
+                .child(bar("tools", "Tools", ToolbarVariant::Floating)),
+        )
+        .child(section_label("Vertical"))
+        .child(
+            div()
+                .flex()
+                .child(bar("side", "Side tools", ToolbarVariant::Vertical)),
+        )
+        .child(section_label("Docked"))
+        .child(bar("docked", "Docked tools", ToolbarVariant::Docked))
 }

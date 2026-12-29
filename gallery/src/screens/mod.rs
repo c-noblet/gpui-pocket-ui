@@ -104,10 +104,11 @@ pub enum Screen {
     FlowStepper,
     ButtonGroup,
     FabMenu,
+    Toolbar,
 }
 
 impl Screen {
-    const PAGES: [Screen; 31] = [
+    const PAGES: [Screen; 32] = [
         Screen::Buttons,
         Screen::Chips,
         Screen::Selection,
@@ -139,6 +140,7 @@ impl Screen {
         Screen::FlowStepper,
         Screen::ButtonGroup,
         Screen::FabMenu,
+        Screen::Toolbar,
     ];
 
     /// Title shown in the app bar and on the index.
@@ -176,6 +178,7 @@ impl Screen {
             Screen::FlowStepper => "Flow steps",
             Screen::ButtonGroup => "Button groups",
             Screen::FabMenu => "FAB menu",
+            Screen::Toolbar => "Toolbar",
         }
     }
 
@@ -214,6 +217,7 @@ impl Screen {
             Screen::FlowStepper => "steps",
             Screen::ButtonGroup => "button-groups",
             Screen::FabMenu => "fab-menu",
+            Screen::Toolbar => "toolbar",
         }
     }
 
@@ -404,6 +408,7 @@ impl Router {
             Screen::FlowStepper => inputs::steps(self, cx).into_any_element(),
             Screen::ButtonGroup => inputs::groups(self, cx).into_any_element(),
             Screen::FabMenu => inputs::fab_menu(self, cx).into_any_element(),
+            Screen::Toolbar => inputs::toolbar(self, cx).into_any_element(),
         }
     }
 

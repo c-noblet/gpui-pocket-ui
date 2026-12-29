@@ -229,6 +229,7 @@ pub mod number_stepper;
 pub mod rating;
 pub mod select;
 pub mod time_input;
+pub mod toolbar;
 
 pub use autocomplete::Autocomplete;
 pub use button_group::{ButtonGroup, SplitButton};
@@ -240,3 +241,4 @@ pub use number_stepper::NumberStepper;
 pub use rating::Rating;
 pub use select::Select;
 pub use time_input::{Time, TimeInput, TimeInputEvent, TimeLabels};
+pub use toolbar::{Toolbar, ToolbarVariant};

@@ -54,6 +54,7 @@ missing roles and labels, fixed colours and API changes.
 | Stepper for a flow in steps | `material` | Draft |
 | Button group, split button (the connected group is the segmented button) | `material` | Draft |
 | FAB menu | `material` | Draft |
+| Toolbar: floating, vertical, docked | `material` | Draft |
 
 ## Use
 
@@ -98,7 +99,7 @@ adb shell am start -S -a android.intent.action.VIEW -d pocketui://buttons \
 ```
 
 The pages are `buttons`, `chips`, `selection`, `menus`, `navigation`, `lists`, `dialogs`,
-`feedback`, `long-list`, `rows`, `content`, `shared`, `glass`, `form`, `drawer`, `tooltips`, `markdown`, `readings`, `formulas`, `diagrams`, `select`, `autocomplete`, `number-stepper`, `date`, `time`, `code`, `rating`, `steps`, `button-groups` and `fab-menu`.
+`feedback`, `long-list`, `rows`, `content`, `shared`, `glass`, `form`, `drawer`, `tooltips`, `markdown`, `readings`, `formulas`, `diagrams`, `select`, `autocomplete`, `number-stepper`, `date`, `time`, `code`, `rating`, `steps`, `button-groups`, `fab-menu` and `toolbar`.
 
 ## Gallery
 
