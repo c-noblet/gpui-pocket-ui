@@ -1,501 +1,343 @@
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Material Design 3 Progress Indicator components.
-//!
-//! Progress indicators inform users about the status of ongoing processes,
-//! such as loading an app, submitting a form, or saving updates. MD3 defines
-//! two types:
-//!
-//! - **Linear progress indicator** — a horizontal bar that fills from
-//!   leading to trailing edge
-//! - **Circular progress indicator** — a circular arc that fills clockwise
-//!
-//! Both types support **determinate** (known progress 0.0–1.0) and
-//! **indeterminate** (unknown duration) modes.
-//!
-//! ## Architecture
-//!
-//! All indicator structs use a **builder pattern** and implement `IntoElement`,
-//! making them composable with GPUI's standard `.child(...)` API.
-//!
-//! ## Quick Start
+//! Material 3 progress indicators: a bar and a circle, with a known value or without.
 //!
 //! ```rust,ignore
-//! use gpui_pocket_ui::material::progress_indicator::{
-//!     LinearProgressIndicator, CircularProgressIndicator,
-//! };
-//! use gpui_pocket_ui::material::MaterialTheme;
-//!
-//! let theme = MaterialTheme::dark();
-//!
-//! // Determinate linear progress (60% complete)
-//! let linear = LinearProgressIndicator::new(theme)
-//!     .progress(0.6);
-//!
-//! // Indeterminate linear progress
-//! let linear_ind = LinearProgressIndicator::new(theme)
-//!     .indeterminate();
-//!
-//! // Determinate circular progress (45% complete)
-//! let circular = CircularProgressIndicator::new(theme)
-//!     .progress(0.45);
-//!
-//! // Indeterminate circular progress
-//! let circular_ind = CircularProgressIndicator::new(theme)
-//!     .indeterminate();
+//! LinearProgressIndicator::new("upload", "Upload").progress(0.6);
+//! CircularProgressIndicator::new("sync", "Synchronising");
 //! ```
 //!
-//! ## MD3 Specification Reference
+//! A screen reader is given the label and the value in percent. It is not told when the
+//! value changes: the app announces what it wants heard.
 //!
-//! - Linear: 4dp height, full width, primary color active track,
-//!   surface-container-highest inactive track, round caps on active track
-//! - Circular: 4dp stroke width, 48dp diameter, primary color active arc,
-//!   surface-container-highest inactive arc (determinate only)
-//! - Indeterminate mode uses a looping animation effect; since GPUI does
-//!   not yet provide built-in keyframe animations, we simulate the visual
-//!   appearance using a static "pulsing" representation that looks correct
-//!   at any single frame and can be animated externally via
-//!   `window.request_animation_frame()`.
+//! <https://m3.material.io/components/progress-indicators/specs>
+//!
+//! The numbers come from the source of androidx.compose.material3 (Apache-2.0):
+//! [`LinearProgressIndicatorTokens`], [`CircularProgressIndicatorTokens`] and
+//! [`ProgressIndicator.kt`].
+//!
+//! [`LinearProgressIndicatorTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/LinearProgressIndicatorTokens.kt
+//! [`CircularProgressIndicatorTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/CircularProgressIndicatorTokens.kt
+//! [`ProgressIndicator.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ProgressIndicator.kt
 
-use gpui::{Hsla, div, prelude::*, px};
+#![expect(
+    clippy::arithmetic_side_effects,
+    reason = "lengths, angles and times in floats"
+)]
 
-use super::theme::{MaterialTheme, color};
+use std::time::Duration;
 
-// ── Constants ────────────────────────────────────────────────────────────────
+use gpui::accesskit::Role;
+use gpui::{
+    Animation, AnimationExt, App, Bounds, Div, ElementId, Hsla, LineCap, PathBuilder, PathStyle,
+    Pixels, SharedString, Stateful, StrokeOptions, Window, canvas, div, fill, point, prelude::*,
+    px, size,
+};
 
-/// Linear indicator track height in dp (MD3 spec: 4dp).
-const LINEAR_TRACK_HEIGHT: f32 = 4.0;
+use crate::theme::Theme;
 
-/// Linear indicator corner radius (MD3: fully rounded caps).
-const _LINEAR_TRACK_RADIUS: f32 = 2.0;
+/// Height of the bar, and width of the circle's stroke.
+const THICKNESS: f32 = 4.0;
+/// Room between the indicator and its track.
+const GAP: f32 = 4.0;
+/// The dot that marks the end of a bar with a value.
+const STOP: f32 = 4.0;
+/// Diameter of the circle.
+const DIAMETER: f32 = 40.0;
+/// One cycle of the bar without a value, in milliseconds.
+const LINEAR_CYCLE: f32 = 1750.0;
+/// Delay and duration, in milliseconds, of the head and the tail of its two lines.
+const LINES: [[(f32, f32); 2]; 2] = [
+    [(0.0, 1000.0), (250.0, 1000.0)],
+    [(650.0, 850.0), (900.0, 850.0)],
+];
+/// One cycle of the circle without a value, in milliseconds.
+const CIRCULAR_CYCLE: f32 = 6000.0;
+/// The shortest and longest arc of that circle, in turns.
+const ARC: (f32, f32) = (0.1, 0.87);
+/// Degrees it turns steadily in one cycle.
+const ROTATION: f32 = 1080.0;
+/// The four extra quarter turns of a cycle: how often, and how long each takes.
+const STEP: (f32, f32) = (1500.0, 300.0);
+/// `EasingEmphasizedAccelerate`, `EasingEmphasizedDecelerate` and `EasingStandard`.
+const ACCELERATE: [f32; 4] = [0.3, 0.0, 0.8, 0.15];
+const DECELERATE: [f32; 4] = [0.05, 0.7, 0.1, 1.0];
+const STANDARD: [f32; 4] = [0.2, 0.0, 0.0, 1.0];
+/// Degrees between two points of a drawn arc.
+const ARC_STEP: f32 = 4.0;
 
-/// Circular indicator default diameter in dp (MD3 spec: 48dp).
-const CIRCULAR_DIAMETER: f32 = 48.0;
-
-/// Circular indicator stroke width in dp (MD3 spec: 4dp).
-const CIRCULAR_STROKE_WIDTH: f32 = 4.0;
-
-/// The fraction of the track that the indeterminate "thumb" occupies
-/// for the linear indicator. MD3 uses an animated sweep; we use a
-/// static fraction that looks reasonable when rendered at rest.
-const INDETERMINATE_LINEAR_FRACTION: f32 = 0.35;
-
-/// The fraction of the arc that the indeterminate circular indicator
-/// shows. MD3 animates from ~10% to ~70% sweep; we use a middle value.
-const INDETERMINATE_CIRCULAR_FRACTION: f32 = 0.30;
-
-/// Number of discrete segments used to approximate the circular arc.
-/// More segments produce a smoother curve at the cost of more child elements.
-const CIRCULAR_SEGMENTS: usize = 36;
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Linear Progress Indicator
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// A Material Design 3 **linear progress indicator**.
-///
-/// Linear indicators display progress by filling a horizontal track from
-/// leading to trailing edge.
-///
-/// # Determinate vs Indeterminate
-///
-/// - **Determinate**: set a value via [`.progress(0.0..=1.0)`](Self::progress).
-///   The active track fills to the corresponding percentage.
-/// - **Indeterminate**: call [`.indeterminate()`](Self::indeterminate). The
-///   indicator shows a partial fill to suggest ongoing activity.
-///
-/// # Customisation
-///
-/// | Method | Description |
-/// |--------|-------------|
-/// | `.progress(f32)` | Set the fill fraction (0.0–1.0) |
-/// | `.indeterminate()` | Switch to indeterminate mode |
-/// | `.track_height(f32)` | Override the track height (default 4dp) |
-/// | `.color(u32)` | Override the active indicator colour |
-/// | `.track_color(u32)` | Override the inactive track colour |
-/// | `.rounded(bool)` | Enable/disable rounded caps (default true) |
-///
-/// # Example
-///
-/// ```rust,ignore
-/// let bar = LinearProgressIndicator::new(theme)
-///     .progress(0.75)
-///     .track_height(6.0);
-/// ```
+/// A horizontal bar that fills from the start. It takes the width of its parent.
+#[derive(IntoElement)]
 pub struct LinearProgressIndicator {
-    theme: MaterialTheme,
-    /// Progress value 0.0..=1.0, or `None` for indeterminate.
-    value: Option<f32>,
-    /// Override for the active track colour.
-    active_color: Option<u32>,
-    /// Override for the inactive track colour.
-    track_color: Option<u32>,
-    /// Track height in dp.
-    height: f32,
-    /// Whether to use rounded caps.
-    rounded: bool,
-    /// Custom element ID.
-    id: Option<gpui::ElementId>,
-    /// Elapsed time in seconds — drives indeterminate animation.
-    time: f32,
+    id: ElementId,
+    label: SharedString,
+    progress: Option<f32>,
 }
 
-impl LinearProgressIndicator {
-    /// Create a new linear progress indicator with the given theme.
-    ///
-    /// By default it is indeterminate. Call `.progress(value)` to make it
-    /// determinate.
-    pub fn new(theme: MaterialTheme) -> Self {
-        Self {
-            theme,
-            value: None,
-            active_color: None,
-            track_color: None,
-            height: LINEAR_TRACK_HEIGHT,
-            rounded: true,
-            id: None,
-            time: 0.0,
-        }
-    }
-
-    /// Set the progress value (0.0–1.0). Switches to determinate mode.
-    ///
-    /// Values are clamped to the 0.0–1.0 range.
-    pub fn progress(mut self, value: f32) -> Self {
-        self.value = Some(value.clamp(0.0, 1.0));
-        self
-    }
-
-    /// Switch to indeterminate mode (no known progress value).
-    pub fn indeterminate(mut self) -> Self {
-        self.value = None;
-        self
-    }
-
-    /// Override the active indicator colour (default: theme primary).
-    pub fn color(mut self, hex: u32) -> Self {
-        self.active_color = Some(hex);
-        self
-    }
-
-    /// Override the inactive track colour (default: theme surface-container-highest).
-    pub fn track_color(mut self, hex: u32) -> Self {
-        self.track_color = Some(hex);
-        self
-    }
-
-    /// Set the track height in dp (default: 4dp).
-    pub fn track_height(mut self, height: f32) -> Self {
-        self.height = height.max(1.0);
-        self
-    }
-
-    /// Enable or disable rounded caps on the active track (default: true).
-    pub fn rounded(mut self, rounded: bool) -> Self {
-        self.rounded = rounded;
-        self
-    }
-
-    /// Set a custom element ID.
-    pub fn id(mut self, id: impl Into<gpui::ElementId>) -> Self {
-        self.id = Some(id.into());
-        self
-    }
-
-    /// Set the elapsed time in seconds (drives indeterminate animation).
-    pub fn time(mut self, time: f32) -> Self {
-        self.time = time;
-        self
-    }
-}
-
-impl IntoElement for LinearProgressIndicator {
-    type Element = <gpui::Div as IntoElement>::Element;
-
-    #[expect(
-        clippy::arithmetic_side_effects,
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "baseline"
-    )]
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
-
-        let active = color(self.active_color.unwrap_or(t.primary));
-        let track_bg = color(self.track_color.unwrap_or(t.surface_container_highest));
-        let radius = if self.rounded { self.height / 2.0 } else { 0.0 };
-
-        // We use a simple segment-based approach: render the track as a
-        // flex row of 100 equal flex-grow children. Each child is either
-        // coloured (active) or transparent (inactive track background is
-        // provided by the container). This gives us accurate percentage-
-        // based fills without needing percentage widths.
-        let total_segments: usize = 100;
-
-        let (filled_start, filled_count) = match self.value {
-            // Determinate: fill from the leading edge.
-            Some(progress) => {
-                let count = (progress * total_segments as f32).round() as usize;
-                (0, count.min(total_segments))
-            }
-            // Indeterminate: animated partial fill that sweeps back and forth.
-            None => {
-                let count =
-                    (INDETERMINATE_LINEAR_FRACTION * total_segments as f32).round() as usize;
-                // Use a sine wave to sweep the fill position across the track.
-                // Period ~2 seconds, oscillates between 0 and (total - count).
-                let max_start = total_segments.saturating_sub(count);
-                let phase = (self.time * std::f32::consts::PI).sin() * 0.5 + 0.5; // 0..1
-                let start = (phase * max_start as f32).round() as usize;
-                (start, count.min(total_segments - start))
-            }
-        };
-
-        let mut track = div()
-            .w_full()
-            .h(px(self.height))
-            .rounded(px(radius))
-            .bg(track_bg)
-            .overflow_hidden()
-            .flex()
-            .flex_row();
-
-        for i in 0..total_segments {
-            let is_filled = i >= filled_start && i < filled_start + filled_count;
-            let segment = if is_filled {
-                div().h_full().bg(active).flex_grow(1.)
-            } else {
-                div().h_full().flex_grow(1.)
-            };
-            track = track.child(segment);
-        }
-
-        track.into_element()
-    }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Circular Progress Indicator
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// A Material Design 3 **circular progress indicator**.
-///
-/// Circular indicators display progress as an arc that fills clockwise
-/// from the top (12 o'clock position).
-///
-/// # Determinate vs Indeterminate
-///
-/// - **Determinate**: set a value via [`.progress(0.0..=1.0)`](Self::progress).
-///   The arc fills to the corresponding percentage.
-/// - **Indeterminate**: call [`.indeterminate()`](Self::indeterminate). The
-///   indicator shows a partial arc to suggest ongoing activity.
-///
-/// # Rendering Approach
-///
-/// Since GPUI does not have a native arc/path drawing primitive available
-/// from the `div()` builder API, we approximate the circular indicator
-/// using a ring of small dot segments arranged in a circle. Each segment
-/// is either coloured (active) or transparent (inactive), producing a
-/// visually convincing circular progress arc.
-///
-/// # Customisation
-///
-/// | Method | Description |
-/// |--------|-------------|
-/// | `.progress(f32)` | Set the fill fraction (0.0–1.0) |
-/// | `.indeterminate()` | Switch to indeterminate mode |
-/// | `.diameter(f32)` | Override the overall diameter (default 48dp) |
-/// | `.stroke_width(f32)` | Override the arc stroke width (default 4dp) |
-/// | `.color(u32)` | Override the active arc colour |
-/// | `.track_color(u32)` | Override the inactive arc colour |
-///
-/// # Example
-///
-/// ```rust,ignore
-/// let spinner = CircularProgressIndicator::new(theme)
-///     .progress(0.45)
-///     .diameter(64.0);
-/// ```
+/// A circle that fills clockwise from the top.
+#[derive(IntoElement)]
 pub struct CircularProgressIndicator {
-    theme: MaterialTheme,
-    /// Progress value 0.0..=1.0, or `None` for indeterminate.
-    value: Option<f32>,
-    /// Override for the active arc colour.
-    active_color: Option<u32>,
-    /// Override for the inactive arc/track colour.
-    track_color: Option<u32>,
-    /// Overall diameter in dp.
-    diameter: f32,
-    /// Arc stroke width in dp.
-    stroke_width: f32,
-    /// Custom element ID.
-    id: Option<gpui::ElementId>,
-    /// Elapsed time in seconds — drives indeterminate animation.
-    time: f32,
+    id: ElementId,
+    label: SharedString,
+    progress: Option<f32>,
 }
 
-impl CircularProgressIndicator {
-    /// Create a new circular progress indicator with the given theme.
-    ///
-    /// By default it is indeterminate. Call `.progress(value)` to make it
-    /// determinate.
-    pub fn new(theme: MaterialTheme) -> Self {
-        Self {
-            theme,
-            value: None,
-            active_color: None,
-            track_color: None,
-            diameter: CIRCULAR_DIAMETER,
-            stroke_width: CIRCULAR_STROKE_WIDTH,
-            id: None,
-            time: 0.0,
+macro_rules! indicator {
+    ($name:ident) => {
+        impl $name {
+            /// `label` says what is in progress. It starts without a value.
+            pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
+                Self {
+                    id: id.into(),
+                    label: label.into(),
+                    progress: None,
+                }
+            }
+
+            /// How much is done, from 0 to 1.
+            pub fn progress(mut self, progress: f32) -> Self {
+                self.progress = Some(progress.clamp(0.0, 1.0));
+                self
+            }
         }
-    }
-
-    /// Set the progress value (0.0–1.0). Switches to determinate mode.
-    ///
-    /// Values are clamped to the 0.0–1.0 range.
-    pub fn progress(mut self, value: f32) -> Self {
-        self.value = Some(value.clamp(0.0, 1.0));
-        self
-    }
-
-    /// Switch to indeterminate mode (no known progress value).
-    pub fn indeterminate(mut self) -> Self {
-        self.value = None;
-        self
-    }
-
-    /// Override the active arc colour (default: theme primary).
-    pub fn color(mut self, hex: u32) -> Self {
-        self.active_color = Some(hex);
-        self
-    }
-
-    /// Override the inactive track colour (default: theme surface-container-highest).
-    ///
-    /// Note: in indeterminate mode, the track is typically not shown
-    /// (transparent), following the MD3 spec. In determinate mode the
-    /// full ring is shown as the inactive track.
-    pub fn track_color(mut self, hex: u32) -> Self {
-        self.track_color = Some(hex);
-        self
-    }
-
-    /// Set the overall diameter in dp (default: 48dp).
-    pub fn diameter(mut self, diameter: f32) -> Self {
-        self.diameter = diameter.max(8.0);
-        self
-    }
-
-    /// Set the arc stroke width in dp (default: 4dp).
-    pub fn stroke_width(mut self, width: f32) -> Self {
-        self.stroke_width = width.max(1.0);
-        self
-    }
-
-    /// Set a custom element ID.
-    pub fn id(mut self, id: impl Into<gpui::ElementId>) -> Self {
-        self.id = Some(id.into());
-        self
-    }
-
-    /// Set the elapsed time in seconds (drives indeterminate animation).
-    pub fn time(mut self, time: f32) -> Self {
-        self.time = time;
-        self
-    }
+    };
 }
 
-impl IntoElement for CircularProgressIndicator {
-    type Element = <gpui::Div as IntoElement>::Element;
+indicator!(LinearProgressIndicator);
+indicator!(CircularProgressIndicator);
 
-    #[expect(
-        clippy::arithmetic_side_effects,
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "baseline"
-    )]
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
-
-        let active: Hsla = color(self.active_color.unwrap_or(t.primary));
-        let track_bg: Hsla = color(self.track_color.unwrap_or(t.surface_container_highest));
-        let transparent: Hsla = gpui::hsla(0.0, 0.0, 0.0, 0.0);
-
-        let diameter = self.diameter;
-        let stroke = self.stroke_width;
-        let radius = diameter / 2.0;
-        let dot_size = stroke;
-
-        // Determine which segments are active.
-        let total = CIRCULAR_SEGMENTS;
-        let (active_start, active_count, show_track) = match self.value {
-            Some(progress) => {
-                let count = (progress * total as f32).round() as usize;
-                (0, count, true) // determinate: start at top, show inactive track
-            }
-            None => {
-                // Indeterminate: a partial arc that rotates continuously.
-                let count = (INDETERMINATE_CIRCULAR_FRACTION * total as f32).round() as usize;
-                // Rotate based on time — one full rotation per ~1.5 seconds.
-                let rotation = (self.time * 0.67 * total as f32) as usize % total;
-                (rotation, count, false) // indeterminate: no inactive track
-            }
+impl RenderOnce for LinearProgressIndicator {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let progress = self.progress;
+        let (active, track) = (colors.primary, colors.secondary_container);
+        let draw = move |time: f32| {
+            canvas(
+                |_, _, _| {},
+                move |bounds, (), painted, _| {
+                    paint_bar(bounds, progress, time, active, track, painted);
+                },
+            )
+            .size_full()
         };
 
-        // Container: a square box of `diameter × diameter`, with dots
-        // positioned absolutely in a circle.
-        let mut container = div()
-            .relative()
-            .w(px(diameter))
-            .h(px(diameter))
-            .flex_shrink_0();
-
-        // Place dots around the circle.
-        for i in 0..total {
-            // Angle: start at 12 o'clock (top center), go clockwise.
-            // 0 radians = top = -π/2 in standard math orientation.
-            let angle = -std::f32::consts::FRAC_PI_2
-                + (i as f32 / total as f32) * 2.0 * std::f32::consts::PI;
-
-            // Position of the dot center.
-            let cx_pos = radius + (radius - stroke / 2.0) * angle.cos() - dot_size / 2.0;
-            let cy_pos = radius + (radius - stroke / 2.0) * angle.sin() - dot_size / 2.0;
-
-            // Determine if this segment is active.
-            let is_active = if active_count == 0 {
-                false
-            } else {
-                let normalized = (i + total - active_start) % total;
-                normalized < active_count
-            };
-
-            let dot_color = if is_active {
-                active
-            } else if show_track {
-                track_bg
-            } else {
-                transparent
-            };
-
-            let dot = div()
-                .absolute()
-                .left(px(cx_pos))
-                .top(px(cy_pos))
-                .w(px(dot_size))
-                .h(px(dot_size))
-                .rounded(px(dot_size / 2.0))
-                .bg(dot_color);
-
-            container = container.child(dot);
+        let node = node(self.id, self.label, progress)
+            .w_full()
+            .min_w(px(DIAMETER))
+            .h(px(THICKNESS))
+            .flex_none();
+        if progress.is_some() || cx.reduce_motion() {
+            return node.child(draw(0.5));
         }
-
-        container.into_element()
+        let cycle = Animation::new(Duration::from_secs_f32(LINEAR_CYCLE / 1000.0)).repeat();
+        node.child(
+            div()
+                .size_full()
+                .with_animation("motion", cycle, move |element, time| {
+                    element.child(draw(time))
+                }),
+        )
     }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Demo / Showcase
-// ═══════════════════════════════════════════════════════════════════════════════
+impl RenderOnce for CircularProgressIndicator {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let progress = self.progress;
+        let (active, track) = (colors.primary, colors.secondary_container);
+        let draw = move |time: f32| {
+            canvas(
+                |_, _, _| {},
+                move |bounds, (), painted, _| {
+                    let (arc, rest) = arcs(progress, time);
+                    if let Some(rest) = rest {
+                        paint_arc(bounds, rest, track, painted);
+                    }
+                    paint_arc(bounds, arc, active, painted);
+                },
+            )
+            .size_full()
+        };
+
+        let node = node(self.id, self.label, progress)
+            .size(px(DIAMETER))
+            .flex_none();
+        if progress.is_some() || cx.reduce_motion() {
+            return node.child(draw(0.5));
+        }
+        let cycle = Animation::new(Duration::from_secs_f32(CIRCULAR_CYCLE / 1000.0)).repeat();
+        node.child(
+            div()
+                .size_full()
+                .with_animation("motion", cycle, move |element: Div, time| {
+                    element.child(draw(time))
+                }),
+        )
+    }
+}
+
+fn node(id: ElementId, label: SharedString, progress: Option<f32>) -> Stateful<Div> {
+    let selector = id.clone();
+    div()
+        .id(id)
+        .debug_selector(move || selector.to_string())
+        .role(Role::ProgressIndicator)
+        .aria_label(label)
+        .when_some(progress, |node, progress| {
+            node.aria_numeric_value(f64::from((progress * 100.0).round()))
+                .aria_min_numeric_value(0.0)
+                .aria_max_numeric_value(100.0)
+        })
+}
+
+/// A stretch of the bar, from and to, in fractions of its width.
+type Span = (f32, f32);
+
+/// What is drawn of a bar at `time` (a fraction of a cycle): the indicator, then the
+/// track. `gap` is a fraction of the width.
+fn spans(progress: Option<f32>, time: f32, gap: f32) -> (Vec<Span>, Vec<Span>) {
+    let (mut active, mut track) = (Vec::new(), Vec::new());
+    if let Some(done) = progress {
+        active.push((0.0, done));
+        track.push((done + done.min(gap), 1.0));
+    } else {
+        let ms = time * LINEAR_CYCLE;
+        let ends = LINES.map(|line| {
+            line.map(|(delay, duration)| {
+                bezier(ACCELERATE, ((ms - delay) / duration).clamp(0.0, 1.0))
+            })
+        });
+        let [[head, tail], [next_head, next_tail]] = ends;
+        let after = |end: f32| if end > 0.0 { end + gap } else { 0.0 };
+        let before = |end: f32| if end < 1.0 { end - gap } else { 1.0 };
+        track.push((after(head), 1.0));
+        active.push((tail, head));
+        if tail > gap {
+            track.push((after(next_head), before(tail)));
+        }
+        active.push((next_tail, next_head));
+        if next_tail > gap {
+            track.push((0.0, before(next_tail)));
+        }
+    }
+    active.retain(|(from, to)| to > from);
+    track.retain(|(from, to)| to > from);
+    (active, track)
+}
+
+/// The indicator and the track of a circle, as a start and a sweep in degrees clockwise
+/// from the top.
+fn arcs(progress: Option<f32>, time: f32) -> (Span, Option<Span>) {
+    // Round ends reach half a stroke further on each side.
+    let gap = (GAP + THICKNESS) / (std::f32::consts::PI * DIAMETER) * 360.0;
+    let (start, sweep) = match progress {
+        Some(done) => (0.0, done * 360.0),
+        None => {
+            let ms = time * CIRCULAR_CYCLE;
+            let half = CIRCULAR_CYCLE / 2.0;
+            let turns = if ms < half {
+                ARC.0 + (ARC.1 - ARC.0) * (ms / half)
+            } else {
+                ARC.1 - (ARC.1 - ARC.0) * bezier(STANDARD, (ms - half) / half)
+            };
+            let steps = (ms / STEP.0).floor();
+            let step = bezier(DECELERATE, ((ms - steps * STEP.0) / STEP.1).clamp(0.0, 1.0));
+            (ROTATION * time + 90.0 * (steps + step), turns * 360.0)
+        }
+    };
+    let room = sweep.min(gap);
+    let rest = 360.0 - sweep - 2.0 * room;
+    let track = (rest > 0.0).then_some((start + sweep + room, rest));
+    ((start, sweep), track)
+}
+
+/// The value at `x` of the cubic bezier easing with these two control points.
+fn bezier([x1, y1, x2, y2]: [f32; 4], x: f32) -> f32 {
+    let at = |a: f32, b: f32, t: f32| {
+        let u = 1.0 - t;
+        3.0 * u * u * t * a + 3.0 * u * t * t * b + t * t * t
+    };
+    if x <= 0.0 || x >= 1.0 {
+        return x.clamp(0.0, 1.0);
+    }
+    let (mut low, mut high) = (0.0_f32, 1.0_f32);
+    for _ in 0..20 {
+        let middle = f32::midpoint(low, high);
+        if at(x1, x2, middle) < x {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    at(y1, y2, low)
+}
+
+fn paint_bar(
+    bounds: Bounds<Pixels>,
+    progress: Option<f32>,
+    time: f32,
+    active: Hsla,
+    track: Hsla,
+    window: &mut Window,
+) {
+    let width = bounds.size.width;
+    if width <= px(0.0) {
+        return;
+    }
+    let (marks, rest) = spans(progress, time, GAP / f32::from(width));
+    let mut bar = |from: f32, to: f32, color: Hsla| {
+        let stretch = Bounds::new(
+            point(bounds.left() + width * from, bounds.top()),
+            size(width * (to - from), bounds.size.height),
+        );
+        window.paint_quad(fill(stretch, color).corner_radii(px(THICKNESS / 2.0)));
+    };
+    for (from, to) in rest {
+        bar(from, to, track);
+    }
+    for (from, to) in marks {
+        bar(from, to, active);
+    }
+    if progress.is_some() {
+        bar(1.0 - STOP / f32::from(width), 1.0, active);
+    }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a few dozen points"
+)]
+fn paint_arc(bounds: Bounds<Pixels>, (start, sweep): Span, color: Hsla, window: &mut Window) {
+    if sweep <= 0.0 {
+        return;
+    }
+    let radius = (bounds.size.width - px(THICKNESS)) / 2.0;
+    let center = bounds.center();
+    let at = |degrees: f32| {
+        let angle = degrees.to_radians();
+        point(
+            center.x + radius * angle.sin(),
+            center.y - radius * angle.cos(),
+        )
+    };
+    let mut path =
+        PathBuilder::stroke(px(THICKNESS)).with_style(PathStyle::Stroke(StrokeOptions {
+            line_width: THICKNESS,
+            line_cap: LineCap::Round,
+            ..StrokeOptions::default()
+        }));
+    let points = (sweep / ARC_STEP).ceil() as u16;
+    path.move_to(at(start));
+    for i in 1..=points {
+        path.line_to(at(start + sweep * f32::from(i) / f32::from(points)));
+    }
+    // A path too small to tessellate draws nothing.
+    if let Ok(path) = path.build() {
+        window.paint_path(path, color);
+    }
+}
+
+#[cfg(test)]
+mod tests;

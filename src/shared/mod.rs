@@ -1,7 +1,6 @@
 //! # Shared Components
 //!
-//! Cross-platform UI patterns that work with any design language — progress
-//! bars, avatars, badges, stat cards, and skeleton loaders.
+//! Cross-platform UI patterns that work with any design language — avatars, badges, stat cards, and skeleton loaders.
 //!
 //! These components use a neutral Catppuccin Mocha colour palette by default
 //! and adapt to dark / light mode. They can be used alongside both the
@@ -11,7 +10,6 @@
 //!
 //! | Component | Description |
 //! |-----------|-------------|
-//! | [`progress_bars`] / [`progress_row`] | Labelled progress bar tracks |
 //! | [`avatars`] | Avatar circles with initials, status indicators, and stacked groups |
 //! | [`avatar`] / [`avatar_status`] | Individual avatar primitives |
 //! | [`badges`] | Solid, outline, and dot-indicator badge variants |
@@ -21,14 +19,10 @@
 
 pub mod avatars;
 pub mod badges;
-pub mod progress;
 pub mod skeleton;
 pub mod stat_cards;
 
 // ── Convenience re-exports ───────────────────────────────────────────────────
-
-// Progress
-pub use progress::{progress_bars, progress_row};
 
 // Avatars
 pub use avatars::{avatar, avatar_status, avatars};

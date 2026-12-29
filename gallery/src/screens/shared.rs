@@ -9,8 +9,6 @@ use crate::common::{column, section_label};
 /// The page.
 pub fn render(theme: MaterialTheme, dark: bool) -> Div {
     column()
-        .child(section_label("Progress bars", theme))
-        .child(shared::progress_bars(dark))
         .child(section_label("Avatars", theme))
         .child(shared::avatars(dark))
         .child(section_label("Badges", theme))

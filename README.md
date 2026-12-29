@@ -31,7 +31,7 @@ missing roles and labels, fixed colours and API changes.
 | Progress indicators: linear, circular | `material` | Draft |
 | Panel, buttons, segmented control, settings list, toggle | `glass` | Draft |
 | Notification banner, search bar, slider, tab bar, hero card | `glass` | Draft |
-| Progress bar, avatar, badge, stat card, skeleton | `shared` | Draft |
+| Avatar, badge, stat card, skeleton | `shared` | Draft |
 
 ## Use
 

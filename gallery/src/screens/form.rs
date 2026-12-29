@@ -136,10 +136,8 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
                     .h(px(pull_distance.max(if refreshing { 60.0 } else { 0.0 })))
                     .opacity(indicator_opacity)
                     .child(
-                        CircularProgressIndicator::new(theme)
-                            .progress(indicator_scale)
-                            .diameter(28.0)
-                            .stroke_width(3.0),
+                        CircularProgressIndicator::new("refresh", "Refreshing")
+                            .progress(indicator_scale),
                     )
                     .when(pull_distance > 80.0, |d| {
                         d.child(

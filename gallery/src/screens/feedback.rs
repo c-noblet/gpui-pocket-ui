@@ -11,9 +11,14 @@ use crate::common::{column, section_label};
 pub fn render(theme: MaterialTheme, dark: bool) -> Div {
     column()
         .child(section_label("Linear progress", theme))
-        .child(LinearProgressIndicator::new(theme).progress(0.6))
+        .child(LinearProgressIndicator::new("linear", "Upload").progress(0.6))
+        .child(LinearProgressIndicator::new("linear-unknown", "Searching"))
         .child(section_label("Circular progress", theme))
-        .child(CircularProgressIndicator::new(theme).progress(0.6))
+        .child(CircularProgressIndicator::new("circular", "Download").progress(0.6))
+        .child(CircularProgressIndicator::new(
+            "circular-unknown",
+            "Loading",
+        ))
         .child(section_label("Snackbar", theme))
         .child(snackbar(dark))
 }
