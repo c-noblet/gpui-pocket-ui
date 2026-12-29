@@ -15,10 +15,10 @@ missing roles and labels, fixed colours and API changes.
 | Segmented button | `material` | Draft |
 | Checkbox, radio | `material` | Draft |
 | Switch | `material` | Draft |
-| Slider, range slider | `material` | Draft |
+| Slider, range slider, with tick marks and a value label | `material` | Draft |
 | Text field | `material` | Draft |
 | Search bar (a kind of text field), search view | `material` | Draft |
-| Menu | `material` | Draft |
+| Menu, with section headers and submenus | `material` | Draft |
 | Markdown | `material` | Draft |
 | Ruby (readings above text, also in Markdown) | `material` | Draft |
 | Formulas in Markdown (feature `math`, off by default) | `material` | Draft |
@@ -31,7 +31,7 @@ missing roles and labels, fixed colours and API changes.
 | Divider, tooltip, badge, avatar, skeleton, stat card | `material` | Draft |
 | Scaffold | `material` | Draft |
 | Dialogs: basic, full screen, simple | `material` | Draft |
-| Bottom sheet, snackbar | `material` | Draft |
+| Bottom sheet (also partly open), snackbar (spoken on Android) | `material` | Draft |
 | Progress indicators: linear, circular | `material` | Draft |
 | Panel, buttons, segmented control, settings list, toggle | `glass` | Draft |
 | Notification banner, search bar, slider, tab bar, hero card | `glass` | Draft |
