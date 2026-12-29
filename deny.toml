@@ -1,0 +1,38 @@
+# Dependency policy of the crate: cargo deny check licenses advisories bans sources
+# `gallery/` is not shipped to the apps and is not covered.
+[graph]
+all-features = true
+
+[licenses]
+# Permissive licenses only. Add one with a comment naming the crate that needs it.
+allow = ["MIT", "Apache-2.0", "Zlib", "Unlicense", "Unicode-3.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT-0"]
+# Own crates are unpublished: set `publish = false` in each Cargo.toml (or give it a `license`).
+private = { ignore = true }
+
+# MPL-2.0 is file-level copyleft: it covers changes to these crates' own files,
+# which are used unmodified from crates.io, and leaves the licence of this crate
+# and of the apps as it is. Allowed per crate, so a new MPL dependency still fails.
+[[licenses.exceptions]]
+# DirectWrite bindings, Windows only, pulled in by zed-font-kit.
+crate = "dwrote"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+# Reached through `dirs`, which zed-font-kit depends on.
+crate = "option-ext"
+allow = ["MPL-2.0"]
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+# crates.io and gpui-pocket only: no other git or registry dependency slips in.
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-git = ["https://github.com/c-noblet/gpui-pocket"]
