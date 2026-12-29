@@ -1,21 +1,31 @@
 //! List tiles, expansion tile, cards, divider, tooltip and badge.
 
-use gpui::{Div, prelude::*};
+use gpui::{Context, Div, prelude::*};
 use gpui_pocket_ui::icon::{CHECK, CHEVRON, SEARCH};
 use gpui_pocket_ui::material::{
     Badge, Card, CardVariant, Divider, ExpansionTile, ListTile, MaterialTheme,
 };
 
+use super::Router;
 use crate::common::{column, section_label};
 
+/// What the page changes.
+#[derive(Default)]
+pub(crate) struct State {
+    documents: bool,
+}
+
 /// The page.
-pub fn render(theme: MaterialTheme) -> Div {
+pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -> Div {
     tiles(column(), theme)
         .child(section_label("Expansion tile", theme))
         .child(
-            ExpansionTile::new(theme)
-                .title("Documents")
-                .expanded(true)
+            ExpansionTile::new("documents", "Documents")
+                .expanded(router.lists.documents)
+                .on_toggle(cx.listener(|this, _, _, cx| {
+                    this.lists.documents = !this.lists.documents;
+                    cx.notify();
+                }))
                 .child(ListTile::new("tile-child", "Report.pdf")),
         )
         .child(section_label("Cards", theme))

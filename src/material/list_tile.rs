@@ -68,6 +68,8 @@ pub struct ListTile {
     trailing_text: Option<SharedString>,
     trailing_icon: Option<SharedString>,
     trailing: Option<AnyElement>,
+    /// Spoken after the texts, and not shown.
+    state: Option<SharedString>,
     selected: Option<bool>,
     disabled: bool,
     on_click: Option<OnClick>,
@@ -86,6 +88,7 @@ impl ListTile {
             trailing_text: None,
             trailing_icon: None,
             trailing: None,
+            state: None,
             selected: None,
             disabled: false,
             on_click: None,
@@ -156,12 +159,23 @@ impl ListTile {
         self
     }
 
+    pub(crate) fn set_on_click(&mut self, on_click: OnClick) {
+        self.on_click = Some(on_click);
+    }
+
+    /// Adds what the row cannot tell a screen reader, such as "expanded".
+    pub(crate) fn state(mut self, state: SharedString) -> Self {
+        self.state = Some(state);
+        self
+    }
+
     fn spoken(&self) -> SharedString {
         let parts = [
             self.overline.as_ref(),
             Some(&self.headline),
             self.supporting.as_ref(),
             self.trailing_text.as_ref(),
+            self.state.as_ref(),
         ];
         let parts: Vec<&str> = parts.into_iter().flatten().map(AsRef::as_ref).collect();
         parts.join(", ").into()
