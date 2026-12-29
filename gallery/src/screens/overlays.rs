@@ -4,7 +4,8 @@ use gpui::{App, Context, Entity, Window, prelude::*};
 use gpui_pocket_ui::icon;
 use gpui_pocket_ui::material::{
     BottomSheet, Button, DialogOption, DrawerItem, FullScreenDialog, Menu, MenuAnchor, MenuItem,
-    NavigationDrawer, RichTooltip, SearchSuggestion, SearchView, SimpleDialog, TextField, Variant,
+    NavigationDrawer, RichTooltip, SearchSuggestion, SearchView, SimpleDialog, Submenu, TextField,
+    Variant,
 };
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 
@@ -15,6 +16,7 @@ pub(crate) struct State {
     pub(crate) menu: OverlayState,
     pub(crate) menu_anchor: MenuAnchor,
     wrap_lines: bool,
+    export_open: bool,
     pub(crate) account: OverlayState,
     pub(crate) event: OverlayState,
     pub(crate) share: OverlayState,
@@ -34,6 +36,7 @@ impl State {
             menu: OverlayState::new(cx),
             menu_anchor: MenuAnchor::new(),
             wrap_lines: false,
+            export_open: false,
             account: OverlayState::new(cx),
             event: OverlayState::new(cx),
             share: OverlayState::new(cx),
@@ -100,6 +103,7 @@ fn menu<'a>(state: &'a State, cx: &mut Context<Router>) -> Menu<'a> {
         "Edit",
         closes(cx, pick, None),
     )
+    .header("Selection")
     .item(
         MenuItem::new("menu-copy", "Copy")
             .trailing("Ctrl C")
@@ -115,6 +119,16 @@ fn menu<'a>(state: &'a State, cx: &mut Context<Router>) -> Menu<'a> {
     )
     .divider()
     .item(MenuItem::new("menu-paste", "Paste").disabled(true))
+    .submenu(
+        Submenu::new("menu-export", "Export", "expanded", "collapsed")
+            .expanded(state.export_open)
+            .on_toggle(cx.listener(|this, _, _, cx| {
+                this.overlays.export_open = !this.overlays.export_open;
+                cx.notify();
+            }))
+            .item(MenuItem::new("menu-pdf", "As PDF").on_click(closes(cx, pick, Some("PDF"))))
+            .item(MenuItem::new("menu-text", "As text").on_click(closes(cx, pick, Some("Text")))),
+    )
 }
 
 fn account<'a>(state: &'a State, cx: &mut Context<Router>) -> SimpleDialog<'a> {

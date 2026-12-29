@@ -40,6 +40,10 @@ pub(crate) struct Row {
     pub(crate) trailing: Option<SharedString>,
     /// A badge at the end and its text, spoken after the label.
     pub(crate) badge: Option<(SharedString, Box<Div>)>,
+    /// An icon at the end, not spoken.
+    pub(crate) end_icon: Option<SharedString>,
+    /// Said after the label and shown nowhere, such as "expanded".
+    pub(crate) state: Option<SharedString>,
     pub(crate) disabled: bool,
     pub(crate) on_click: Option<OnClick>,
 }
@@ -62,6 +66,10 @@ impl Row {
         {
             Some(end) => format!("{}, {end}", self.label).into(),
             None => self.label.clone(),
+        };
+        let spoken: SharedString = match &self.state {
+            Some(state) => format!("{spoken}, {state}").into(),
+            None => spoken,
         };
         // An empty path keeps the room of an icon, so that labels stay aligned.
         let icon = |path: SharedString| {
@@ -95,7 +103,8 @@ impl Row {
                 self.trailing
                     .map(|text| div().flex_none().text_color(look.icons).child(text)),
             )
-            .children(self.badge.map(|(_, badge)| *badge));
+            .children(self.badge.map(|(_, badge)| *badge))
+            .children(self.end_icon.map(icon));
 
         pressable(id, role, spoken, self.disabled, look.ring, self.on_click)
             .flex_none()

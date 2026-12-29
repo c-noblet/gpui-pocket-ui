@@ -19,6 +19,10 @@
 //! The app closes the menu from the click of an item. Tab and the up and down arrows move
 //! between the items.
 //!
+//! [`Menu::header`] titles a group. A [`Submenu`] opens under its item, inside the same
+//! menu: a phone has no room for a second menu beside the first. The app owns whether it
+//! is open, and Back closes the whole menu.
+//!
 //! <https://m3.material.io/components/menus/specs>
 //!
 //! The numbers come from the source of androidx.compose.material3 (Apache-2.0):
@@ -30,7 +34,10 @@
 use std::rc::Rc;
 
 use gpui::accesskit::{Role, Toggled};
-use gpui::{App, ClickEvent, DismissEvent, ElementId, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    App, ClickEvent, DismissEvent, ElementId, FontWeight, SharedString, Window, div, prelude::*,
+    px, rems,
+};
 
 use super::row::{Look, Row};
 use crate::icon;
@@ -50,6 +57,8 @@ const PADDING_Y: f32 = 8.0;
 const ITEM: f32 = 48.0;
 /// Padding beside what an item shows.
 const ITEM_PADDING: f32 = 12.0;
+/// How much further the items of a submenu start.
+const NESTED: f32 = 24.0;
 /// Room between the icon and the label.
 const ICON_GAP: f32 = 8.0;
 /// Label size and line, in rems so that they follow the text size.
@@ -63,6 +72,8 @@ pub struct MenuItem {
     id: ElementId,
     row: Row,
     checked: Option<bool>,
+    /// Under a [`Submenu`].
+    nested: bool,
 }
 
 impl MenuItem {
@@ -72,6 +83,7 @@ impl MenuItem {
             id: id.into(),
             row: Row::new(label),
             checked: None,
+            nested: false,
         }
     }
 
@@ -134,7 +146,10 @@ fn look(colors: &Colors, disabled: bool) -> Look {
 impl RenderOnce for MenuItem {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
-        let look = look(&colors, self.row.disabled);
+        let mut look = look(&colors, self.row.disabled);
+        if self.nested {
+            look.start += NESTED;
+        }
         let role = if self.checked.is_some() {
             Role::MenuItemCheckBox
         } else {
@@ -157,8 +172,63 @@ impl RenderOnce for MenuItem {
     }
 }
 
+/// An item of a [`Menu`] that opens more of them under it.
+pub struct Submenu {
+    header: MenuItem,
+    expanded: bool,
+    states: (SharedString, SharedString),
+    items: Vec<MenuItem>,
+}
+
+impl Submenu {
+    /// A closed one that shows `label`. A screen reader adds `open` to the label while
+    /// the items are shown, and `closed` otherwise.
+    pub fn new(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        open: impl Into<SharedString>,
+        closed: impl Into<SharedString>,
+    ) -> Self {
+        Self {
+            header: MenuItem::new(id, label),
+            expanded: false,
+            states: (open.into(), closed.into()),
+            items: Vec::new(),
+        }
+    }
+
+    /// An SVG drawn before the label.
+    pub fn icon(mut self, path: impl Into<SharedString>) -> Self {
+        self.header = self.header.icon(path);
+        self
+    }
+
+    /// Whether the items are shown.
+    pub fn expanded(mut self, expanded: bool) -> Self {
+        self.expanded = expanded;
+        self
+    }
+
+    /// Runs when its item is pressed. The app changes [`Submenu::expanded`].
+    pub fn on_toggle(
+        mut self,
+        on_toggle: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.header = self.header.on_click(on_toggle);
+        self
+    }
+
+    /// Add an action under it.
+    pub fn item(mut self, mut item: MenuItem) -> Self {
+        item.nested = true;
+        self.items.push(item);
+        self
+    }
+}
+
 enum Entry {
     Item(MenuItem),
+    Header(SharedString),
     Divider,
 }
 
@@ -202,6 +272,36 @@ impl<'a> Menu<'a> {
         self
     }
 
+    /// Add a title over a group of actions.
+    pub fn header(mut self, text: impl Into<SharedString>) -> Self {
+        self.content.entries.push(Entry::Header(text.into()));
+        self
+    }
+
+    /// Add an item that opens more of them.
+    pub fn submenu(mut self, submenu: Submenu) -> Self {
+        let Submenu {
+            mut header,
+            expanded,
+            states,
+            items,
+        } = submenu;
+        let (state, chevron) = if expanded {
+            (states.0, icon::ARROW_DROP_DOWN)
+        } else {
+            (states.1, icon::CHEVRON)
+        };
+        header.row.state = Some(state);
+        header.row.end_icon = Some(chevron.into());
+        self.content.entries.push(Entry::Item(header));
+        if expanded {
+            self.content
+                .entries
+                .extend(items.into_iter().map(Entry::Item));
+        }
+        self
+    }
+
     /// Add a line between two groups of actions.
     pub fn divider(mut self) -> Self {
         self.content.entries.push(Entry::Divider);
@@ -234,6 +334,16 @@ impl RenderOnce for Content {
             .children(self.entries.into_iter().map(|entry| {
                 match entry {
                     Entry::Item(item) => item.into_any_element(),
+                    Entry::Header(text) => div()
+                        .flex_none()
+                        .px(px(ITEM_PADDING))
+                        .py(px(ICON_GAP))
+                        .text_size(rems(TEXT.0))
+                        .line_height(rems(TEXT.1))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(colors.on_surface_variant)
+                        .child(text)
+                        .into_any_element(),
                     Entry::Divider => div()
                         .flex_none()
                         .h(px(1.0))

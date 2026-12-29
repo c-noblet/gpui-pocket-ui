@@ -78,3 +78,36 @@ fn arrows_move_between_items_and_state_is_spoken(cx: &mut TestAppContext) {
     assert_eq!(wrap["role"], "MenuItemCheckBox");
     assert_eq!(wrap["toggled"], "True", "{wrap}");
 }
+
+#[gpui::test]
+fn a_submenu_opens_under_its_item_and_says_so(cx: &mut TestAppContext) {
+    let open = std::rc::Rc::new(std::cell::Cell::new(false));
+    let kept = open.clone();
+    let (clicks, cx) = overlay::show(cx, move |state, anchor, clicks, dismiss| {
+        let kept = kept.clone();
+        Menu::new(state, anchor, "Edit", move |e, w, app| dismiss(e, w, app))
+            .header("Text")
+            .submenu(
+                Submenu::new("share", "Share", "expanded", "collapsed")
+                    .expanded(kept.get())
+                    .on_toggle(move |_, window, _| {
+                        kept.set(!kept.get());
+                        window.refresh();
+                    })
+                    .item(MenuItem::new("mail", "By mail").on_click(move |_, _, _| clicks.add())),
+            )
+            .into()
+    });
+
+    node(&tree(cx), "Share, collapsed");
+    assert!(cx.debug_bounds("mail").is_none());
+
+    tap(cx, "share");
+    cx.run_until_parked();
+    assert!(open.get());
+    node(&tree(cx), "Share, expanded");
+    press(cx, "down");
+    press(cx, "down");
+    press(cx, "enter");
+    assert_eq!(clicks.get(), 1);
+}
