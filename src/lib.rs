@@ -7,9 +7,6 @@
 //!
 //! Every Component is a Draft (see the README).
 
-pub mod common;
 pub mod glass;
 pub mod material;
 pub mod shared;
-
-pub use common::{design_language_header, section_label};

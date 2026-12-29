@@ -1,3 +1,4 @@
+// Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
 //! Material Design 3 Dialog components.
@@ -827,91 +828,4 @@ impl IntoElement for SimpleDialog {
         scrim = scrim.child(dialog);
         scrim.into_element()
     }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Demo / showcase
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// Render a static (non-interactive) demo of all dialog variants.
-///
-/// Used in the component showcase gallery. Items do not have functional
-/// handlers — they only demonstrate the visual layout.
-#[expect(clippy::too_many_lines, reason = "baseline")]
-pub fn dialog_demo(dark: bool) -> impl IntoElement {
-    let theme = MaterialTheme::from_appearance(dark);
-
-    div()
-        .flex()
-        .flex_col()
-        .gap_6()
-        .w_full()
-        .p_4()
-        // ── Basic dialog ─────────────────────────────────────────────────
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(color(theme.on_surface_variant))
-                        .child("Basic Dialog"),
-                )
-                .child(
-                    BasicDialog::new(theme)
-                        .show_scrim(false)
-                        .icon("🗑️")
-                        .title("Delete item?")
-                        .content(
-                            "This item will be permanently removed from your library. \
-                             This action cannot be undone.",
-                        )
-                        .dismiss_button("Cancel", |_, _, _| {})
-                        .confirm_button("Delete", |_, _, _| {}),
-                ),
-        )
-        // ── Basic dialog without icon ────────────────────────────────────
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(color(theme.on_surface_variant))
-                        .child("Basic Dialog (no icon)"),
-                )
-                .child(
-                    BasicDialog::new(theme)
-                        .show_scrim(false)
-                        .title("Discard draft?")
-                        .content("Your unsaved changes will be lost.")
-                        .dismiss_button("Cancel", |_, _, _| {})
-                        .confirm_button("Discard", |_, _, _| {}),
-                ),
-        )
-        // ── Simple dialog ────────────────────────────────────────────────
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(color(theme.on_surface_variant))
-                        .child("Simple Dialog"),
-                )
-                .child(
-                    SimpleDialog::new(theme)
-                        .show_scrim(false)
-                        .title("Set backup account")
-                        .item_with_icon("✉️", "user@example.com", false, |_, _, _| {})
-                        .item_with_icon("✉️", "work@example.com", true, |_, _, _| {})
-                        .item_with_icon("➕", "Add account", false, |_, _, _| {}),
-                ),
-        )
 }

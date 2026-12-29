@@ -1,3 +1,4 @@
+// Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
 //! Material navigation bar component — bottom navigation with icon + label items.
@@ -30,9 +31,6 @@
 //!     }))
 //!     .build();
 //! ```
-//!
-//! For showcase / demo purposes, [`navigation_bar_demo`] renders a
-//! static (non-interactive) bar with four hardcoded items.
 
 use gpui::{AnyElement, MouseButton, MouseDownEvent, Window, div, prelude::*, px, rgb};
 
@@ -59,8 +57,7 @@ struct NavigationItemEntry {
 
 /// A simple descriptor for a navigation bar item (icon + label).
 ///
-/// Used with [`navigation_bar_demo`] and as a convenience type. For the
-/// interactive builder API, use [`NavigationBarBuilder::item`] directly.
+/// For the interactive builder API, use [`NavigationBarBuilder::item`] directly.
 #[derive(Debug, Clone)]
 pub struct NavigationItem {
     /// Icon text — an emoji or short string displayed above the label.
@@ -213,24 +210,3 @@ impl NavigationBarBuilder {
 }
 
 // ── Static demo bar (for component showcase) ─────────────────────────────────
-
-/// Renders a static (non-interactive) Material Design 3 navigation bar
-/// with four hardcoded items for showcase / demo purposes.
-///
-/// Use [`NavigationBarBuilder`] for the functional version with click handling.
-///
-/// # Example
-///
-/// ```rust,ignore
-/// use gpui_pocket_ui::material;
-///
-/// let demo = material::navigation_bar_demo(true); // dark mode
-/// ```
-pub fn navigation_bar_demo(dark: bool) -> impl IntoElement {
-    NavigationBarBuilder::new(dark)
-        .item("🏠", "Home", true, |_, _, _| {})
-        .item("🔍", "Explore", false, |_, _, _| {})
-        .item("📚", "Library", false, |_, _, _| {})
-        .item("👤", "Profile", false, |_, _, _| {})
-        .build()
-}

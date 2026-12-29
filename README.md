@@ -23,7 +23,7 @@ missing roles and labels, fixed colours and API changes.
 | Navigation bar, rail, drawer | `material` | Draft |
 | Tab bar | `material` | Draft |
 | List tile, expansion tile | `material` | Draft |
-| Card, surface, hero card | `material` | Draft |
+| Card | `material` | Draft |
 | Divider, tooltip, badge | `material` | Draft |
 | Scaffold | `material` | Draft |
 | Dialogs: basic, full screen, simple | `material` | Draft |

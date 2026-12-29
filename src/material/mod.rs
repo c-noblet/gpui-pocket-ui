@@ -32,7 +32,6 @@
 //! | Module | Description |
 //! |--------|-------------|
 //! | [`scaffold`] | Top-level visual layout: top bar, body, bottom bar, FAB, drawer |
-//! | [`surface`] | Elevated card base with shadow simulation |
 //!
 //! ### Navigation
 //!
@@ -61,7 +60,6 @@
 //! | [`radio`] | Radio, RadioGroup |
 //! | [`switch`] | Switch |
 //! | [`slider`] | Slider, RangeSlider |
-//! | [`text_fields`] | Outlined, filled, and error-state text fields |
 //!
 //! ### Containers & Content
 //!
@@ -72,7 +70,6 @@
 //! | [`expansion_tile`] | ExpansionTile |
 //! | [`chip`] | Chip variants |
 //! | [`divider`], [`badge`], [`tooltip`] | Divider, Badge, Tooltip |
-//! | [`hero_card`] | Gradient hero card for showcases |
 //!
 //! ### Feedback & Overlays
 //!
@@ -80,15 +77,6 @@
 //! |--------|-------------|
 //! | [`snackbar`] | Single-line and multi-line snackbar banners |
 //! | [`bottom_sheet`] | Modal bottom sheet with drag handle |
-//!
-//! ### Legacy Compatibility
-//!
-//! | Module | Description |
-//! |--------|-------------|
-//! | [`buttons`] | Legacy free-function button showcase (deprecated, use [`button`]) |
-//! | [`fabs`] | Legacy free-function FAB showcase (deprecated, use [`fab`]) |
-//! | [`chips`] | Legacy free-function chip showcase (deprecated, use [`chip::Chip`]) |
-//! | [`cards`] | Legacy free-function card showcase (deprecated, use [`card`]) |
 //!
 //! ## Quick Start
 //!
@@ -118,7 +106,6 @@ pub mod theme;
 
 // ── Layout & scaffold ────────────────────────────────────────────────────────
 pub mod scaffold;
-pub mod surface;
 
 // ── Navigation ───────────────────────────────────────────────────────────────
 pub mod app_bar;
@@ -138,7 +125,6 @@ pub mod radio;
 pub mod slider;
 pub mod switch;
 pub mod text_field;
-pub mod text_fields;
 pub mod text_input;
 
 // ── Feedback & overlays ──────────────────────────────────────────────────────
@@ -154,19 +140,12 @@ pub mod card;
 pub mod chip;
 pub mod divider;
 pub mod expansion_tile;
-pub mod hero_card;
 pub mod list_tile;
 pub mod segmented;
 pub mod tooltip;
 
 pub mod bottom_sheet;
 pub mod snackbar;
-
-// ── Legacy modules (deprecated — kept for backward compatibility) ─────────────
-pub mod buttons;
-pub mod cards;
-pub mod chips;
-pub mod fabs;
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  Convenience re-exports — Theme
@@ -179,7 +158,6 @@ pub use theme::{ElevationLevel, MaterialTheme, MotionDuration, ShapeScale, State
 // ═══════════════════════════════════════════════════════════════════════════════
 
 pub use scaffold::Scaffold;
-pub use surface::surface;
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  Convenience re-exports — Navigation
@@ -220,7 +198,6 @@ pub use card::{Card, CardBuilder, CardVariant};
 pub use chip::{Chip, ChipType};
 pub use divider::Divider;
 pub use expansion_tile::ExpansionTile;
-pub use hero_card::hero_card;
 pub use list_tile::{ListTile, ListTileDensity};
 pub use segmented::{SegmentedButton, SegmentedButtonMode};
 pub use tooltip::{Tooltip, TooltipVariant};
@@ -237,52 +214,3 @@ pub use search_bar::{SearchBar, SearchView};
 pub use snackbar::snackbar;
 pub use text_field::TextField;
 pub use text_input::TextInput;
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Convenience re-exports — Legacy (deprecated)
-// ═══════════════════════════════════════════════════════════════════════════════
-
-// Legacy button free functions — prefer the struct-based builders in `button`
-pub use button::{button_filled, button_outlined, button_text, button_tonal, buttons};
-
-// Legacy FAB showcase — prefer `FloatingActionButton` and `ExtendedFab`
-pub use fab::fabs;
-
-// Legacy chip helpers — prefer `Chip` with explicit `ChipType`
-pub use chip::{chip, chips};
-
-// Legacy card showcase — prefer `Card` / `CardBuilder`
-pub use card::cards;
-
-// Navigation bar demo (non-interactive showcase)
-pub use navigation_bar::navigation_bar_demo;
-
-// Text fields showcase
-pub use text_fields::text_fields;
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Demo re-exports — for component showcase galleries
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// Demo / showcase functions for component galleries.
-///
-/// Each function renders a comprehensive, static (non-interactive) demo
-/// of a component category. Pass `true` for dark mode, `false` for light.
-pub mod demos {
-    pub use super::app_bar::app_bar_demo;
-    pub use super::button::button_demo;
-    pub use super::card::card_demo;
-    pub use super::controls::controls_demo;
-    pub use super::dialog::dialog_demo;
-    pub use super::fab::fab_demo;
-    pub use super::list_tile::list_tile_demo;
-    pub use super::menu::menu_demo;
-    pub use super::navigation_drawer::navigation_drawer_demo;
-    pub use super::navigation_rail::navigation_rail_demo;
-    pub use super::progress_indicator::{
-        progress_indicator_demo, progress_indicator_demo_animated,
-    };
-    pub use super::scaffold::scaffold_demo;
-    pub use super::search_bar::search_bar_demo;
-    pub use super::tab_bar::tab_bar_demo;
-}

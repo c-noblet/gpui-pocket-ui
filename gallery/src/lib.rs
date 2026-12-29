@@ -14,6 +14,7 @@
 // Link gpui-pocket so its symbols (jni helpers, platform, etc.) are available.
 extern crate gpui_pocket;
 
+pub mod common;
 pub mod screens;
 
 #[cfg(any(target_os = "ios", target_os = "android"))]

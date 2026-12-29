@@ -2,8 +2,17 @@
 
 //! The gallery's router: an index and one screen per group of Components.
 
-pub mod components;
+pub mod buttons;
+pub mod chips;
+pub mod dialogs;
+pub mod feedback;
 pub mod form;
+pub mod glass;
+pub mod lists;
+pub mod menus;
+pub mod navigation;
+pub mod selection;
+pub mod shared;
 
 use gpui::accesskit::Role;
 use gpui::{Context, MouseButton, MouseDownEvent, SharedString, Window, div, prelude::*, px, rgb};
@@ -12,28 +21,53 @@ use gpui_pocket_ui::material::{MaterialTheme, TopAppBar};
 
 /// All screens of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[expect(missing_docs, reason = "one variant per page, named by `title`")]
 pub enum Screen {
-    /// The list of the other screens.
     #[default]
     Index,
-    /// Glass and shared components.
+    Buttons,
+    Chips,
+    Selection,
+    Menus,
+    Navigation,
+    Lists,
+    Dialogs,
+    Feedback,
+    Shared,
     Glass,
-    /// Material and shared components.
-    Material,
-    /// Material inputs in a form.
     Form,
 }
 
 impl Screen {
-    const PAGES: [Screen; 3] = [Screen::Glass, Screen::Material, Screen::Form];
+    const PAGES: [Screen; 11] = [
+        Screen::Buttons,
+        Screen::Chips,
+        Screen::Selection,
+        Screen::Menus,
+        Screen::Navigation,
+        Screen::Lists,
+        Screen::Dialogs,
+        Screen::Feedback,
+        Screen::Shared,
+        Screen::Glass,
+        Screen::Form,
+    ];
 
     /// Title shown in the app bar and on the index.
     pub fn title(self) -> &'static str {
         match self {
             Screen::Index => "Pocket UI",
-            Screen::Glass => "Apple Liquid Glass",
-            Screen::Material => "Material Design 3",
-            Screen::Form => "Material Form",
+            Screen::Buttons => "Buttons",
+            Screen::Chips => "Chips",
+            Screen::Selection => "Selection controls",
+            Screen::Menus => "Menus and search",
+            Screen::Navigation => "Navigation",
+            Screen::Lists => "Lists and cards",
+            Screen::Dialogs => "Dialogs and sheets",
+            Screen::Feedback => "Progress and snackbar",
+            Screen::Shared => "Shared",
+            Screen::Glass => "Glass",
+            Screen::Form => "Form",
         }
     }
 }
@@ -42,12 +76,6 @@ impl Screen {
 
 #[expect(missing_docs, reason = "baseline")]
 pub const SUBTEXT: u32 = 0xC4C6D0;
-#[expect(missing_docs, reason = "baseline")]
-pub const BLUE: u32 = 0x4285F4;
-#[expect(missing_docs, reason = "baseline")]
-pub const GREEN: u32 = 0x34A853;
-#[expect(missing_docs, reason = "baseline")]
-pub const MAUVE: u32 = 0xA142F4;
 #[expect(missing_docs, reason = "baseline")]
 pub const LIGHT_SUBTEXT: u32 = 0x44474F;
 
@@ -200,6 +228,26 @@ fn index_row(label: &'static str) -> gpui::Stateful<gpui::Div> {
         .child(label)
 }
 
+impl Router {
+    fn render_page(&self, theme: MaterialTheme, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let dark = self.dark_mode;
+        match self.current_screen {
+            Screen::Index => self.render_index(cx).into_any_element(),
+            Screen::Buttons => buttons::render(theme).into_any_element(),
+            Screen::Chips => chips::render(theme).into_any_element(),
+            Screen::Selection => selection::render(theme).into_any_element(),
+            Screen::Menus => menus::render(theme).into_any_element(),
+            Screen::Navigation => navigation::render(theme, dark).into_any_element(),
+            Screen::Lists => lists::render(theme).into_any_element(),
+            Screen::Dialogs => dialogs::render(theme, dark).into_any_element(),
+            Screen::Feedback => feedback::render(theme, dark).into_any_element(),
+            Screen::Shared => shared::render(theme, dark).into_any_element(),
+            Screen::Glass => glass::render(theme, dark).into_any_element(),
+            Screen::Form => form::render(self, cx).into_any_element(),
+        }
+    }
+}
+
 impl Render for Router {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = MaterialTheme::from_appearance(self.dark_mode);
@@ -214,12 +262,7 @@ impl Render for Router {
         };
         set_system_chrome(&chrome);
 
-        let content = match self.current_screen {
-            Screen::Index => self.render_index(cx).into_any_element(),
-            Screen::Glass => components::render_apple_glass(self).into_any_element(),
-            Screen::Material => components::render_material(self).into_any_element(),
-            Screen::Form => form::render(self, cx).into_any_element(),
-        };
+        let content = self.render_page(theme, cx);
 
         div()
             .flex()
