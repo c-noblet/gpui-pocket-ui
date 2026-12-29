@@ -4,16 +4,7 @@
 //! Built as `docs/component-model.md` says: a Component reads [`crate::theme::Theme`],
 //! takes an id and a label, and acts on release.
 //!
-//! [`badge`] and [`progress_indicator`] do not yet: they are Drafts that take a
-//! [`theme::MaterialTheme`].
-//!
 //! ## Component Catalog
-//!
-//! ### Theme & Tokens
-//!
-//! | Module | Description |
-//! |--------|-------------|
-//! | [`theme`] | The old tokens, for badge and progress |
 //!
 //! ### Layout & Scaffold
 //!
@@ -59,6 +50,7 @@
 //! | [`expansion_tile`] | ExpansionTile |
 //! | [`chip`] | Chip variants |
 //! | [`divider`], [`badge`], [`tooltip`] | Divider, Badge, Tooltip |
+//! | [`avatar`], [`stat_card`] | Avatar, StatCard |
 //!
 //! ### Feedback & Overlays
 //!
@@ -66,13 +58,11 @@
 //! |--------|-------------|
 //! | [`snackbar`] | SnackbarHost: short messages with an action |
 //! | [`bottom_sheet`] | BottomSheet, modal, with a drag handle |
+//! | [`progress_indicator`], [`skeleton`] | Progress, linear and circular; Skeleton |
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  Module declarations
 // ═══════════════════════════════════════════════════════════════════════════════
-
-// ── Theme & tokens ───────────────────────────────────────────────────────────
-pub mod theme;
 
 // ── Layout & scaffold ────────────────────────────────────────────────────────
 pub mod scaffold;
@@ -126,12 +116,6 @@ pub mod tooltip;
 pub mod bottom_sheet;
 pub mod snackbar;
 pub mod stat_card;
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Convenience re-exports — Theme
-// ═══════════════════════════════════════════════════════════════════════════════
-
-pub use theme::{ElevationLevel, MaterialTheme, MotionDuration, ShapeScale, StateLayer, TypeScale};
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  Convenience re-exports — Layout

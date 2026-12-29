@@ -2,20 +2,18 @@
 
 use gpui::{Div, div, prelude::*, px};
 use gpui_pocket_ui::icon::CHECK;
-use gpui_pocket_ui::material::{
-    Avatar, AvatarStatus, Bone, MaterialTheme, Skeleton, StatCard, Trend,
-};
+use gpui_pocket_ui::material::{Avatar, AvatarStatus, Bone, Skeleton, StatCard, Trend};
 
 use crate::common::{column, section_label};
 
 /// The page.
-pub fn render(theme: MaterialTheme) -> Div {
+pub fn render() -> Div {
     column()
-        .child(section_label("Avatars", theme))
+        .child(section_label("Avatars"))
         .child(avatars())
-        .child(section_label("Stat cards", theme))
+        .child(section_label("Stat cards"))
         .child(stat_cards())
-        .child(section_label("Skeleton loaders", theme))
+        .child(section_label("Skeleton loaders"))
         .child(
             Skeleton::new("skeleton", "Loading the messages")
                 .row(Bone::Circle(40.0), [0.6, 0.4])

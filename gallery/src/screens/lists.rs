@@ -3,7 +3,7 @@
 use gpui::{Context, Div, prelude::*};
 use gpui_pocket_ui::icon::{CHECK, CHEVRON, SEARCH};
 use gpui_pocket_ui::material::{
-    Badge, BadgeVariant, Card, CardVariant, Divider, ExpansionTile, ListTile, MaterialTheme,
+    Badge, BadgeVariant, Card, CardVariant, Divider, ExpansionTile, ListTile,
 };
 
 use super::Router;
@@ -16,9 +16,9 @@ pub(crate) struct State {
 }
 
 /// The page.
-pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -> Div {
-    tiles(column(), theme)
-        .child(section_label("Expansion tile", theme))
+pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
+    tiles(column())
+        .child(section_label("Expansion tile"))
         .child(
             ExpansionTile::new("documents", "Documents")
                 .expanded(router.lists.documents)
@@ -28,7 +28,7 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
                 }))
                 .child(ListTile::new("tile-child", "Report.pdf")),
         )
-        .child(section_label("Cards", theme))
+        .child(section_label("Cards"))
         .children(
             [
                 ("card-filled", "Filled card", CardVariant::Filled),
@@ -54,9 +54,9 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
                 .disabled(true)
                 .on_click(|_, _, _| {}),
         )
-        .child(section_label("Divider", theme))
+        .child(section_label("Divider"))
         .child(Divider::new())
-        .child(section_label("Badge", theme))
+        .child(section_label("Badge"))
         .child(
             column()
                 .flex_row()
@@ -67,8 +67,8 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
         )
 }
 
-fn tiles(page: Div, theme: MaterialTheme) -> Div {
-    page.child(section_label("List tile", theme))
+fn tiles(page: Div) -> Div {
+    page.child(section_label("List tile"))
         .child(ListTile::new("tile-one", "One line").leading_icon(SEARCH))
         .child(
             ListTile::new("tile-two", "Two lines")

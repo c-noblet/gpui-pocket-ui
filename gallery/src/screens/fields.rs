@@ -3,7 +3,7 @@
 use gpui::{Context, Div, Entity, SharedString, div, prelude::*};
 use gpui_pocket_ui::icon::{self, Icon};
 use gpui_pocket_ui::material::text_field::{KeyboardType, Kind, Variant};
-use gpui_pocket_ui::material::{MaterialTheme, TextField, TextFieldEvent};
+use gpui_pocket_ui::material::{TextField, TextFieldEvent};
 
 use super::Router;
 
@@ -113,17 +113,17 @@ fn user_error(name: &str) -> Option<SharedString> {
 }
 
 /// The page.
-pub(crate) fn render(state: &State, theme: MaterialTheme) -> Div {
+pub(crate) fn render(state: &State) -> Div {
     let submitted = state
         .submitted
         .as_ref()
         .map(|name| div().child(SharedString::from(format!("Submitted: {name}"))));
     column()
-        .child(section_label("Search bar", theme))
+        .child(section_label("Search bar"))
         .child(state.search.clone())
-        .child(section_label("Kinds and looks", theme))
+        .child(section_label("Kinds and looks"))
         .children(state.plain.clone())
         .children(submitted)
-        .child(section_label("States", theme))
+        .child(section_label("States"))
         .children(state.states.clone())
 }

@@ -1,16 +1,16 @@
 //! Dialogs and bottom sheet.
 
 use gpui::{Context, Div, div, prelude::*};
-use gpui_pocket_ui::material::{Button, MaterialTheme};
+use gpui_pocket_ui::material::Button;
 
 use super::{Router, overlays};
 use crate::common::{column, section_label};
 
 /// The page.
-pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -> Div {
+pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
     let answer = router.answer.unwrap_or("Not asked yet");
     column()
-        .child(section_label("Basic dialog", theme))
+        .child(section_label("Basic dialog"))
         .child(div().flex().child(
             Button::new("open-dialog", "Open dialog").on_click(cx.listener(
                 |this, _, window, cx| {
@@ -20,7 +20,7 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
             )),
         ))
         .child(answer)
-        .child(section_label("Simple dialog", theme))
+        .child(section_label("Simple dialog"))
         .child(
             div().flex().child(
                 Button::new("open-account", "Choose an account")
@@ -28,11 +28,11 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
             ),
         )
         .child(router.overlays.chosen)
-        .child(section_label("Full screen dialog", theme))
+        .child(section_label("Full screen dialog"))
         .child(div().flex().child(
             Button::new("open-event", "New event").on_click(overlays::opens(cx, |s| &mut s.event)),
         ))
-        .child(section_label("Bottom sheet", theme))
+        .child(section_label("Bottom sheet"))
         .child(div().flex().child(
             Button::new("open-share", "Share").on_click(overlays::opens(cx, |s| &mut s.share)),
         ))

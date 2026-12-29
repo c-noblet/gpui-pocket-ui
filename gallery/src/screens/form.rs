@@ -5,8 +5,8 @@
 
 use gpui::{Context, div, prelude::*, px, rgb};
 use gpui_pocket_ui::material::{
-    Button, Card, CardVariant, Checkbox, CircularProgressIndicator, MaterialTheme, Radio,
-    RadioGroup, Slider, Switch, Variant,
+    Button, Card, CardVariant, Checkbox, CircularProgressIndicator, Divider, Radio, RadioGroup,
+    Slider, Switch, Variant,
 };
 use std::cell::RefCell;
 
@@ -72,7 +72,6 @@ thread_local! {
 #[expect(clippy::shadow_unrelated, clippy::too_many_lines, reason = "baseline")]
 pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
     let dark = router.dark_mode;
-    let theme = MaterialTheme::from_appearance(dark);
     let sub_text: u32 = if dark {
         super::SUBTEXT
     } else {
@@ -172,13 +171,13 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
                                     cx.notify();
                                 })),
                         )
-                        .child(div().h(px(1.0)).mx_4().bg(rgb(theme.outline_variant)))
+                        .child(Divider::new())
                         .child(
                             Switch::new("dark-switch", "Dark mode")
                                 .on(router.dark_mode)
                                 .on_click(cx.listener(|this, _, _, cx| this.toggle_dark(cx))),
                         )
-                        .child(div().h(px(1.0)).mx_4().bg(rgb(theme.outline_variant)))
+                        .child(Divider::new())
                         .child(
                             Switch::new("update-switch", "Auto-update")
                                 .on(auto_update)

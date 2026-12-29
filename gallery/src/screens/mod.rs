@@ -31,7 +31,7 @@ use gpui::{
 use gpui_pocket::{StatusBarContentStyle, SystemChromeStyle, set_system_chrome};
 use gpui_pocket_ui::icon::{ARROW_BACK, Icon};
 use gpui_pocket_ui::material::{
-    Button, Dialog, MaterialTheme, SnackbarHost, TopAppBar, TopAppBarVariant, Variant,
+    Button, Dialog, SnackbarHost, TopAppBar, TopAppBarVariant, Variant,
 };
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 use gpui_pocket_ui::theme::{Appearance, Theme};
@@ -279,24 +279,24 @@ impl Router {
             )
     }
 
-    fn render_page(&self, theme: MaterialTheme, cx: &mut Context<Self>) -> gpui::AnyElement {
+    fn render_page(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let dark = self.dark_mode;
         match self.current_screen {
             Screen::Index => self.render_index(cx).into_any_element(),
-            Screen::Buttons => buttons::render(self, theme, cx).into_any_element(),
-            Screen::Chips => chips::render(self, theme, cx).into_any_element(),
-            Screen::Selection => selection::render(self, theme, cx).into_any_element(),
-            Screen::Menus => menus::render(self, theme, cx).into_any_element(),
-            Screen::Navigation => navigation::render(self, theme, cx).into_any_element(),
-            Screen::Lists => lists::render(self, theme, cx).into_any_element(),
-            Screen::Dialogs => dialogs::render(self, theme, cx).into_any_element(),
-            Screen::Feedback => feedback::render(self, theme, cx).into_any_element(),
-            Screen::Shared => shared::render(theme).into_any_element(),
-            Screen::Glass => glass::render(theme, dark).into_any_element(),
+            Screen::Buttons => buttons::render(self, cx).into_any_element(),
+            Screen::Chips => chips::render(self, cx).into_any_element(),
+            Screen::Selection => selection::render(self, cx).into_any_element(),
+            Screen::Menus => menus::render(self, cx).into_any_element(),
+            Screen::Navigation => navigation::render(self, cx).into_any_element(),
+            Screen::Lists => lists::render(self, cx).into_any_element(),
+            Screen::Dialogs => dialogs::render(self, cx).into_any_element(),
+            Screen::Feedback => feedback::render(self, cx).into_any_element(),
+            Screen::Shared => shared::render().into_any_element(),
+            Screen::Glass => glass::render(dark).into_any_element(),
             Screen::Form => form::render(self, cx).into_any_element(),
-            Screen::Fields => fields::render(&self.fields, theme).into_any_element(),
-            Screen::Drawer => drawer::render(self, theme, cx).into_any_element(),
-            Screen::Tooltips => tooltips::render(self, theme, cx).into_any_element(),
+            Screen::Fields => fields::render(&self.fields).into_any_element(),
+            Screen::Drawer => drawer::render(self, cx).into_any_element(),
+            Screen::Tooltips => tooltips::render(self, cx).into_any_element(),
         }
     }
 
@@ -351,18 +351,19 @@ impl Render for Router {
         window.set_rem_size(px(REM * scale));
 
         let colors = Theme::colors(window, cx);
-        let theme = MaterialTheme::from_appearance(self.dark_mode);
+        // The system bars take an RGB number.
+        let bars = u32::from(colors.surface.to_rgb()) >> 8;
         set_system_chrome(&SystemChromeStyle {
-            status_bar_color: Some(theme.surface),
+            status_bar_color: Some(bars),
             status_bar_style: if self.dark_mode {
                 StatusBarContentStyle::Light
             } else {
                 StatusBarContentStyle::Dark
             },
-            navigation_bar_color: Some(theme.surface),
+            navigation_bar_color: Some(bars),
         });
 
-        let content = self.render_page(theme, cx);
+        let content = self.render_page(cx);
         let insets = safe_area(window);
         let page = div()
             .key_context(CONTEXT)

@@ -2,7 +2,7 @@
 
 use gpui::{Context, Div, div, prelude::*};
 use gpui_pocket_ui::icon::{self, Icon};
-use gpui_pocket_ui::material::{Button, Fab, FabColor, FabSize, MaterialTheme, Variant};
+use gpui_pocket_ui::material::{Button, Fab, FabColor, FabSize, Variant};
 
 use super::Router;
 use crate::common::{column, section_label};
@@ -31,24 +31,24 @@ fn row() -> Div {
 }
 
 /// The page.
-pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -> Div {
+pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
     let favourite = router.favourite;
     column()
         .items_start()
-        .child(section_label("Buttons", theme))
+        .child(section_label("Buttons"))
         .children(VARIANTS.map(|(name, variant)| Button::new(name, name).variant(variant)))
         .child(Button::new("with-icon", "With icon").leading_icon(icon::CHECK))
         .child(Button::new(
             "long",
             "Enregistrer les modifications et fermer la fenêtre",
         ))
-        .child(section_label("Disabled", theme))
+        .child(section_label("Disabled"))
         .child(row().children(VARIANTS.map(|(name, variant)| {
             Button::new(("disabled", variant as usize), format!("{name} off"))
                 .variant(variant)
                 .disabled(true)
         })))
-        .child(section_label("Icon buttons", theme))
+        .child(section_label("Icon buttons"))
         .child(row().children(ICONS.map(|(name, path)| Button::icon(name, Icon::new(path, name)))))
         .child(row().children(VARIANTS.map(|(name, variant)| {
             let label = format!("Favourite, {name}");
@@ -60,7 +60,7 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
                     cx.notify();
                 }))
         })))
-        .child(section_label("Floating action buttons", theme))
+        .child(section_label("Floating action buttons"))
         .child(fabs())
 }
 

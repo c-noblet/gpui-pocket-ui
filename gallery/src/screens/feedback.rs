@@ -3,15 +3,14 @@
 use gpui::{Context, Div, prelude::*};
 use gpui_pocket_ui::icon::{CLOSE, Icon};
 use gpui_pocket_ui::material::{
-    Button, CircularProgressIndicator, LinearProgressIndicator, MaterialTheme, Snackbar,
-    SnackbarDuration, Variant,
+    Button, CircularProgressIndicator, LinearProgressIndicator, Snackbar, SnackbarDuration, Variant,
 };
 
 use super::Router;
 use crate::common::{column, section_label};
 
 /// The page.
-pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -> Div {
+pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
     let show = |id: &'static str, label: &'static str, message: fn() -> Snackbar| {
         let bars = router.snackbars.clone();
         Button::new(id, label)
@@ -22,10 +21,10 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
     };
 
     column()
-        .child(section_label("Linear progress", theme))
+        .child(section_label("Linear progress"))
         .child(LinearProgressIndicator::new("linear", "Upload").progress(router.done))
         .child(LinearProgressIndicator::new("linear-unknown", "Searching"))
-        .child(section_label("Circular progress", theme))
+        .child(section_label("Circular progress"))
         .child(CircularProgressIndicator::new("circular", "Download").progress(router.done))
         .child(CircularProgressIndicator::new(
             "circular-unknown",
@@ -41,7 +40,7 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
                 cx.notify();
             })),
         )
-        .child(section_label("Snackbar", theme))
+        .child(section_label("Snackbar"))
         .child(show("snack-short", "A short message", || {
             Snackbar::new("Draft saved")
         }))

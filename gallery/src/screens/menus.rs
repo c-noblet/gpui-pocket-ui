@@ -1,17 +1,17 @@
 //! Menu and search view.
 
 use gpui::{Context, Div, div, prelude::*};
-use gpui_pocket_ui::material::{Button, MaterialTheme};
+use gpui_pocket_ui::material::Button;
 
 use super::{Router, overlays};
 use crate::common::{column, section_label};
 
 /// The page.
-pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -> Div {
+pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
     let state = &router.overlays;
     let open = overlays::opens(cx, |s| &mut s.menu);
     column()
-        .child(section_label("Menu", theme))
+        .child(section_label("Menu"))
         .child(
             div().flex().child(
                 state
@@ -20,7 +20,7 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
             ),
         )
         .child(state.chosen)
-        .child(section_label("Search view", theme))
+        .child(section_label("Search view"))
         .child(
             div()
                 .flex()

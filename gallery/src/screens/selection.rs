@@ -1,9 +1,7 @@
 //! Checkbox, radio, switch and slider.
 
 use gpui::{Context, Div, div, prelude::*};
-use gpui_pocket_ui::material::{
-    CheckState, Checkbox, MaterialTheme, RadioGroup, RangeSlider, Slider, Switch,
-};
+use gpui_pocket_ui::material::{CheckState, Checkbox, RadioGroup, RangeSlider, Slider, Switch};
 
 use super::Router;
 use crate::common::{column, section_label};
@@ -61,10 +59,10 @@ fn sliders(state: &State, cx: &mut Context<Router>) -> Div {
 }
 
 /// The page.
-pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -> Div {
+pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
     let state = &router.selection;
     column()
-        .child(section_label("Checkbox", theme))
+        .child(section_label("Checkbox"))
         .child(
             Checkbox::new("cb", "I agree")
                 .checked(state.agreed)
@@ -82,7 +80,7 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
                 .disabled(true),
         )
         .child(Checkbox::new("cb-hidden", "Label for screen readers only").label_hidden())
-        .child(section_label("Radio", theme))
+        .child(section_label("Radio"))
         .child(
             RadioGroup::new("plan", "Plan")
                 .option("First")
@@ -100,7 +98,7 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
                 .selected(Some(0))
                 .disabled(true),
         )
-        .child(section_label("Switch", theme))
+        .child(section_label("Switch"))
         .child(
             Switch::new("switch", "Sync")
                 .on(state.sync)
@@ -115,6 +113,6 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
                 .disabled(true),
         )
         .child(Switch::new("switch-off", "Off, off limits").disabled(true))
-        .child(section_label("Slider", theme))
+        .child(section_label("Slider"))
         .child(sliders(&router.selection, cx))
 }

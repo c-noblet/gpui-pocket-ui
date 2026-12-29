@@ -2,7 +2,7 @@
 
 use gpui::{Context, Div, div, prelude::*};
 use gpui_pocket_ui::icon;
-use gpui_pocket_ui::material::{Chip, ChipKind, MaterialTheme, SegmentedButton};
+use gpui_pocket_ui::material::{Chip, ChipKind, SegmentedButton};
 
 use super::Router;
 
@@ -101,11 +101,11 @@ fn days(state: &State, cx: &mut Context<Router>) -> SegmentedButton {
 }
 
 /// The page.
-pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -> Div {
+pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
     column()
-        .child(section_label("Chips", theme))
+        .child(section_label("Chips"))
         .child(chips(&router.chips, cx))
-        .child(section_label("Segmented button", theme))
+        .child(section_label("Segmented button"))
         .child(period(&router.chips, cx))
         .child(days(&router.chips, cx))
         .child(
