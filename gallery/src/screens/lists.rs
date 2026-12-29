@@ -20,7 +20,7 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
     tiles(column())
         .child(section_label("Expansion tile"))
         .child(
-            ExpansionTile::new("documents", "Documents")
+            ExpansionTile::new("documents", "Documents", "expanded", "collapsed")
                 .expanded(router.lists.documents)
                 .on_toggle(cx.listener(|this, _, _, cx| {
                     this.lists.documents = !this.lists.documents;

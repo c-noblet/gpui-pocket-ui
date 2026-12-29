@@ -5,7 +5,6 @@ use gpui::{Context, Render, TestAppContext};
 
 #[gpui::test]
 fn the_header_follows_the_control_rules(cx: &mut TestAppContext) {
-    // The name carries the state, so the shared check looks for "One, collapsed".
     let clicks = crate::test_support::Count::default();
     let seen = clicks.clone();
     let (_, cx) = open(cx, |_, _| Three(clicks));
@@ -19,7 +18,7 @@ impl Render for Three {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let item = |id: &'static str, disabled| {
             let clicks = self.0.clone();
-            ExpansionTile::new(id, id)
+            ExpansionTile::new(id, id, "expanded", "collapsed")
                 .disabled(disabled)
                 .on_toggle(move |_, _, _| clicks.add())
         };
@@ -40,9 +39,8 @@ struct Page {
 impl Render for Page {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div().w(px(320.0)).child(
-            ExpansionTile::new("docs", "Documents")
+            ExpansionTile::new("docs", "Documents", "ouvert", "fermé")
                 .expanded(self.open)
-                .states("ouvert", "fermé")
                 .on_toggle(cx.listener(|page, _, _, cx| {
                     page.open = !page.open;
                     cx.notify();

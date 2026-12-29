@@ -3,15 +3,15 @@
 //! A list tile that opens and closes what is under it.
 //!
 //! ```rust,ignore
-//! ExpansionTile::new("documents", "Documents")
+//! ExpansionTile::new("documents", "Documents", "expanded", "collapsed")
 //!     .expanded(self.open)
-//!     .states("expanded", "collapsed")
 //!     .on_toggle(cx.listener(Self::toggle))
 //!     .child(ListTile::new("report", "Report.pdf"));
 //! ```
 //!
 //! Material 3 has no such component: the header is a [`ListTile`] and takes its numbers.
-//! A screen reader cannot be told "expanded", so the header's name says it.
+//! A screen reader cannot be told "expanded", so the header's name says it, in the words
+//! the app gives.
 //!
 //! <https://m3.material.io/components/lists/specs>
 
@@ -37,12 +37,18 @@ pub struct ExpansionTile {
 }
 
 impl ExpansionTile {
-    /// A closed tile that shows `headline`; `id` is the header's.
-    pub fn new(id: impl Into<ElementId>, headline: impl Into<SharedString>) -> Self {
+    /// A closed tile that shows `headline`; `id` is the header's. A screen reader adds
+    /// `open` to the headline while the content is shown, and `closed` otherwise.
+    pub fn new(
+        id: impl Into<ElementId>,
+        headline: impl Into<SharedString>,
+        open: impl Into<SharedString>,
+        closed: impl Into<SharedString>,
+    ) -> Self {
         Self {
             header: ListTile::new(id, headline),
             expanded: false,
-            states: ("expanded".into(), "collapsed".into()),
+            states: (open.into(), closed.into()),
             on_toggle: None,
             children: Vec::new(),
         }
@@ -63,17 +69,6 @@ impl ExpansionTile {
     /// Whether the content is shown.
     pub fn expanded(mut self, expanded: bool) -> Self {
         self.expanded = expanded;
-        self
-    }
-
-    /// What a screen reader adds to the headline when open and when closed. English by
-    /// default.
-    pub fn states(
-        mut self,
-        expanded: impl Into<SharedString>,
-        collapsed: impl Into<SharedString>,
-    ) -> Self {
-        self.states = (expanded.into(), collapsed.into());
         self
     }
 
