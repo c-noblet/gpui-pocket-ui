@@ -1,8 +1,10 @@
 //! App bars, navigation, tabs and scaffold.
 
 use gpui::{Div, div, prelude::*, px};
+use gpui_pocket_ui::icon::{CHECK, Icon, MORE, SEARCH};
 use gpui_pocket_ui::material::{
-    BottomAppBar, MaterialTheme, NavigationBarBuilder, NavigationRail, Scaffold, TabBar, TopAppBar,
+    BottomAppBar, Button, MaterialTheme, NavigationBarBuilder, NavigationRail, Scaffold, TabBar,
+    TopAppBar, Variant,
 };
 
 use crate::common::{column, section_label};
@@ -15,10 +17,10 @@ pub fn render(theme: MaterialTheme, dark: bool) -> Div {
         .child(TopAppBar::large("Large", theme))
         .child(section_label("Bottom app bar", theme))
         .child(
-            BottomAppBar::new(theme)
-                .icon("🔍", false, |_, _, _| {})
-                .icon("★", true, |_, _, _| {})
-                .fab("+", |_, _, _| {}),
+            BottomAppBar::new("bottom-bar", "Note actions")
+                .action(Button::icon("bottom-search", Icon::new(SEARCH, "Search")))
+                .action(Button::icon("bottom-more", Icon::new(MORE, "More")))
+                .end(Button::icon("bottom-done", Icon::new(CHECK, "Done")).variant(Variant::Tonal)),
         )
         .child(section_label("Navigation bar", theme))
         .child(

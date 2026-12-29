@@ -1,177 +1,139 @@
-// Modified by the shared fork (c-noblet/gpui-mobile).
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
+// Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Material Design 3 Bottom App Bar.
-use gpui::{MouseButton, MouseDownEvent, Stateful, Window, div, prelude::*, px, rgb};
+//! The Material 3 bottom app bar: the actions of a screen, under it.
+//!
+//! ```rust,ignore
+//! BottomAppBar::new("note-actions", "Note actions")
+//!     .action(Button::icon("search", Icon::new(SEARCH, "Search")).on_click(search))
+//!     .end(Button::icon("add", Icon::new(PLUS, "New note")).variant(Variant::Tonal));
+//! ```
+//!
+//! <https://m3.material.io/components/bottom-app-bar/specs>
+//!
+//! The numbers come from the source of androidx.compose.material3 (Apache-2.0):
+//! [`BottomAppBarTokens`] and [`AppBar.kt`].
+//!
+//! [`BottomAppBarTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/BottomAppBarTokens.kt
+//! [`AppBar.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/AppBar.kt
 
-use super::list_tile::ClickHandler;
-use super::theme::MaterialTheme;
+use gpui::accesskit::Role;
+use gpui::{AnyElement, App, ElementId, SharedString, Window, div, prelude::*, px};
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  BottomAppBar
-// ═══════════════════════════════════════════════════════════════════════════════
+use super::button::Button;
+use crate::theme::Theme;
 
-/// Internal icon entry for the bottom app bar.
-struct BottomAppBarIcon {
-    icon: String,
-    on_click: ClickHandler,
-    selected: bool,
-}
+/// Height of the bar.
+const HEIGHT: f32 = 80.0;
+/// Room beside the actions, and above and below them.
+const PADDING: f32 = 4.0;
+/// Room before what stands at the end.
+const END: f32 = 12.0;
 
-/// A Material Design 3 **Bottom App Bar**.
-///
-/// A bottom app bar displays navigation and key actions at the bottom of
-/// the screen. Unlike a [`NavigationBar`](super::navigation_bar::NavigationBarBuilder),
-/// the bottom app bar focuses on actions (not destinations) and includes
-/// an optional FAB.
-///
-/// # Layout
-///
-/// ```text
-/// ┌────────────────────────────────────────────────────────────┐
-/// │  🔍    📧    📸    🗑️                              ╭────╮ │
-/// │                                                    │ ✏️  │ │
-/// │                                                    ╰────╯ │
-/// └────────────────────────────────────────────────────────────┘
-/// ```
-///
-/// # Examples
-///
-/// ```rust,ignore
-/// use gpui_pocket_ui::material::bottom_app_bar::BottomAppBar;
-/// use gpui_pocket_ui::material::theme::MaterialTheme;
-///
-/// let theme = MaterialTheme::dark();
-///
-/// let bar = BottomAppBar::new(theme)
-///     .icon("🔍", false, cx.listener(|this, _, _, cx| { /* search */ }))
-///     .icon("📧", false, cx.listener(|this, _, _, cx| { /* mail */ }))
-///     .icon("📸", false, cx.listener(|this, _, _, cx| { /* camera */ }))
-///     .icon("🗑️", false, cx.listener(|this, _, _, cx| { /* delete */ }))
-///     .fab("✏️", cx.listener(|this, _, _, cx| { /* compose */ }));
-/// ```
+/// Icon buttons at the start, and one element at the end.
+#[derive(IntoElement)]
 pub struct BottomAppBar {
-    theme: MaterialTheme,
-    icons: Vec<BottomAppBarIcon>,
-    fab_icon: Option<String>,
-    fab_on_click: Option<ClickHandler>,
+    id: ElementId,
+    label: SharedString,
+    actions: Vec<Button>,
+    end: Option<AnyElement>,
 }
 
 impl BottomAppBar {
-    /// Create a new bottom app bar.
-    pub fn new(theme: MaterialTheme) -> Self {
+    /// `label` names the bar to screen readers.
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
-            theme,
-            icons: Vec::new(),
-            fab_icon: None,
-            fab_on_click: None,
+            id: id.into(),
+            label: label.into(),
+            actions: Vec::new(),
+            end: None,
         }
     }
 
-    /// Add an action icon to the left side of the bar.
-    ///
-    /// # Parameters
-    ///
-    /// - `icon` — emoji or short icon string
-    /// - `selected` — whether this icon is in a selected/active state
-    /// - `on_click` — handler invoked when the icon is tapped
-    pub fn icon(
-        mut self,
-        icon: impl Into<String>,
-        selected: bool,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.icons.push(BottomAppBarIcon {
-            icon: icon.into(),
-            on_click: Box::new(on_click),
-            selected,
-        });
+    /// Add an action, normally a [`Button::icon`].
+    pub fn action(mut self, action: Button) -> Self {
+        self.actions.push(action);
         self
     }
 
-    /// Set the FAB (floating action button) displayed on the right side.
-    ///
-    /// The FAB is rendered as a regular-sized (56dp) rounded button inside
-    /// the bar, following the MD3 bottom app bar spec.
-    pub fn fab(
-        mut self,
-        icon: impl Into<String>,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.fab_icon = Some(icon.into());
-        self.fab_on_click = Some(Box::new(on_click));
+    /// What stands at the end, such as a floating action button.
+    pub fn end(mut self, element: impl IntoElement) -> Self {
+        self.end = Some(element.into_any_element());
         self
     }
 }
 
-impl IntoElement for BottomAppBar {
-    type Element = <Stateful<gpui::Div> as IntoElement>::Element;
-
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
-
-        let mut bar = div()
-            .id("bottom-app-bar")
+impl RenderOnce for BottomAppBar {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let selector = self.id.clone();
+        div()
+            .id(self.id)
+            .debug_selector(move || selector.to_string())
+            .role(Role::Toolbar)
+            .aria_label(self.label)
             .flex()
-            .flex_row()
+            .flex_none()
             .items_center()
             .w_full()
-            .h(px(80.0))
-            .px(px(4.0))
-            .bg(rgb(t.surface_container));
+            .min_h(px(HEIGHT))
+            .p(px(PADDING))
+            .bg(colors.surface_container)
+            .text_color(colors.on_surface)
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .flex_wrap()
+                    .min_w_0()
+                    .children(self.actions),
+            )
+            .children(
+                self.end
+                    .map(|end| div().flex().flex_none().pl(px(END)).pr(px(END)).child(end)),
+            )
+    }
+}
 
-        // Icons (left side)
-        let mut icons_row = div().flex().flex_row().items_center().flex_1();
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::icon::{CLOSE, Icon, SEARCH};
+    use crate::material::conformance;
+    use crate::test_support::{Count, open, tap, tree};
+    use gpui::{Context, Render, TestAppContext};
 
-        for (i, entry) in self.icons.into_iter().enumerate() {
-            let fg = if entry.selected {
-                t.on_surface
-            } else {
-                t.on_surface_variant
-            };
+    struct Page(Count);
 
-            let icon_btn = div()
-                .id(gpui::ElementId::Name(
-                    format!("bottom-app-bar-icon-{i}").into(),
-                ))
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(48.0))
-                .rounded_full()
-                .cursor_pointer()
-                .text_xl()
-                .text_color(rgb(fg))
-                .child(entry.icon)
-                .on_mouse_down(MouseButton::Left, entry.on_click);
-
-            icons_row = icons_row.child(icon_btn);
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let clicks = self.0.clone();
+            div().w(px(320.0)).child(
+                BottomAppBar::new("bar", "Note actions")
+                    .action(
+                        Button::icon("search", Icon::new(SEARCH, "Search"))
+                            .on_click(move |_, _, _| clicks.add()),
+                    )
+                    .end(Button::icon("close", Icon::new(CLOSE, "Close"))),
+            )
         }
+    }
 
-        bar = bar.child(icons_row);
+    #[gpui::test]
+    fn it_is_a_named_toolbar_of_buttons(cx: &mut TestAppContext) {
+        let clicks = Count::default();
+        let (_, cx) = open(cx, |_, _| Page(clicks.clone()));
 
-        // FAB (right side)
-        if let Some(fab_icon) = self.fab_icon {
-            let mut fab = div()
-                .id("bottom-app-bar-fab")
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(56.0))
-                .rounded(px(16.0))
-                .bg(rgb(t.primary_container))
-                .text_color(rgb(t.on_primary_container))
-                .text_2xl()
-                .cursor_pointer()
-                .child(fab_icon);
-
-            if let Some(handler) = self.fab_on_click {
-                fab = fab.on_mouse_down(MouseButton::Left, handler);
-            }
-
-            bar = bar.child(div().pr(px(12.0)).child(fab));
-        }
-
-        bar.into_element()
+        let bar = cx.debug_bounds("bar").unwrap();
+        assert_eq!(bar.size.height, px(80.0));
+        // The end element is at the end, after the actions.
+        let end = cx.debug_bounds("close").unwrap();
+        assert!(end.left() > cx.debug_bounds("search").unwrap().right());
+        assert!(end.right() <= bar.right());
+        tap(cx, "search");
+        assert_eq!(clicks.get(), 1);
+        let nodes = tree(cx);
+        assert_eq!(conformance::node(&nodes, "Note actions")["role"], "Toolbar");
+        assert_eq!(conformance::node(&nodes, "Search")["role"], "Button");
     }
 }
