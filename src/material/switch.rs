@@ -1,242 +1,120 @@
-// Modified by the shared fork (c-noblet/gpui-mobile).
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
+// Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Material Design 3 Switch.
+//! The Material 3 switch.
+//!
+//! ```rust,ignore
+//! Switch::new("sync", "Sync").on(self.sync).on_click(toggle);
+//! ```
+//!
+//! <https://m3.material.io/components/switch/specs>
+//! Numbers from `SwitchTokens` of androidx.compose.material3 (Apache-2.0):
+//! <https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/SwitchTokens.kt>
 
-use gpui::{Hsla, MouseButton, MouseDownEvent, Window, div, prelude::*, px};
+use gpui::accesskit::{Role, Toggled};
+use gpui::{App, ElementId, Hsla, SharedString, Window, div, prelude::*, px};
 
-use super::controls::{ClickHandler, LABEL_GAP};
-use super::theme::{MaterialTheme, TRANSPARENT, color};
+use super::toggle::{DISABLED_CONTENT, DISABLED_FILL, Toggle, toggle_methods};
+use crate::pressable::state_layer;
+use crate::theme::{Colors, Theme};
 
-// Switch
-const SWITCH_TRACK_WIDTH: f32 = 52.0;
-const SWITCH_TRACK_HEIGHT: f32 = 32.0;
-const SWITCH_TRACK_RADIUS: f32 = 16.0;
-const SWITCH_THUMB_SIZE_OFF: f32 = 16.0;
-const SWITCH_THUMB_SIZE_ON: f32 = 24.0;
-const SWITCH_THUMB_MARGIN: f32 = 4.0;
+const TRACK_WIDTH: f32 = 52.0;
+const TRACK_HEIGHT: f32 = 32.0;
+const OUTLINE: f32 = 2.0;
+const HANDLE_ON: f32 = 24.0;
+const HANDLE_OFF: f32 = 16.0;
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Switch
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// A Material Design 3 **Switch**.
-///
-/// A toggle control with a thumb that slides along a track. When "on",
-/// the track is filled with the primary color and the thumb is enlarged.
-/// When "off", the track is outlined and the thumb is smaller.
-///
-/// Optionally displays icons inside the thumb (e.g. "✓" when on,
-/// "✕" when off) and a text label.
-///
-/// # Layout
-///
-/// ```text
-/// ┌───────────────────┐
-/// │     ┌────┐        │  Dark mode
-/// │     │ ✓  │  ●━━━━ │  ← on state
-/// │     └────┘        │
-/// └───────────────────┘
-/// ```
+/// A setting that is on or off, with its label.
+#[derive(IntoElement)]
 pub struct Switch {
-    theme: MaterialTheme,
-    is_on: bool,
-    label: Option<String>,
-    on_toggle: Option<ClickHandler>,
-    disabled: bool,
-    /// Icon displayed in the thumb when "on".
-    icon_on: Option<String>,
-    /// Icon displayed in the thumb when "off".
-    icon_off: Option<String>,
-    id: Option<gpui::ElementId>,
+    toggle: Toggle,
+    on: bool,
 }
 
 impl Switch {
-    /// Create a new switch in the "off" state.
-    pub fn new(theme: MaterialTheme) -> Self {
+    /// A switch that is off.
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
-            theme,
-            is_on: false,
-            label: None,
-            on_toggle: None,
-            disabled: false,
-            icon_on: None,
-            icon_off: None,
-            id: None,
+            toggle: Toggle::new(id.into(), label.into()),
+            on: false,
         }
     }
 
-    /// Set whether the switch is on.
-    pub fn on(mut self, is_on: bool) -> Self {
-        self.is_on = is_on;
+    /// Whether it is on.
+    pub fn on(mut self, on: bool) -> Self {
+        self.on = on;
         self
     }
 
-    /// Set an optional text label displayed to the right of the switch.
-    pub fn label(mut self, label: impl Into<String>) -> Self {
-        self.label = Some(label.into());
-        self
-    }
+    toggle_methods!();
+}
 
-    /// Set the toggle handler, invoked when the switch is tapped.
-    pub fn on_toggle(
-        mut self,
-        handler: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.on_toggle = Some(Box::new(handler));
-        self
-    }
-
-    /// Mark as disabled.
-    pub fn disabled(mut self, disabled: bool) -> Self {
-        self.disabled = disabled;
-        self
-    }
-
-    /// Show icons in the thumb.
-    ///
-    /// Typically "✓" for on and "✕" for off per the MD3 spec.
-    pub fn with_icons(mut self) -> Self {
-        self.icon_on = Some("✓".into());
-        self.icon_off = Some("✕".into());
-        self
-    }
-
-    /// Set custom icons for the on and off states.
-    pub fn icons(mut self, on_icon: impl Into<String>, off_icon: impl Into<String>) -> Self {
-        self.icon_on = Some(on_icon.into());
-        self.icon_off = Some(off_icon.into());
-        self
-    }
-
-    /// Set an explicit element ID.
-    pub fn id(mut self, id: impl Into<gpui::ElementId>) -> Self {
-        self.id = Some(id.into());
-        self
+/// Fill and outline of the track, and the colour of the handle.
+fn paint(on: bool, disabled: bool, c: &Colors) -> (Hsla, Hsla, Hsla) {
+    match (on, disabled) {
+        (true, false) => (c.primary, c.primary, c.on_primary),
+        (false, false) => (c.surface_container_highest, c.outline, c.outline),
+        (true, true) => {
+            let track = c.on_surface.opacity(DISABLED_FILL);
+            (track, track, c.surface)
+        }
+        (false, true) => (
+            c.surface_container_highest.opacity(DISABLED_FILL),
+            c.on_surface.opacity(DISABLED_FILL),
+            c.on_surface.opacity(DISABLED_CONTENT),
+        ),
     }
 }
 
-impl IntoElement for Switch {
-    type Element = <gpui::Stateful<gpui::Div> as IntoElement>::Element;
-
-    #[expect(clippy::too_many_lines, reason = "baseline")]
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
-        let has_icon = self.icon_on.is_some() || self.icon_off.is_some();
-
-        // Track colors (all Hsla for type consistency)
-        let (track_bg, track_border): (Hsla, Hsla) = if self.disabled {
-            if self.is_on {
-                (gpui::hsla(0.0, 0.0, 0.5, 0.12), TRANSPARENT)
-            } else {
-                (
-                    gpui::hsla(0.0, 0.0, 0.5, 0.12),
-                    gpui::hsla(0.0, 0.0, 0.5, 0.12),
-                )
-            }
-        } else if self.is_on {
-            (color(t.primary), color(t.primary))
-        } else {
-            (color(t.surface_container_highest), color(t.outline))
-        };
-
-        // Thumb colors (all Hsla for type consistency)
-        let (thumb_bg, thumb_icon_color): (Hsla, Hsla) = if self.disabled {
-            if self.is_on {
-                (color(t.surface), gpui::hsla(0.0, 0.0, 0.5, 0.38))
-            } else {
-                (
-                    gpui::hsla(0.0, 0.0, 0.5, 0.38),
-                    gpui::hsla(0.0, 0.0, 0.5, 0.38),
-                )
-            }
-        } else if self.is_on {
-            (color(t.on_primary), color(t.on_primary_container))
-        } else {
-            (color(t.outline), color(t.surface_container_highest))
-        };
-
-        // Thumb size: larger when on (24dp) or when has icon, smaller when off without icon (16dp)
-        let thumb_size = if self.is_on || has_icon {
-            SWITCH_THUMB_SIZE_ON
-        } else {
-            SWITCH_THUMB_SIZE_OFF
-        };
-
-        let elem_id = self
-            .id
-            .unwrap_or_else(|| gpui::ElementId::Name("switch".into()));
-
-        // Build the thumb
-        let mut thumb = div()
+impl RenderOnce for Switch {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let disabled = self.toggle.disabled;
+        let (track, outline, handle) = paint(self.on, disabled, &colors);
+        let side = if self.on { HANDLE_ON } else { HANDLE_OFF };
+        let indicator = div()
+            .relative()
             .flex()
+            .flex_none()
             .items_center()
-            .justify_center()
-            .size(px(thumb_size))
+            .when(self.on, |element| element.justify_end())
+            .w(px(TRACK_WIDTH))
+            .h(px(TRACK_HEIGHT))
+            // The handle keeps the same distance to the edge on both sides.
+            .px(px((TRACK_HEIGHT - side) / 2.0 - OUTLINE))
             .rounded_full()
-            .bg(thumb_bg);
+            .bg(track)
+            .border(px(OUTLINE))
+            .border_color(outline)
+            .when(!disabled, |track| {
+                track.child(state_layer(colors.on_surface))
+            })
+            .child(div().size(px(side)).rounded_full().bg(handle));
+        let state = if self.on {
+            Toggled::True
+        } else {
+            Toggled::False
+        };
+        self.toggle.draw(Role::Switch, state, indicator, &colors)
+    }
+}
 
-        // Thumb icon
-        if has_icon {
-            let icon_text = if self.is_on {
-                self.icon_on.as_deref().unwrap_or("")
-            } else {
-                self.icon_off.as_deref().unwrap_or("")
-            };
-            if !icon_text.is_empty() {
-                thumb = thumb.child(
-                    div()
-                        .text_size(px(16.0))
-                        .line_height(px(16.0))
-                        .text_color(thumb_icon_color)
-                        .child(icon_text.to_string()),
-                );
-            }
-        }
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
 
-        // Build the track
-        let track = div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .w(px(SWITCH_TRACK_WIDTH))
-            .h(px(SWITCH_TRACK_HEIGHT))
-            .rounded(px(SWITCH_TRACK_RADIUS))
-            .bg(track_bg)
-            .border(px(2.0))
-            .border_color(track_border)
-            // Position thumb: left when off, right when on
-            .when(self.is_on, |d| d.justify_end())
-            .when(!self.is_on, |d| d.justify_start())
-            .px(px(SWITCH_THUMB_MARGIN))
-            .child(thumb);
+    use super::*;
+    use crate::material::conformance::check;
 
-        // Row with optional label
-        let mut row = div()
-            .id(elem_id)
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(LABEL_GAP))
-            .cursor_pointer();
-
-        row = row.child(track);
-
-        if let Some(label_text) = self.label {
-            let label_color: Hsla = if self.disabled {
-                gpui::hsla(0.0, 0.0, 0.5, 0.38)
-            } else {
-                color(t.on_surface)
-            };
-            row = row.child(div().text_sm().text_color(label_color).child(label_text));
-        }
-
-        if let Some(handler) = self.on_toggle {
-            if !self.disabled {
-                row = row.on_mouse_down(MouseButton::Left, handler);
-            }
-        }
-
-        row.into_element()
+    #[gpui::test]
+    fn follows_the_press_rules(cx: &mut TestAppContext) {
+        let node = check(cx, "Switch", std::convert::identity, |id, label, off, n| {
+            Switch::new(id, label)
+                .on(true)
+                .disabled(off)
+                .on_click(move |_, _, _| n.add())
+                .into_any_element()
+        });
+        assert_eq!(node["toggled"], "True");
     }
 }

@@ -385,42 +385,33 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
                     .gap_3()
                     .p_4()
                     .child(
-                        Switch::new(theme)
+                        Switch::new("notif-switch", "Enable notifications")
                             .on(notifications)
-                            .label("Enable notifications")
-                            .on_toggle(cx.listener(|_this, _, _, cx| {
+                            .on_click(cx.listener(|_this, _, _, cx| {
                                 FORM_STATE.with(|s| {
                                     let mut state = s.borrow_mut();
                                     state.form.notifications = !state.form.notifications;
                                 });
                                 cx.notify();
-                            }))
-                            .id("notif-switch"),
+                            })),
                     )
                     .child(div().h(px(1.0)).mx_4().bg(rgb(theme.outline_variant)))
                     .child(
-                        Switch::new(theme)
+                        Switch::new("dark-switch", "Dark mode")
                             .on(router.dark_mode)
-                            .label("Dark mode")
-                            .on_toggle(cx.listener(|this, _, _, cx| {
-                                this.toggle_dark(cx);
-                            }))
-                            .id("dark-switch"),
+                            .on_click(cx.listener(|this, _, _, cx| this.toggle_dark(cx))),
                     )
                     .child(div().h(px(1.0)).mx_4().bg(rgb(theme.outline_variant)))
                     .child(
-                        Switch::new(theme)
+                        Switch::new("update-switch", "Auto-update")
                             .on(auto_update)
-                            .label("Auto-update")
-                            .with_icons()
-                            .on_toggle(cx.listener(|_this, _, _, cx| {
+                            .on_click(cx.listener(|_this, _, _, cx| {
                                 FORM_STATE.with(|s| {
                                     let mut state = s.borrow_mut();
                                     state.form.auto_update = !state.form.auto_update;
                                 });
                                 cx.notify();
-                            }))
-                            .id("update-switch"),
+                            })),
                     ),
             ),
         )
@@ -585,11 +576,9 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
                             .disabled(true),
                     )
                     .child(
-                        Switch::new(theme)
+                        Switch::new("sw-disabled", "Disabled switch")
                             .on(true)
-                            .label("Disabled switch")
-                            .disabled(true)
-                            .id("sw-disabled"),
+                            .disabled(true),
                     )
                     .child(
                         Radio::new("radio-disabled", "Disabled radio")

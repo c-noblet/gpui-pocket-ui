@@ -13,6 +13,7 @@ use crate::common::{column, section_label};
 pub(crate) struct State {
     agreed: bool,
     plan: usize,
+    sync: bool,
 }
 
 /// The page.
@@ -56,8 +57,20 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
                 .disabled(true),
         )
         .child(section_label("Switch", theme))
-        .child(Switch::new(theme).on(true).label("On").id("switch-on"))
-        .child(Switch::new(theme).label("Off").id("switch-off"))
+        .child(
+            Switch::new("switch", "Sync")
+                .on(state.sync)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.selection.sync = !this.selection.sync;
+                    cx.notify();
+                })),
+        )
+        .child(
+            Switch::new("switch-on", "On, off limits")
+                .on(true)
+                .disabled(true),
+        )
+        .child(Switch::new("switch-off", "Off, off limits").disabled(true))
         .child(section_label("Slider", theme))
         .child(Slider::new(theme).value(0.4).label("Volume"))
         .child(RangeSlider::new(theme).range(0.2, 0.7).label("Range"))

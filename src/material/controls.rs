@@ -10,4 +10,3 @@ use gpui::{MouseDownEvent, Window};
 pub(super) type ClickHandler = Box<dyn Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static>;
 
 // Label gap
-pub(super) const LABEL_GAP: f32 = 12.0;

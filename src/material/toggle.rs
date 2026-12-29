@@ -13,6 +13,8 @@ const LABEL_SIZE: f32 = 1.0;
 const LABEL_LINE: f32 = 1.5;
 /// Opacity of disabled content.
 pub(super) const DISABLED_CONTENT: f32 = 0.38;
+/// Opacity of a disabled fill or outline.
+pub(super) const DISABLED_FILL: f32 = 0.12;
 
 /// One toggle, as far as its indicator does not differ.
 pub(super) struct Toggle {
