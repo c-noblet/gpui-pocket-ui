@@ -1,7 +1,8 @@
 //! A table, a banner, empty states, images, a carousel and a pager.
 
 use gpui::{Context, Div, div, prelude::*};
-use gpui_pocket_ui::material::{Button, Card, Column, DataTable, SortOrder, Variant};
+use gpui_pocket_ui::icon::{CLOSE, SEARCH};
+use gpui_pocket_ui::material::{Button, Card, Column, DataTable, EmptyState, SortOrder, Variant};
 
 use super::Router;
 use crate::common::{column, section_label};
@@ -97,4 +98,17 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
     banner(router, column(), cx)
         .child(section_label("Data table"))
         .child(table(router, cx))
+        .child(section_label("Empty and error state"))
+        .child(
+            EmptyState::new("empty", "No messages")
+                .icon(SEARCH)
+                .body("New messages show up here."),
+        )
+        .child(
+            EmptyState::new("failed", "Could not load the trips")
+                .error()
+                .icon(CLOSE)
+                .body("Check the connection.")
+                .action(Button::new("reload", "Retry")),
+        )
 }

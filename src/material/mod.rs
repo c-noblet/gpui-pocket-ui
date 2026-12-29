@@ -50,6 +50,7 @@
 //! | [`swipe_row`] | SwipeRow: actions behind a row |
 //! | [`reorder_list`] | ReorderList |
 //! | [`data_table`] | DataTable |
+//! | [`empty_state`] | EmptyState |
 //! | [`long_list`] | LongList, built on demand, with pull to refresh |
 //! | [`expansion_tile`] | ExpansionTile |
 //! | [`chip`] | Chip variants |
@@ -98,6 +99,7 @@ mod toggle;
 
 // ── Feedback & overlays ──────────────────────────────────────────────────────
 pub mod dialog;
+pub mod empty_state;
 pub mod full_screen_dialog;
 pub mod menu;
 #[cfg(test)]
@@ -181,6 +183,7 @@ pub use card::{Card, CardVariant};
 pub use chip::{Chip, ChipKind};
 pub use data_table::{Column, DataTable, SortOrder};
 pub use divider::Divider;
+pub use empty_state::EmptyState;
 pub use expansion_tile::ExpansionTile;
 pub use list_tile::ListTile;
 pub use long_list::{LongList, LongListState};

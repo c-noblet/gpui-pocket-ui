@@ -33,6 +33,7 @@ missing roles and labels, fixed colours and API changes.
 | Row with swipe actions | `material` | Draft |
 | Reorderable list | `material` | Draft |
 | Data table | `material` | Draft |
+| Empty and error state | `material` | Draft |
 | Divider, tooltip, badge, avatar, skeleton, stat card | `material` | Draft |
 | Scaffold | `material` | Draft |
 | Dialogs: basic, full screen, simple | `material` | Draft |
