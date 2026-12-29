@@ -3,6 +3,9 @@
 //! With the `math` feature, `$formulas$` and `$$formulas$$` are typeset as KaTeX would, in the
 //! background; one it cannot draw shows its source, and a screen reader reads the source with its
 //! commands turned into characters.
+//! With the `mermaid` feature, a ```` ```mermaid ```` block of a flowchart, sequence, class, state,
+//! entity relationship, user journey, Gantt, pie, timeline, quadrant or git graph diagram is drawn
+//! in the colors of the theme. It scrolls sideways when wide. Anything else stays code.
 //! It is an entity: it keeps the parsed text and the selection.
 //!
 //! ```rust,ignore
@@ -104,6 +107,8 @@ pub struct Labels {
     pub quote: SharedString,
     /// Names a code block.
     pub code: SharedString,
+    /// Names a Mermaid diagram, before its source.
+    pub diagram: SharedString,
     /// Names a table, before its number of rows.
     pub table: SharedString,
     /// Copy the selection.
@@ -123,6 +128,7 @@ impl Default for Labels {
             to_do: "to do".into(),
             quote: "quote".into(),
             code: "code".into(),
+            diagram: "diagram".into(),
             table: "table, rows".into(),
             copy: "Copy".into(),
             select_all: "Select all".into(),
@@ -161,6 +167,9 @@ pub struct Markdown {
     drag: Option<Drag>,
     /// The ends of the word a long press took, while the finger is down.
     word: Option<(Pos, Pos)>,
+    /// What was rendered in the background and is shown.
+    #[cfg(any(feature = "math", feature = "mermaid"))]
+    held: crate::material::drawing::Held,
 }
 
 impl Focusable for Markdown {
@@ -188,6 +197,8 @@ impl Markdown {
             handles_shown: [None; 2],
             drag: None,
             word: None,
+            #[cfg(any(feature = "math", feature = "mermaid"))]
+            held: Default::default(),
         }
     }
 
@@ -323,6 +334,8 @@ impl Render for Markdown {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The runs painted this frame record themselves again.
         self.drawn.clear();
+        #[cfg(any(feature = "math", feature = "mermaid"))]
+        self.held.borrow_mut().clear();
         let view = cx.entity();
         let body = match self.list.clone() {
             Some(state) => list(state, {

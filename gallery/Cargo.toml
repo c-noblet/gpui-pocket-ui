@@ -27,6 +27,7 @@ log = "0.4"
 
 [features]
 math = ["gpui-pocket-ui/math"]
+mermaid = ["gpui-pocket-ui/mermaid"]
 
 [dev-dependencies]
 gpui = { version = "=0.3.0", default-features = false, features = ["test-support"] }

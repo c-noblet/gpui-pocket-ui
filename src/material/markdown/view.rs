@@ -16,9 +16,13 @@ use super::Markdown;
 use super::leaf::{Body, Leaf, LinkBox};
 use super::parse::{Group, GroupKind, Item, Mark, Node, Rich};
 use crate::icon;
+#[cfg(feature = "mermaid")]
+use crate::material::diagram;
+#[cfg(any(feature = "math", feature = "mermaid"))]
+use crate::material::drawing::{Held, State};
 use crate::material::flow::{Atom, AtomKind, Content, Flow, READING_SIZE};
 #[cfg(feature = "math")]
-use crate::material::{drawing::State, formula};
+use crate::material::formula;
 use crate::theme::{Colors, Theme};
 
 /// The longest line that stays easy to read, in rems (about 80 characters).
@@ -85,6 +89,8 @@ struct Pen<'a> {
     markdown: &'a Markdown,
     block: usize,
     colors: Colors,
+    #[cfg(feature = "mermaid")]
+    dark: bool,
     /// Numbers the containers of the block, for ids.
     count: usize,
     scrolls: Vec<(usize, ScrollHandle)>,
@@ -106,6 +112,8 @@ impl Markdown {
         let mut pen = Pen {
             block: index,
             colors: Theme::colors(window, cx),
+            #[cfg(feature = "mermaid")]
+            dark: Theme::get(cx).is_dark(window),
             count: 0,
             scrolls: Vec::new(),
             markdown: self,
@@ -152,8 +160,8 @@ impl Pen<'_> {
             Node::Paragraph(text) => self.paragraph(text, String::new(), window, cx),
             Node::Heading(level, text) => self.heading(*level, text, window, cx),
             Node::Code(text) => self.code(text, cx),
-            #[cfg(feature = "math")]
-            Node::Math(text) => self.math(text, window, cx),
+            #[cfg(any(feature = "math", feature = "mermaid"))]
+            Node::Drawn(text) => self.drawn(text, window, cx),
             Node::Quote(nodes) => self.quote(nodes, window, cx),
             Node::List { start, items } => self.list(*start, items, window, cx),
             Node::Table { align, rows } => self.table(align, rows, window, cx),
@@ -211,12 +219,20 @@ impl Pen<'_> {
         let shown = SharedString::from(text.text.clone());
         let reading = self.colors.on_surface_variant;
         let groups = text.groups.clone();
+        let look = Look {
+            #[cfg(any(feature = "math", feature = "mermaid"))]
+            held: self.markdown.held.clone(),
+            #[cfg(feature = "mermaid")]
+            colors: self.colors,
+            #[cfg(feature = "mermaid")]
+            dark: self.dark,
+        };
         Flow::new(move |shaping, _app| {
             let style = shaping.text_style();
             let rem = shaping.rem_size();
             let runs = runs(&style, shown.len(), &highlights, &code);
             let font_size = style.font_size.to_pixels(rem);
-            let atoms = atoms(&groups, &runs, font_size, shaping, _app);
+            let atoms = atoms(&groups, &shown, &look, &runs, font_size, shaping, _app);
             Content {
                 runs,
                 font_size,
@@ -339,37 +355,62 @@ impl Pen<'_> {
             .into_any_element()
     }
 
-    /// A formula on its own line, centered, that scrolls sideways when it is wide.
-    #[cfg(feature = "math")]
-    fn math(&mut self, text: &Rich, window: &mut Window, cx: &mut Context<Markdown>) -> AnyElement {
-        let label: SharedString = spoken_run(text).into();
-        let rem = window.rem_size();
-        let font_size = rems(BODY.0).to_pixels(rem);
-        // Its width is asked here, so that a wide one can scroll rather than shrink.
-        let width = text.groups.iter().find_map(|group| {
-            let GroupKind::Math { tex, block } = &group.kind else {
-                return None;
-            };
-            let color = self.colors.on_surface;
-            let scale = window.scale_factor();
-            match formula::request(tex, *block, font_size, color, scale, cx) {
-                State::Ready(drawing) => Some(drawing.extent().0),
-                State::Pending | State::Failed => None,
+    /// A formula or a diagram on its own, centered, that scrolls sideways when it is wide. A
+    /// diagram that is not drawn is code.
+    #[cfg(any(feature = "math", feature = "mermaid"))]
+    fn drawn(
+        &mut self,
+        text: &Rich,
+        window: &mut Window,
+        cx: &mut Context<Markdown>,
+    ) -> AnyElement {
+        let Some(group) = text.groups.first() else {
+            return self.code(text, cx);
+        };
+        let (width, shrinks, role, label) = match &group.kind {
+            #[cfg(feature = "math")]
+            GroupKind::Math { tex, block } => {
+                let font_size = rems(BODY.0).to_pixels(window.rem_size());
+                let color = self.colors.on_surface;
+                let scale = window.scale_factor();
+                let state = formula::request(tex, *block, font_size, color, scale, cx);
+                (width_of(&state), 1.0, Role::Math, spoken_run(text))
             }
-        });
+            #[cfg(feature = "mermaid")]
+            GroupKind::Diagram => {
+                let look = Look {
+                    held: self.markdown.held.clone(),
+                    colors: self.colors,
+                    dark: self.dark,
+                };
+                let state = diagram_state(&text.text, &look, window, cx);
+                if !matches!(state, State::Ready(_)) {
+                    return self.code(text, cx);
+                }
+                let said = format!("{}, {}", self.markdown.labels.diagram, text.text);
+                // Shrunk to fit down to this much, then it scrolls.
+                (width_of(&state), 0.75, Role::Image, said)
+            }
+            GroupKind::Ruby(_) => return self.code(text, cx),
+        };
+        let label = SharedString::from(label);
         let body = div()
             .id(("leaf", text.id))
-            .role(Role::Math)
+            .role(role)
             .aria_label(label.clone())
             .flex_grow(1.0)
-            .flex_shrink_0()
             .map(|sized| match width {
-                Some(width) => sized.min_w(width + px(8.0)),
+                // Its width is asked here, so that a wide one scrolls rather than shrinks.
+                Some(width) => sized
+                    .flex_basis(px(0.0))
+                    .flex_shrink(1.0)
+                    .min_w(width * shrinks + px(8.0)),
                 None => sized.w_full().flex_shrink(1.0),
             })
             .px(px(4.0))
             .text_center()
-            .child(self.leaf(text, cx));
+            // The text would ask its natural width of the layout; it takes what it is given.
+            .child(div().w_0().min_w_full().child(self.leaf(text, cx)));
         self.sideways(label, body).into_any_element()
     }
 
@@ -434,7 +475,8 @@ impl Pen<'_> {
             .font_family(self.markdown.mono.clone())
             .text_size(rems(SMALL.0))
             .line_height(rems(SMALL.1))
-            .child(self.leaf(text, cx));
+            // The text would ask its natural width of the layout; it takes what it is given.
+            .child(div().w_0().min_w_full().child(self.leaf(text, cx)));
         self.sideways(label, body)
             .bg(self.colors.surface_container_high)
             .into_any_element()
@@ -552,8 +594,8 @@ impl Pen<'_> {
                 | Node::List { .. }
                 | Node::Table { .. }
                 | Node::Rule => self.node(node, window, cx),
-                #[cfg(feature = "math")]
-                Node::Math(_) => self.node(node, window, cx),
+                #[cfg(any(feature = "math", feature = "mermaid"))]
+                Node::Drawn(_) => self.node(node, window, cx),
             });
         }
         div()
@@ -678,17 +720,37 @@ impl Pen<'_> {
     }
 }
 
+/// The colors a diagram is drawn with.
+struct Look {
+    #[cfg(any(feature = "math", feature = "mermaid"))]
+    held: Held,
+    #[cfg(feature = "mermaid")]
+    colors: Colors,
+    #[cfg(feature = "mermaid")]
+    dark: bool,
+}
+
+/// A diagram grows with the text of the system.
+#[cfg(feature = "mermaid")]
+fn diagram_state(source: &str, look: &Look, window: &Window, cx: &mut App) -> State {
+    let zoom = f32::from(window.rem_size()) / 16.0;
+    let scale = window.scale_factor();
+    diagram::request(source, &look.colors, look.dark, zoom, scale, cx)
+}
+
 /// The groups that are drawn whole now. A formula still being rendered, or that cannot be, is
 /// left as its source.
 fn atoms(
     groups: &[Group],
+    _source: &str,
+    _look: &Look,
     _runs: &[TextRun],
     _font_size: Pixels,
     _window: &Window,
     _cx: &mut App,
 ) -> Vec<Atom> {
     #[cfg_attr(
-        not(feature = "math"),
+        not(any(feature = "math", feature = "mermaid")),
         expect(
             clippy::unnecessary_filter_map,
             reason = "formulas are not always drawn"
@@ -702,10 +764,21 @@ fn atoms(
                 let color = color_at(_runs, group.range.start)?;
                 let scale = _window.scale_factor();
                 match formula::request(tex, *block, _font_size, color, scale, _cx) {
-                    State::Ready(drawing) => AtomKind::Drawing(drawing),
+                    State::Ready(drawing) => {
+                        _look.held.borrow_mut().push(drawing.clone());
+                        AtomKind::Drawing(drawing)
+                    }
                     State::Pending | State::Failed => return None,
                 }
             }
+            #[cfg(feature = "mermaid")]
+            GroupKind::Diagram => match diagram_state(_source, _look, _window, _cx) {
+                State::Ready(drawing) => {
+                    _look.held.borrow_mut().push(drawing.clone());
+                    AtomKind::Drawing(drawing)
+                }
+                State::Pending | State::Failed => return None,
+            },
         };
         Some(Atom {
             range: group.range.clone(),
@@ -735,6 +808,8 @@ fn spoken_run(text: &Rich) -> String {
             GroupKind::Ruby(reading) => out.push_str(reading),
             #[cfg(feature = "math")]
             GroupKind::Math { tex, .. } => out.push_str(&formula::readable(tex)),
+            #[cfg(feature = "mermaid")]
+            GroupKind::Diagram => out.push_str(&text.text[group.range.clone()]),
         }
         at = group.range.end;
     }
@@ -775,6 +850,14 @@ fn runs(
         .collect()
 }
 
+#[cfg(any(feature = "math", feature = "mermaid"))]
+fn width_of(state: &State) -> Option<Pixels> {
+    match state {
+        State::Ready(drawing) => Some(drawing.extent().0),
+        State::Pending | State::Failed => None,
+    }
+}
+
 /// A line break cannot be shaped in one line.
 fn flat(c: char) -> char {
     if c == '\n' { ' ' } else { c }
@@ -798,7 +881,7 @@ fn readings_over(text: &Rich, font: &Font, size: Pixels, window: &Window) -> Pix
     };
     text.groups.iter().take(80).fold(px(0.0), |sum, group| {
         #[cfg_attr(
-            not(feature = "math"),
+            not(any(feature = "math", feature = "mermaid")),
             expect(
                 clippy::infallible_destructuring_match,
                 reason = "readings are not the only groups"
@@ -809,6 +892,8 @@ fn readings_over(text: &Rich, font: &Font, size: Pixels, window: &Window) -> Pix
             // Its source is what was measured.
             #[cfg(feature = "math")]
             GroupKind::Math { .. } => return sum,
+            #[cfg(feature = "mermaid")]
+            GroupKind::Diagram => return sum,
         };
         let base = width(&text.text[group.range.clone()], size);
         sum + (width(reading, size * READING_SIZE) - base).max(px(0.0))

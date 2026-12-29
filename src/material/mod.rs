@@ -107,8 +107,10 @@ pub mod badge;
 pub mod bottom_app_bar;
 pub mod card;
 pub mod chip;
+#[cfg(feature = "mermaid")]
+mod diagram;
 pub mod divider;
-#[cfg(feature = "math")]
+#[cfg(any(feature = "math", feature = "mermaid"))]
 mod drawing;
 pub mod expansion_tile;
 mod flow;

@@ -22,6 +22,21 @@ allow = ["MPL-2.0"]
 crate = "option-ext"
 allow = ["MPL-2.0"]
 
+[[licenses.exceptions]]
+# CSS parsing in merman, behind the `mermaid` feature.
+crate = "cssparser"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+# The macros of cssparser.
+crate = "cssparser-macros"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+# Number formatting of cssparser.
+crate = "dtoa-short"
+allow = ["MPL-2.0"]
+
 [advisories]
 version = 2
 yanked = "deny"

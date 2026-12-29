@@ -26,12 +26,33 @@ ratex-parser = { version = "=0.1.16", optional = true }
 ratex-layout = { version = "=0.1.16", optional = true }
 ratex-render = { version = "=0.1.16", features = ["embed-fonts"], optional = true }
 ratex-types = { version = "=0.1.16", optional = true }
+# Mermaid (`mermaid`): the diagrams as SVG, painted by the resvg that gpui already uses.
+merman = { version = "=0.14.0", default-features = false, optional = true, features = [
+    "svg",
+    "parity-svg",
+    "layout-shoal",
+    "native-compact",
+    "diagram-flowchart",
+    "diagram-sequence",
+    "diagram-class",
+    "diagram-state",
+    "diagram-er",
+    "diagram-journey",
+    "diagram-gantt",
+    "diagram-pie",
+    "diagram-timeline",
+    "diagram-quadrant-chart",
+    "diagram-git-graph",
+] }
+resvg = { version = "0.49", optional = true }
 # What gpui paints an image from.
 image = { version = "0.25", default-features = false, features = ["png"], optional = true }
 
 [features]
 # Draw `$formulas$` in Markdown.
 math = ["dep:ratex-parser", "dep:ratex-layout", "dep:ratex-render", "dep:ratex-types", "dep:image"]
+# Draw ```mermaid blocks in Markdown.
+mermaid = ["dep:merman", "dep:resvg", "dep:image"]
 
 [dev-dependencies]
 gpui = { version = "=0.3.0", default-features = false, features = ["test-support"] }

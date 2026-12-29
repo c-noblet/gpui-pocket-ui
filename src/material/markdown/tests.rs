@@ -70,8 +70,8 @@ fn all_text(document: &Document) -> String {
 
 fn depth(node: &Node) -> usize {
     match node {
-        #[cfg(feature = "math")]
-        Node::Math(_) => 0,
+        #[cfg(any(feature = "math", feature = "mermaid"))]
+        Node::Drawn(_) => 0,
         Node::Quote(nodes) => 1 + nodes.iter().map(depth).max().unwrap_or(0),
         Node::List { items, .. } => {
             2 + items
@@ -534,7 +534,7 @@ const FORMULAS: &str = "Pour $x^2 \\leq {a|b}$ on a :\n\n$$\\frac{1}{2}$$\n\nFin
 #[test]
 fn a_formula_is_copied_as_its_source() {
     let document = parsed(FORMULAS);
-    assert!(matches!(document.blocks[1].node, Node::Math(_)));
+    assert!(matches!(document.blocks[1].node, Node::Drawn(_)));
     let text = all_text(&document);
     assert_eq!(
         text,
@@ -561,4 +561,32 @@ fn formulas_are_drawn_once_rendered_and_said_readably(cx: &mut TestAppContext) {
         drawn[&(0, 0)].layout.position_for_index(5).unwrap()
     });
     assert!(narrow.x > wide.x);
+}
+
+#[cfg(feature = "mermaid")]
+#[test]
+fn a_mermaid_block_of_a_drawn_kind_is_a_diagram_and_any_other_is_code() {
+    let blocks = parsed("```mermaid\nflowchart TD\n a[$x$ {b|c}] --> d\n```").blocks;
+    let [
+        super::parse::Block {
+            node: Node::Drawn(rich),
+            ..
+        },
+    ] = blocks.as_slice()
+    else {
+        panic!("{blocks:?}");
+    };
+    assert!(rich.text.starts_with("flowchart TD\n a[$x$ {b|c}]"));
+
+    let other = parsed("```mermaid\nmindmap\n  root\n```").blocks;
+    assert!(
+        matches!(
+            other.as_slice(),
+            [super::parse::Block {
+                node: Node::Code(_),
+                ..
+            }]
+        ),
+        "{other:?}"
+    );
 }

@@ -4,6 +4,7 @@
 // Geometry in floats.
 #![allow(clippy::arithmetic_side_effects, reason = "pixel arithmetic")]
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -13,11 +14,14 @@ use gpui::{App, Bounds, Corners, Global, Pixels, Point, RenderImage, Window, poi
 
 /// A job still running after this is given up: its source is shown.
 const DEADLINE: Duration = Duration::from_secs(3);
-/// The pixels kept, four bytes each.
+/// The pixels kept for later, four bytes each.
 const BUDGET: usize = 12 * 1024 * 1024;
+/// The pixels of what is on screen at once: past this, the source is shown.
+const LIMIT: usize = 96 * 1024 * 1024;
 /// The widest and tallest image drawn, in device pixels.
 pub(crate) const MAX_SIDE: u32 = 4096;
 /// The largest image drawn, in device pixels.
+#[cfg(feature = "math")]
 pub(crate) const MAX_PIXELS: u64 = 4 * 1024 * 1024;
 
 /// What a job gives back.
@@ -92,6 +96,10 @@ impl Drawing {
     }
 }
 
+/// The drawings a view shows now. The cache never drops them: dropping one would have it
+/// rendered again at once, without end.
+pub(crate) type Held = Rc<RefCell<Vec<Rc<Drawing>>>>;
+
 /// Where a job stands.
 #[derive(Clone)]
 pub(crate) enum State {
@@ -108,31 +116,54 @@ struct Cache {
 
 impl Global for Cache {}
 
+fn weight(state: &State) -> usize {
+    match state {
+        State::Ready(drawing) => drawing.bytes(),
+        State::Pending | State::Failed => 256,
+    }
+}
+
 impl Cache {
-    /// Drop what was used longest ago until the pixels fit.
-    fn trim(&mut self) {
-        let size = |state: &State| match state {
-            State::Ready(drawing) => drawing.bytes(),
-            State::Pending | State::Failed => 256,
-        };
-        let mut total: usize = self.entries.values().map(|(_, s)| size(s)).sum();
-        while total > BUDGET && self.entries.len() > 1 {
+    fn total(&self) -> usize {
+        self.entries.values().map(|(_, s)| weight(s)).sum()
+    }
+
+    /// Drop what nothing shows, used longest ago first, until the pixels fit.
+    fn trim(&mut self) -> Vec<Arc<RenderImage>> {
+        let mut total = self.total();
+        let mut dropped = Vec::new();
+        while total > BUDGET {
             let oldest = self
                 .entries
                 .iter()
+                .filter(|(_, (_, state))| match state {
+                    State::Ready(drawing) => Rc::strong_count(drawing) == 1,
+                    State::Failed => true,
+                    State::Pending => false,
+                })
                 .min_by_key(|(_, (used, _))| *used)
                 .map(|(key, _)| key.clone());
-            let Some(entry) = oldest.and_then(|key| self.entries.remove(&key)) else {
+            let Some((_, state)) = oldest.and_then(|key| self.entries.remove(&key)) else {
                 break;
             };
-            total = total.saturating_sub(size(&entry.1));
+            total = total.saturating_sub(weight(&state));
+            if let State::Ready(drawing) = state {
+                dropped.push(drawing.image.clone());
+            }
         }
+        dropped
     }
 
-    fn put(&mut self, key: String, state: State) {
+    /// Returns the images to free.
+    fn put(&mut self, key: String, state: State) -> Vec<Arc<RenderImage>> {
         self.used = self.used.wrapping_add(1);
+        let full = matches!(state, State::Ready(_)) && self.total() + weight(&state) > LIMIT;
+        let state = if full { State::Failed } else { state };
+        let shown = state.clone();
         self.entries.insert(key, (self.used, state));
-        self.trim();
+        let dropped = self.trim();
+        drop(shown);
+        dropped
     }
 }
 
@@ -158,7 +189,9 @@ pub(crate) fn request(
         let raster = rendered.await;
         app.update(|app| {
             let state = raster.map_or(State::Failed, |r| State::Ready(Rc::new(Drawing::new(r))));
-            app.default_global::<Cache>().put(named, state);
+            for image in app.default_global::<Cache>().put(named, state) {
+                app.drop_image(image, None);
+            }
             app.refresh_windows();
         });
     })
@@ -174,4 +207,41 @@ pub(crate) fn request(
     })
     .detach();
     State::Pending
+}
+
+#[cfg(test)]
+mod tests {
+    use std::rc::Rc;
+
+    use super::{BUDGET, Cache, Drawing, Raster, State};
+
+    fn large() -> Rc<Drawing> {
+        // Three of them pass the budget.
+        let pixels = image::RgbaImage::new(1024, 1280);
+        Rc::new(Drawing::new(Raster {
+            pixels,
+            scale: 2.0,
+            margin: 0.0,
+            ascent: 1.0,
+        }))
+    }
+
+    #[test]
+    fn what_is_shown_stays_and_the_rest_leaves_oldest_first() {
+        let mut cache = Cache::default();
+        let shown = [large(), large(), large()];
+        for (name, drawing) in ["a", "b", "c"].into_iter().zip(&shown) {
+            assert!(
+                cache
+                    .put(name.into(), State::Ready(drawing.clone()))
+                    .is_empty()
+            );
+        }
+        assert!(cache.total() > BUDGET);
+
+        drop(shown);
+        let dropped = cache.put("d".into(), State::Ready(large()));
+        assert_eq!(dropped.len(), 2);
+        assert!(cache.entries.keys().eq(["c", "d"]));
+    }
 }

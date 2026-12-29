@@ -55,6 +55,9 @@ pub(super) enum GroupKind {
     /// A formula; the text of the group is its source, dollars included.
     #[cfg(feature = "math")]
     Math { tex: String, block: bool },
+    /// A Mermaid diagram; the text of the group is its source.
+    #[cfg(feature = "mermaid")]
+    Diagram,
 }
 
 /// One run of selectable text.
@@ -83,9 +86,9 @@ pub(super) enum Node {
     Paragraph(Rich),
     Heading(u8, Rich),
     Code(Rich),
-    /// A formula on its own; its text is its source.
-    #[cfg(feature = "math")]
-    Math(Rich),
+    /// A formula or a diagram on its own; its text is its source.
+    #[cfg(any(feature = "math", feature = "mermaid"))]
+    Drawn(Rich),
     Quote(Vec<Node>),
     List {
         start: Option<u64>,
@@ -104,8 +107,8 @@ impl Node {
     pub(super) fn leaves<'a>(&'a self, out: &mut Vec<&'a Rich>) {
         match self {
             Node::Paragraph(text) | Node::Heading(_, text) | Node::Code(text) => out.push(text),
-            #[cfg(feature = "math")]
-            Node::Math(text) => out.push(text),
+            #[cfg(any(feature = "math", feature = "mermaid"))]
+            Node::Drawn(text) => out.push(text),
             Node::Quote(nodes) => nodes.iter().for_each(|node| node.leaves(out)),
             Node::List { items, .. } => {
                 for node in items.iter().flat_map(|item| &item.nodes) {
@@ -229,6 +232,8 @@ enum Leaf {
     Heading(u8),
     Code,
     Cell,
+    #[cfg(feature = "mermaid")]
+    Diagram,
 }
 
 struct Table {
@@ -310,6 +315,12 @@ impl Builder {
             }
             Tag::Paragraph | Tag::HtmlBlock => self.begin(Leaf::Paragraph),
             Tag::Heading { level, .. } => self.begin(Leaf::Heading(level as u8)),
+            #[cfg(feature = "mermaid")]
+            Tag::CodeBlock(CodeBlockKind::Fenced(info))
+                if info.split_whitespace().next() == Some("mermaid") =>
+            {
+                self.begin(Leaf::Diagram);
+            }
             Tag::CodeBlock(CodeBlockKind::Fenced(_) | CodeBlockKind::Indented) => {
                 self.begin(Leaf::Code);
             }
@@ -458,7 +469,13 @@ impl Builder {
         self.open_marks.clear();
         let kept = rich.text.trim_end_matches('\n').len();
         rich.text.truncate(kept);
-        if !matches!(leaf, Leaf::Code) {
+        let verbatim = match leaf {
+            Leaf::Code => true,
+            #[cfg(feature = "mermaid")]
+            Leaf::Diagram => true,
+            Leaf::Paragraph | Leaf::Heading(_) | Leaf::Cell => false,
+        };
+        if !verbatim {
             annotate(&mut rich);
         }
         match leaf {
@@ -466,6 +483,8 @@ impl Builder {
             Leaf::Paragraph => self.add(paragraph(rich)),
             Leaf::Heading(level) => self.add(Node::Heading(level, rich)),
             Leaf::Code => self.add(Node::Code(rich)),
+            #[cfg(feature = "mermaid")]
+            Leaf::Diagram => self.add(diagram(rich)),
             Leaf::Cell => {
                 let row = self.table.as_mut().and_then(|t| t.rows.last_mut());
                 if let Some(row) = row.filter(|row| row.len() < MAX_COLUMNS) {
@@ -507,6 +526,19 @@ impl Builder {
     }
 }
 
+/// A diagram of a kind that is drawn, or code.
+#[cfg(feature = "mermaid")]
+fn diagram(mut rich: Rich) -> Node {
+    if !crate::material::diagram::is_drawn(&rich.text) {
+        return Node::Code(rich);
+    }
+    rich.groups.push(Group {
+        range: 0..rich.text.len(),
+        kind: GroupKind::Diagram,
+    });
+    Node::Drawn(rich)
+}
+
 /// A paragraph that is one formula on its own is that formula.
 fn paragraph(rich: Rich) -> Node {
     #[cfg(feature = "math")]
@@ -516,7 +548,7 @@ fn paragraph(rich: Rich) -> Node {
                 && matches!(group.kind, GroupKind::Math { block: true, .. })
         };
         if matches!(rich.groups.as_slice(), [group] if alone(group)) {
-            return Node::Math(rich);
+            return Node::Drawn(rich);
         }
     }
     Node::Paragraph(rich)
@@ -610,8 +642,8 @@ fn number(node: &mut Node, next: &mut usize, between: &'static str) {
         Node::Paragraph(text) | Node::Heading(_, text) | Node::Code(text) => {
             take(text, next, between);
         }
-        #[cfg(feature = "math")]
-        Node::Math(text) => take(text, next, between),
+        #[cfg(any(feature = "math", feature = "mermaid"))]
+        Node::Drawn(text) => take(text, next, between),
         Node::Table { rows, .. } => {
             for row in rows {
                 for (column, cell) in row.iter_mut().enumerate() {

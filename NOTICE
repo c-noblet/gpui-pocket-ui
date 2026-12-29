@@ -31,3 +31,7 @@ google/material-design-icons.
 With the `math` feature, an app embeds the fonts of KaTeX (KaTeX/KaTeX), under
 the SIL Open Font License 1.1, through the crate `ratex-katex-fonts`. The
 layout engine is RaTeX (erweixin/RaTeX), MIT.
+
+With the `mermaid` feature, an app embeds merman (Latias94/merman), MIT or
+Apache-2.0, and through it cssparser and dtoa-short (servo), used unmodified
+from crates.io under the Mozilla Public License 2.0.

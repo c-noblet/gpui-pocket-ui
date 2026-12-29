@@ -8,6 +8,7 @@
 
 pub mod buttons;
 pub mod chips;
+pub mod diagrams;
 pub mod dialogs;
 pub mod drawer;
 pub mod feedback;
@@ -85,10 +86,11 @@ pub enum Screen {
     Markdown,
     Readings,
     Formulas,
+    Diagrams,
 }
 
 impl Screen {
-    const PAGES: [Screen; 17] = [
+    const PAGES: [Screen; 18] = [
         Screen::Buttons,
         Screen::Chips,
         Screen::Selection,
@@ -106,6 +108,7 @@ impl Screen {
         Screen::Markdown,
         Screen::Readings,
         Screen::Formulas,
+        Screen::Diagrams,
     ];
 
     /// Title shown in the app bar and on the index.
@@ -129,6 +132,7 @@ impl Screen {
             Screen::Markdown => "Markdown",
             Screen::Readings => "Readings",
             Screen::Formulas => "Formulas",
+            Screen::Diagrams => "Diagrams",
         }
     }
 
@@ -153,6 +157,7 @@ impl Screen {
             Screen::Markdown => "markdown",
             Screen::Readings => "readings",
             Screen::Formulas => "formulas",
+            Screen::Diagrams => "diagrams",
         }
     }
 
@@ -198,6 +203,7 @@ pub struct Router {
     lesson: Entity<Markdown>,
     readings: Entity<Markdown>,
     formulas: Entity<Markdown>,
+    diagrams: Entity<Markdown>,
 }
 
 impl Router {
@@ -226,6 +232,7 @@ impl Router {
             lesson: cx.new(|cx| Markdown::new("lesson", cx).with_text(markdown::LESSON)),
             readings: cx.new(|cx| Markdown::new("readings", cx).with_text(readings::LESSON)),
             formulas: cx.new(|cx| Markdown::new("formulas", cx).with_text(formulas::LESSON)),
+            diagrams: cx.new(|cx| Markdown::new("diagrams", cx).with_text(diagrams::LESSON)),
         }
     }
 
@@ -321,6 +328,7 @@ impl Router {
             Screen::Markdown => markdown::render(&self.lesson).into_any_element(),
             Screen::Readings => readings::render(&self.readings).into_any_element(),
             Screen::Formulas => formulas::render(&self.formulas).into_any_element(),
+            Screen::Diagrams => diagrams::render(&self.diagrams).into_any_element(),
         }
     }
 

@@ -159,7 +159,7 @@ pub(crate) fn spoken(text: &str, atoms: &[Atom]) -> String {
     let mut at = 0;
     for atom in atoms {
         #[cfg_attr(
-            not(feature = "math"),
+            not(any(feature = "math", feature = "mermaid")),
             expect(
                 clippy::infallible_destructuring_match,
                 reason = "readings are not the only groups"
@@ -167,7 +167,7 @@ pub(crate) fn spoken(text: &str, atoms: &[Atom]) -> String {
         )]
         let reading = match &atom.kind {
             AtomKind::Ruby(reading) => reading,
-            #[cfg(feature = "math")]
+            #[cfg(any(feature = "math", feature = "mermaid"))]
             AtomKind::Drawing(_) => continue,
         };
         out.push_str(&text[at..atom.range.start]);
