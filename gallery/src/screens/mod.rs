@@ -17,6 +17,7 @@ pub mod fields;
 pub mod form;
 pub mod formulas;
 pub mod glass;
+pub mod inputs;
 pub mod lists;
 pub mod long_list;
 pub mod markdown;
@@ -93,10 +94,11 @@ pub enum Screen {
     LongList,
     Rows,
     Content,
+    Select,
 }
 
 impl Screen {
-    const PAGES: [Screen; 21] = [
+    const PAGES: [Screen; 22] = [
         Screen::Buttons,
         Screen::Chips,
         Screen::Selection,
@@ -118,6 +120,7 @@ impl Screen {
         Screen::LongList,
         Screen::Rows,
         Screen::Content,
+        Screen::Select,
     ];
 
     /// Title shown in the app bar and on the index.
@@ -145,6 +148,7 @@ impl Screen {
             Screen::LongList => "Long list",
             Screen::Rows => "Rows",
             Screen::Content => "Content",
+            Screen::Select => "Select",
         }
     }
 
@@ -173,6 +177,7 @@ impl Screen {
             Screen::LongList => "long-list",
             Screen::Rows => "rows",
             Screen::Content => "content",
+            Screen::Select => "select",
         }
     }
 
@@ -218,6 +223,7 @@ pub struct Router {
     long_list: long_list::State,
     rows: rows::State,
     content: content::State,
+    pub(crate) inputs: inputs::State,
     lesson: Entity<Markdown>,
     readings: Entity<Markdown>,
     formulas: Entity<Markdown>,
@@ -248,6 +254,7 @@ impl Router {
             long_list: long_list::State::new(),
             rows: rows::State::default(),
             content: content::State::default(),
+            inputs: inputs::State::new(cx),
             lesson: cx.new(|cx| Markdown::new("lesson", cx).with_text(markdown::LESSON)),
             readings: cx.new(|cx| Markdown::new("readings", cx).with_text(readings::LESSON)),
             formulas: cx.new(|cx| Markdown::new("formulas", cx).with_text(formulas::LESSON)),
@@ -351,6 +358,7 @@ impl Router {
             Screen::LongList => long_list::render(self, cx).into_any_element(),
             Screen::Rows => rows::render(self, cx).into_any_element(),
             Screen::Content => content::render(self, cx).into_any_element(),
+            Screen::Select => inputs::select(self, cx).into_any_element(),
         }
     }
 
@@ -457,6 +465,7 @@ impl Render for Router {
             );
 
         let host = OverlayHost::new(page).overlay(self.dialog(cx));
+        let host = inputs::host(host, &self.inputs, cx);
         overlays::host(host, &self.overlays, cx)
     }
 }

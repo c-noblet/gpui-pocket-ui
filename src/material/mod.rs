@@ -216,3 +216,8 @@ pub use simple_dialog::{DialogOption, SimpleDialog};
 pub use snackbar::{Snackbar, SnackbarDuration, SnackbarHost};
 pub use stat_card::{StatCard, Trend};
 pub use text_field::{TextField, TextFieldEvent};
+
+// ── Inputs ───────────────────────────────────────────────────────────────────
+pub mod select;
+
+pub use select::Select;
