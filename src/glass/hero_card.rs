@@ -89,6 +89,7 @@ pub fn hero_card(dark: bool) -> impl IntoElement {
                                 .flex()
                                 .items_center()
                                 .justify_center()
+                                .flex_none()
                                 .size(px(44.0))
                                 .rounded(px(10.0))
                                 .bg(hsla(0.6, 0.7, 0.6, 0.3))
@@ -99,6 +100,8 @@ pub fn hero_card(dark: bool) -> impl IntoElement {
                             div()
                                 .flex()
                                 .flex_col()
+                                .flex_1()
+                                .min_w_0()
                                 .child(
                                     div()
                                         .text_lg()
