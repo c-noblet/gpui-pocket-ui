@@ -317,7 +317,7 @@ _ios_run_simulator() {
     xcrun simctl install "$sim_id" "$app_path"
 
     info "Launching app..."
-    xcrun simctl launch --terminate-running-process "$sim_id" dev.gpui.mobile.example
+    xcrun simctl launch --terminate-running-process "$sim_id" io.github.c-noblet.gpui-pocket.example
     info "App launched on simulator! 🚀"
 }
 
@@ -355,7 +355,7 @@ _ios_run_device() {
         info "Launching app on device..."
         xcrun devicectl device process launch \
             --device "$device_id" \
-            dev.gpui.mobile.example \
+            io.github.c-noblet.gpui-pocket.example \
             2>&1 || true
 
         info "App launched on device! 🚀"
@@ -524,7 +524,7 @@ _android_install_and_launch() {
 
     info "Launching app..."
     adb shell am start \
-        -n "dev.gpui.mobile.example/dev.gpui.mobile.GpuiActivity" \
+        -n "io.github.c_noblet.gpui_pocket.example/io.github.c_noblet.gpui_pocket.GpuiActivity" \
         -a android.intent.action.MAIN \
         -c android.intent.category.LAUNCHER \
         2>&1
