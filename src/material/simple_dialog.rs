@@ -106,8 +106,10 @@ impl RenderOnce for DialogOption {
         } else {
             (colors.on_surface, colors.on_surface_variant)
         };
-        if self.selected == Some(true) && self.row.icon.is_none() {
-            self.row.icon = Some(icon::CHECK.into());
+        if let (Some(selected), None) = (self.selected, &self.row.icon) {
+            // The others keep the room of the tick.
+            let tick = if selected { icon::CHECK } else { "" };
+            self.row.icon = Some(tick.into());
         }
         let look = Look {
             radius: 0.0,

@@ -140,13 +140,10 @@ impl RenderOnce for MenuItem {
         } else {
             Role::MenuItem
         };
-        if self.checked == Some(true) {
-            self.row.icon = Some(icon::CHECK.into());
-        }
-        // An unchecked item keeps the room of the tick.
-        let blank = self.checked == Some(false);
-        if blank {
-            self.row.icon = Some(SharedString::default());
+        if let Some(checked) = self.checked {
+            // An unchecked item keeps the room of the tick.
+            let tick = if checked { icon::CHECK } else { "" };
+            self.row.icon = Some(tick.into());
         }
         self.row
             .draw(self.id, role, &look)

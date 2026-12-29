@@ -57,7 +57,14 @@ impl Row {
             Some(trailing) => format!("{}, {trailing}", self.label).into(),
             None => self.label.clone(),
         };
-        let icon = |path| glyph(path, look.icons, Some(ICON));
+        // An empty path keeps the room of an icon, so that labels stay aligned.
+        let icon = |path: SharedString| {
+            if path.is_empty() {
+                div().flex_none().size(px(ICON)).into_any_element()
+            } else {
+                glyph(path, look.icons, Some(ICON)).into_any_element()
+            }
+        };
         let drawn = div()
             .relative()
             .flex()
