@@ -3,6 +3,7 @@
 use gpui::{App, Context, Div, Entity, SharedString, Window, prelude::*};
 use gpui_pocket_ui::material::code_input::{CodeInput, CodeInputEvent};
 use gpui_pocket_ui::material::date_picker::{Date, DateNames, Month, Weekday};
+use gpui_pocket_ui::material::flow_stepper::{FlowStepper, Step};
 use gpui_pocket_ui::material::menu::MenuAnchor;
 use gpui_pocket_ui::material::text_field::{TextField, TextFieldEvent};
 use gpui_pocket_ui::material::time_input::{Time, TimeInput, TimeInputEvent, TimeLabels};
@@ -29,6 +30,7 @@ pub(crate) struct State {
     code_done: Option<SharedString>,
     wrong_code: Entity<CodeInput>,
     stars: u8,
+    step: usize,
 }
 
 impl State {
@@ -64,6 +66,7 @@ impl State {
             code_done: None,
             wrong_code,
             stars: 0,
+            step: 1,
         }
     }
 }
@@ -325,5 +328,39 @@ pub(crate) fn rating(router: &Router, cx: &mut Context<Router>) -> Div {
             Rating::new("rating-average", "Average", stars)
                 .value(4)
                 .read_only(true),
+        )
+}
+
+/// The flow stepper page.
+pub(crate) fn steps(router: &Router, cx: &mut Context<Router>) -> Div {
+    let current = router.inputs.step;
+    let step = |title, index: usize, content| {
+        let step = Step::new(title).content(content);
+        if index < current {
+            step.done("Completed")
+        } else {
+            step
+        }
+    };
+    column()
+        .child(section_label("Press a step"))
+        .child(
+            FlowStepper::new("order", "Order")
+                .step(step("Delivery address", 0, "Where it goes."))
+                .step(step("Payment", 1, "How you pay."))
+                .step(step("Summary", 2, "What you ordered."))
+                .current(current)
+                .on_select(cx.listener(|this, index, _, cx| {
+                    this.inputs.step = *index;
+                    cx.notify();
+                })),
+        )
+        .child(section_label("Error, nothing to press"))
+        .child(
+            FlowStepper::new("upload", "Upload")
+                .step(Step::new("Choose the file").done("Completed"))
+                .step(Step::new("Send it").error("The server refused it"))
+                .step(Step::new("Publish").supporting("Once it is sent"))
+                .current(1),
         )
 }

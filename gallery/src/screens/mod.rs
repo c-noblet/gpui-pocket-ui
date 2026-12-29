@@ -101,10 +101,11 @@ pub enum Screen {
     TimeInput,
     CodeInput,
     Rating,
+    FlowStepper,
 }
 
 impl Screen {
-    const PAGES: [Screen; 28] = [
+    const PAGES: [Screen; 29] = [
         Screen::Buttons,
         Screen::Chips,
         Screen::Selection,
@@ -133,6 +134,7 @@ impl Screen {
         Screen::TimeInput,
         Screen::CodeInput,
         Screen::Rating,
+        Screen::FlowStepper,
     ];
 
     /// Title shown in the app bar and on the index.
@@ -167,6 +169,7 @@ impl Screen {
             Screen::TimeInput => "Time input",
             Screen::CodeInput => "Code entry",
             Screen::Rating => "Rating",
+            Screen::FlowStepper => "Flow steps",
         }
     }
 
@@ -202,6 +205,7 @@ impl Screen {
             Screen::TimeInput => "time",
             Screen::CodeInput => "code",
             Screen::Rating => "rating",
+            Screen::FlowStepper => "steps",
         }
     }
 
@@ -389,6 +393,7 @@ impl Router {
             Screen::TimeInput => inputs::time(self, cx).into_any_element(),
             Screen::CodeInput => inputs::code(self, cx).into_any_element(),
             Screen::Rating => inputs::rating(self, cx).into_any_element(),
+            Screen::FlowStepper => inputs::steps(self, cx).into_any_element(),
         }
     }
 
