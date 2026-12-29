@@ -111,3 +111,16 @@ fn a_submenu_opens_under_its_item_and_says_so(cx: &mut TestAppContext) {
     press(cx, "enter");
     assert_eq!(clicks.get(), 1);
 }
+
+#[gpui::test]
+fn a_choice_is_spoken_as_one_of_several(cx: &mut TestAppContext) {
+    let (_, cx) = overlay::show(cx, |state, anchor, _, dismiss| {
+        Menu::new(state, anchor, "Size", move |e, w, app| dismiss(e, w, app))
+            .item(MenuItem::new("small", "Small").choice(true))
+            .into()
+    });
+
+    let small = node(&tree(cx), "Small");
+    assert_eq!(small["role"], "MenuItemRadio");
+    assert_eq!(small["toggled"], "True", "{small}");
+}

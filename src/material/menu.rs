@@ -74,6 +74,8 @@ pub struct MenuItem {
     checked: Option<bool>,
     /// Under a [`Submenu`].
     nested: bool,
+    /// One choice among the others, not a check box.
+    single: bool,
 }
 
 impl MenuItem {
@@ -84,6 +86,7 @@ impl MenuItem {
             row: Row::new(label),
             checked: None,
             nested: false,
+            single: false,
         }
     }
 
@@ -103,6 +106,12 @@ impl MenuItem {
     pub fn checked(mut self, checked: bool) -> Self {
         self.checked = Some(checked);
         self
+    }
+
+    /// Make it one choice among the others, ticked when it is the current one.
+    pub fn choice(mut self, current: bool) -> Self {
+        self.single = true;
+        self.checked(current)
     }
 
     /// Shown greyed, and neither pressed nor focused.
@@ -150,10 +159,10 @@ impl RenderOnce for MenuItem {
         if self.nested {
             look.start += NESTED;
         }
-        let role = if self.checked.is_some() {
-            Role::MenuItemCheckBox
-        } else {
-            Role::MenuItem
+        let role = match self.checked {
+            Some(_) if self.single => Role::MenuItemRadio,
+            Some(_) => Role::MenuItemCheckBox,
+            None => Role::MenuItem,
         };
         if let Some(checked) = self.checked {
             // An unchecked item keeps the room of the tick.
