@@ -34,11 +34,48 @@ pub(crate) fn bind(cx: &mut App) {
 }
 
 fn in_active_window(cx: &mut App, step: fn(&mut Window, &mut App)) {
-    let Some(handle) = cx.active_window() else {
+    // gpui-pocket names no active window on Android, where there is only one.
+    let only = || match cx.windows().as_slice() {
+        [window] => Some(*window),
+        _ => None,
+    };
+    let Some(handle) = cx.active_window().or_else(only) else {
         return;
     };
     cx.defer(move |cx| {
         // A window closed meanwhile has no focus to move.
         handle.update(cx, |_, window, cx| step(window, cx)).ok();
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::material::Button;
+    use crate::theme::Theme;
+    use gpui::{Context, IntoElement, Keystroke, Render, TestAppContext, Window, div, prelude::*};
+
+    struct Page;
+
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .child(Button::new("first", "First"))
+                .child(Button::new("second", "Second"))
+        }
+    }
+
+    #[gpui::test]
+    fn tab_moves_the_focus_when_the_platform_names_no_active_window(cx: &mut TestAppContext) {
+        cx.update(|cx| crate::init(Theme::default(), cx));
+        let (_, cx) = cx.add_window_view(|_, _| Page);
+        cx.run_until_parked();
+        assert!(cx.update(|_, cx| cx.active_window()).is_none());
+
+        cx.update(|window, app| {
+            window.dispatch_keystroke(Keystroke::parse("tab").unwrap(), app);
+        });
+        cx.run_until_parked();
+
+        assert!(cx.update(|window, cx| window.focused(cx)).is_some());
+    }
 }

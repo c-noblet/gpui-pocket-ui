@@ -8,7 +8,7 @@ plugins {
     id("com.android.application")
 }
 
-// The Java sources of gpui-pocket come from the checkout cargo builds it from.
+// The Java and Kotlin sources of gpui-pocket come from the checkout cargo builds it from.
 val galleryDir: File = rootProject.projectDir.parentFile.parentFile
 val pocketDir: File = run {
     val metadata = providers.exec {
@@ -22,7 +22,7 @@ val pocketDir: File = run {
 
 android {
     namespace = "io.github.c_noblet.gpui_pocket_ui.gallery"
-    compileSdk = 34
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "io.github.c_noblet.gpui_pocket_ui.gallery"
@@ -65,19 +65,17 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // The pre-built .so files, and the Java natives of gpui-pocket: the core, and
-    // the packages the gallery and Pocket UI turn on.
+    // The pre-built .so files, and the classes of gpui-pocket. The core is Kotlin,
+    // which needs its own source set; the Packages the gallery turns on have none.
     sourceSets {
         getByName("main") {
             jniLibs.srcDirs("src/main/jniLibs")
             java.srcDir(File(pocketDir, "src/android/java"))
-            java.srcDir(File(pocketDir, "src/packages/deeplink/java"))
-            // Pocket UI copies through it.
-            java.srcDir(File(pocketDir, "src/packages/clipboard/java"))
+            kotlin.srcDir(File(pocketDir, "src/android/java"))
         }
     }
 
