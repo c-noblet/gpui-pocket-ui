@@ -4,8 +4,9 @@
 //! Material Design 3 Expansion Tile.
 use gpui::{AnyElement, MouseButton, MouseDownEvent, Stateful, Window, div, prelude::*, px, rgb};
 
-use super::list_tile::ClickHandler;
 use super::theme::MaterialTheme;
+
+type ClickHandler = Box<dyn Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static>;
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  ExpansionTile

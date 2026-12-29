@@ -202,7 +202,7 @@ pub use card::{Card, CardVariant};
 pub use chip::{Chip, ChipKind};
 pub use divider::Divider;
 pub use expansion_tile::ExpansionTile;
-pub use list_tile::{ListTile, ListTileDensity};
+pub use list_tile::ListTile;
 pub use segmented::SegmentedButton;
 pub use tooltip::{RichTooltip, Tooltip};
 

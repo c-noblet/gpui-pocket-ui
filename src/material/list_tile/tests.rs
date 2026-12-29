@@ -1,0 +1,64 @@
+use super::*;
+use crate::material::conformance;
+use crate::test_support::{open, tree};
+use gpui::{Context, Render, TestAppContext};
+
+#[gpui::test]
+fn a_pressed_tile_follows_the_control_rules(cx: &mut TestAppContext) {
+    conformance::check(
+        cx,
+        "Button",
+        |id| id,
+        |id, label, disabled, clicks| {
+            ListTile::new(id, label)
+                .disabled(disabled)
+                .on_click(move |_, _, _| clicks.add())
+                .into_any_element()
+        },
+    );
+}
+
+struct Page;
+
+impl Render for Page {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .w(px(320.0))
+            .flex()
+            .flex_col()
+            .child(ListTile::new("one", "One"))
+            .child(ListTile::new("two", "Two").supporting("Under"))
+            .child(
+                ListTile::new("three", "Three")
+                    .overline("Over")
+                    .supporting("Under")
+                    .trailing_text("10:24")
+                    .selected(true),
+            )
+            .child(ListTile::new("off", "Off").disabled(true))
+    }
+}
+
+#[gpui::test]
+fn heights_follow_the_number_of_texts(cx: &mut TestAppContext) {
+    let (_, cx) = open(cx, |_, _| Page);
+
+    for (id, height) in [("one", 56.0), ("two", 72.0), ("three", 88.0)] {
+        let size = cx.debug_bounds(id).unwrap().size;
+        assert_eq!(size.width, px(320.0), "{id}");
+        assert!(size.height >= px(height), "{id}: {size:?}");
+    }
+    assert_eq!(cx.debug_bounds("one").unwrap().size.height, px(56.0));
+}
+
+#[gpui::test]
+fn a_still_tile_is_one_list_item_with_all_its_texts(cx: &mut TestAppContext) {
+    let (_, cx) = open(cx, |_, _| Page);
+
+    let nodes = tree(cx);
+
+    let three = conformance::node(&nodes, "Over, Three, Under, 10:24");
+    assert_eq!(three["role"], "ListItem");
+    assert_eq!(three["selected"], true);
+    assert!(!three["on_action"].to_string().contains("Click"));
+}
