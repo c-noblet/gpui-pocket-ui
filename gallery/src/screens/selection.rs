@@ -75,10 +75,9 @@ fn sliders(state: &State, cx: &mut Context<Router>) -> Div {
         )
 }
 
-/// The page.
-pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
-    let state = &router.selection;
+fn checkboxes(state: &State, cx: &mut Context<Router>) -> Div {
     column()
+        .p_0()
         .child(section_label("Checkbox"))
         .child(
             Checkbox::new("cb", "I agree")
@@ -103,24 +102,11 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
                 .checked(true)
                 .error("the offer has ended"),
         )
-        .child(section_label("Radio"))
-        .child(
-            RadioGroup::new("plan", "Plan")
-                .option("First")
-                .option("Second")
-                .selected(Some(state.plan))
-                .on_select(cx.listener(|this, index, _, cx| {
-                    this.selection.plan = *index;
-                    cx.notify();
-                })),
-        )
-        .child(
-            RadioGroup::new("plan-off", "Unavailable plan")
-                .option("First, off")
-                .option("Second, off")
-                .selected(Some(0))
-                .disabled(true),
-        )
+}
+
+fn switches(state: &State, cx: &mut Context<Router>) -> Div {
+    column()
+        .p_0()
         .child(section_label("Switch"))
         .child(
             Switch::new("switch", "Sync")
@@ -152,6 +138,32 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
                 .disabled(true),
         )
         .child(Switch::new("switch-off", "Off, off limits").disabled(true))
+}
+
+/// The page.
+pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
+    let state = &router.selection;
+    column()
+        .child(checkboxes(state, cx))
+        .child(section_label("Radio"))
+        .child(
+            RadioGroup::new("plan", "Plan")
+                .option("First")
+                .option("Second")
+                .selected(Some(state.plan))
+                .on_select(cx.listener(|this, index, _, cx| {
+                    this.selection.plan = *index;
+                    cx.notify();
+                })),
+        )
+        .child(
+            RadioGroup::new("plan-off", "Unavailable plan")
+                .option("First, off")
+                .option("Second, off")
+                .selected(Some(0))
+                .disabled(true),
+        )
+        .child(switches(state, cx))
         .child(section_label("Slider"))
         .child(sliders(&router.selection, cx))
 }
