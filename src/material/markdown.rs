@@ -1,5 +1,6 @@
 //! Markdown, read-only: headings, lists, emphasis, links, inline code and code blocks, quotes,
-//! tables and rules. It is an entity: it keeps the parsed text and the selection.
+//! tables, rules and readings written `{base|reading}` (see [`Ruby`](crate::material::Ruby)).
+//! It is an entity: it keeps the parsed text and the selection.
 //!
 //! ```rust,ignore
 //! let lesson = cx.new(|cx| Markdown::new("lesson", cx).with_text(&source));
@@ -37,11 +38,12 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, Bounds, ClipboardItem, Context, ElementId, FocusHandle, Focusable, KeyBinding,
-    ListAlignment, ListState, Pixels, ScrollHandle, SharedString, TextLayout, Window, actions,
-    canvas, deferred, div, list, prelude::*, px,
+    ListAlignment, ListState, Pixels, ScrollHandle, SharedString, Window, actions, canvas,
+    deferred, div, list, prelude::*, px,
 };
 
 use gestures::{Drag, Handle};
+use leaf::Laid;
 use overlay::Overlay;
 use parse::Document;
 use select::{Pos, Selection};
@@ -130,7 +132,7 @@ type LoadPicture = Rc<dyn Fn(&str, &str, &mut Window, &mut App) -> Option<AnyEle
 
 /// A run of text as last painted.
 struct Drawn {
-    layout: TextLayout,
+    layout: Laid,
     /// What the screen around it lets show.
     clip: Bounds<Pixels>,
 }

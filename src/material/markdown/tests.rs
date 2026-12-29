@@ -486,3 +486,41 @@ fn appending_keeps_a_selection_it_does_not_touch(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(selected(&markdown, cx), "alpha");
 }
+
+const READINGS: &str = "{日本語|にほんご}を **{勉強|べんきょう}** する。`{a|b}` [{本|ほん}](https://example.org/h) {oops";
+
+#[test]
+fn readings_leave_only_the_base_in_the_text_and_its_copy() {
+    let document = parsed(READINGS);
+    assert_eq!(all_text(&document), "日本語を 勉強 する。{a|b} 本 {oops");
+    let Node::Paragraph(text) = &document.blocks[0].node else {
+        panic!("paragraph expected");
+    };
+    let of = |range: &std::ops::Range<usize>| &text.text[range.clone()];
+    let groups: Vec<_> = text.groups.iter().map(|g| of(&g.range)).collect();
+    assert_eq!(groups, ["日本語", "勉強", "本"]);
+    assert_eq!(of(&text.marks[0].0), "勉強");
+    assert_eq!(of(&text.links[0].range), "本");
+}
+
+#[gpui::test]
+fn a_text_with_readings_is_selected_and_said_once(cx: &mut TestAppContext) {
+    let (markdown, cx) = page(cx, with(READINGS));
+    let said = format!("{:?}", tree(cx));
+    assert!(said.contains("にほんごを べんきょう する"), "{said}");
+    assert!(!said.contains("日本語"), "{said}");
+
+    let start = at(&markdown, cx, 0, 0, 0);
+    cx.simulate_event(gpui::MouseDownEvent {
+        position: start + point(px(2.0), px(0.0)),
+        button: gpui::MouseButton::Left,
+        click_count: 2,
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    let selected = cx.update(|_, app| markdown.read(app).selected_text());
+    assert!(
+        !selected.is_empty() && "日本語を ".starts_with(&selected),
+        "{selected:?}"
+    );
+}

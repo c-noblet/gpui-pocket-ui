@@ -2,18 +2,22 @@
 // Geometry in floats and small counts, which cannot overflow.
 #![allow(clippy::arithmetic_side_effects, reason = "pixel arithmetic")]
 
+use std::ops::Range;
+
 use gpui::accesskit::{Action, Role};
 use gpui::{
-    AnyElement, Context, Div, FontStyle, FontWeight, HighlightStyle, KeyDownEvent, Pixels,
-    ScrollHandle, SharedString, Stateful, StrikethroughStyle, StyledText, TextRun, Window, div,
-    point, prelude::*, px, relative, rems, svg, transparent_black,
+    AnyElement, Context, Div, Font, FontStyle, FontWeight, HighlightStyle, KeyDownEvent, Pixels,
+    ScrollHandle, SharedString, Stateful, StrikethroughStyle, StyledText, TextRun, TextStyle,
+    Window, div, point, prelude::*, px, relative, rems, svg, transparent_black,
 };
 use pulldown_cmark::Alignment;
 
 use super::Markdown;
-use super::leaf::{Leaf, LinkBox};
-use super::parse::{Item, Mark, Node, Rich};
+use super::leaf::{Body, Leaf, LinkBox};
+use super::parse::{Group, GroupKind, Item, Mark, Node, Rich};
 use crate::icon;
+use crate::material::flow::{Atom, AtomKind, Content, Flow, READING_SIZE};
+use crate::material::ruby::spoken;
 use crate::theme::{Colors, Theme};
 
 /// The longest line that stays easy to read, in rems (about 80 characters).
@@ -169,22 +173,54 @@ impl Pen<'_> {
                 label: format!("{name}, {}", self.markdown.labels.link).into(),
             }
         });
-        let styled = StyledText::new(SharedString::from(text.text.clone()))
-            .with_highlights(self.highlights(text))
-            .with_font_family_overrides(
-                text.marks
-                    .iter()
-                    .filter(|(_, mark)| *mark == Mark::Code)
-                    .map(|(range, _)| (range.clone(), self.markdown.mono.clone())),
-            );
+        let highlights = self.highlights(text);
+        let code = text
+            .marks
+            .iter()
+            .filter(|(_, mark)| *mark == Mark::Code)
+            .map(|(range, _)| (range.clone(), self.markdown.mono.clone()));
+        let body = if text.groups.is_empty() {
+            Body::Text(
+                StyledText::new(SharedString::from(text.text.clone()))
+                    .with_highlights(highlights)
+                    .with_font_family_overrides(code),
+            )
+        } else {
+            Body::Flow(self.flow(text, highlights, code.collect()))
+        };
         Leaf {
             markdown: cx.entity(),
             key: (self.block, text.id),
-            text: styled,
+            text: body,
             links: links.collect(),
             open: self.markdown.open_link.clone(),
             ring: self.colors.primary,
         }
+    }
+
+    /// A run with groups, styled as `StyledText` would.
+    fn flow(
+        &self,
+        text: &Rich,
+        highlights: Vec<(Range<usize>, HighlightStyle)>,
+        code: Vec<(Range<usize>, SharedString)>,
+    ) -> Flow {
+        let shown = SharedString::from(text.text.clone());
+        let reading = self.colors.on_surface_variant;
+        let atoms: Vec<Atom> = text.groups.iter().map(atom).collect();
+        Flow::new(move |shaping, _| {
+            let style = shaping.text_style();
+            let rem = shaping.rem_size();
+            Content {
+                runs: runs(&style, shown.len(), &highlights, &code),
+                font_size: style.font_size.to_pixels(rem),
+                line_height: style.line_height_in_pixels(rem),
+                align: style.text_align,
+                text: shown,
+                atoms,
+                reading,
+            }
+        })
     }
 
     /// One style for every stretch between two boundaries of marks, links and selection.
@@ -253,7 +289,7 @@ impl Pen<'_> {
         let paragraph = div()
             .id(("leaf", text.id))
             .role(Role::Paragraph)
-            .aria_label(format!("{prefix}{}", text.text))
+            .aria_label(format!("{prefix}{}", spoken_run(text)))
             .w_full()
             .min_w_0()
             .child(self.leaf(text, cx));
@@ -282,12 +318,12 @@ impl Pen<'_> {
         let Scale(full, full_line, weight) = heading_scale(level);
         let size = title_rems(full, window.rem_size());
         let line = full_line * size / full;
-        let said = &self.markdown.labels.heading;
+        let word = &self.markdown.labels.heading;
         div()
             .id(("leaf", text.id))
             .role(Role::Heading)
             .aria_level(usize::from(level))
-            .aria_label(format!("{}, {said} {level}", text.text))
+            .aria_label(format!("{}, {word} {level}", spoken_run(text)))
             .w_full()
             .min_w_0()
             .text_size(rems(size))
@@ -506,7 +542,7 @@ impl Pen<'_> {
                 let text: String = cell.text.chars().take(80).map(flat).collect();
                 let run = TextRun {
                     len: text.len(),
-                    font,
+                    font: font.clone(),
                     color: self.colors.on_surface,
                     background_color: None,
                     underline: None,
@@ -515,7 +551,11 @@ impl Pen<'_> {
                 let shaped = window
                     .text_system()
                     .shape_line(text.into(), size, &[run], None);
-                let width = (shaped.width + px(1.0)).ceil().max(narrow).min(wide);
+                let longer = readings_over(cell, &font, size, window);
+                let width = (shaped.width + longer + px(1.0))
+                    .ceil()
+                    .max(narrow)
+                    .min(wide);
                 match widths.get_mut(column) {
                     Some(widest) => *widest = (*widest).max(width),
                     None => widths.push(width),
@@ -566,10 +606,11 @@ impl Pen<'_> {
                 .border_color(self.colors.outline_variant);
             for (column, (cell, width)) in cells.iter().zip(&widths).enumerate() {
                 let (role, label) = match header.get(column) {
-                    Some(head) if index > 0 => {
-                        (Role::Cell, format!("{}: {}", head.text, cell.text))
-                    }
-                    _ => (Role::ColumnHeader, cell.text.clone()),
+                    Some(head) if index > 0 => (
+                        Role::Cell,
+                        format!("{}: {}", spoken_run(head), spoken_run(cell)),
+                    ),
+                    _ => (Role::ColumnHeader, spoken_run(cell)),
                 };
                 row = row.child(
                     div()
@@ -595,9 +636,81 @@ impl Pen<'_> {
     }
 }
 
+fn atom(group: &Group) -> Atom {
+    let kind = match &group.kind {
+        GroupKind::Ruby(reading) => AtomKind::Ruby(reading.clone().into()),
+    };
+    Atom {
+        range: group.range.clone(),
+        kind,
+    }
+}
+
+/// What a screen reader says for a run.
+fn spoken_run(text: &Rich) -> String {
+    let atoms: Vec<Atom> = text.groups.iter().map(atom).collect();
+    spoken(&text.text, &atoms)
+}
+
+/// The highlights and font families, which do not overlap in part, as the runs that cover a text.
+fn runs(
+    style: &TextStyle,
+    length: usize,
+    highlights: &[(Range<usize>, HighlightStyle)],
+    families: &[(Range<usize>, SharedString)],
+) -> Vec<TextRun> {
+    let mut edges: Vec<usize> = highlights
+        .iter()
+        .map(|(range, _)| range)
+        .chain(families.iter().map(|(range, _)| range))
+        .flat_map(|range| [range.start, range.end])
+        .chain([0, length])
+        .collect();
+    edges.sort_unstable();
+    edges.dedup();
+    let inside = |range: &Range<usize>, at: usize| range.contains(&at);
+    edges
+        .windows(2)
+        .filter_map(|pair| {
+            let &[from, to] = pair else { return None };
+            let mut run = match highlights.iter().find(|(range, _)| inside(range, from)) {
+                Some((_, highlight)) => style.clone().highlight(*highlight).to_run(to - from),
+                None => style.to_run(to - from),
+            };
+            if let Some((_, family)) = families.iter().find(|(range, _)| inside(range, from)) {
+                run.font.family = family.clone();
+            }
+            Some(run)
+        })
+        .collect()
+}
+
 /// A line break cannot be shaped in one line.
 fn flat(c: char) -> char {
     if c == '\n' { ' ' } else { c }
+}
+
+/// How much wider than their bases the readings of a run are.
+fn readings_over(text: &Rich, font: &Font, size: Pixels, window: &Window) -> Pixels {
+    let width = |part: &str, at: Pixels| {
+        let run = TextRun {
+            len: part.len(),
+            font: font.clone(),
+            color: gpui::black(),
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        window
+            .text_system()
+            .shape_line(part.to_owned().into(), at, &[run], None)
+            .width
+    };
+    text.groups.iter().take(80).fold(px(0.0), |sum, group| {
+        let GroupKind::Ruby(reading) = &group.kind;
+        let base = width(&text.text[group.range.clone()], size);
+        sum + (width(reading, size * READING_SIZE) - base).max(px(0.0))
+    })
 }
 
 fn scroll(handle: &ScrollHandle, by: Pixels, window: &mut Window) {

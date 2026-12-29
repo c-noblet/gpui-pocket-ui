@@ -19,6 +19,7 @@ pub mod markdown;
 pub mod menus;
 pub mod navigation;
 pub mod overlays;
+pub mod readings;
 pub mod selection;
 pub mod shared;
 pub mod tooltips;
@@ -81,10 +82,11 @@ pub enum Screen {
     Drawer,
     Tooltips,
     Markdown,
+    Readings,
 }
 
 impl Screen {
-    const PAGES: [Screen; 15] = [
+    const PAGES: [Screen; 16] = [
         Screen::Buttons,
         Screen::Chips,
         Screen::Selection,
@@ -100,6 +102,7 @@ impl Screen {
         Screen::Drawer,
         Screen::Tooltips,
         Screen::Markdown,
+        Screen::Readings,
     ];
 
     /// Title shown in the app bar and on the index.
@@ -121,6 +124,7 @@ impl Screen {
             Screen::Drawer => "Navigation drawer",
             Screen::Tooltips => "Tooltips",
             Screen::Markdown => "Markdown",
+            Screen::Readings => "Readings",
         }
     }
 
@@ -143,6 +147,7 @@ impl Screen {
             Screen::Drawer => "drawer",
             Screen::Tooltips => "tooltips",
             Screen::Markdown => "markdown",
+            Screen::Readings => "readings",
         }
     }
 
@@ -186,6 +191,7 @@ pub struct Router {
     pub(crate) lists: lists::State,
     pub(crate) navigation: navigation::State,
     lesson: Entity<Markdown>,
+    readings: Entity<Markdown>,
 }
 
 impl Router {
@@ -212,6 +218,7 @@ impl Router {
             lists: lists::State::default(),
             navigation: navigation::State::default(),
             lesson: cx.new(|cx| Markdown::new("lesson", cx).with_text(markdown::LESSON)),
+            readings: cx.new(|cx| Markdown::new("readings", cx).with_text(readings::LESSON)),
         }
     }
 
@@ -305,6 +312,7 @@ impl Router {
             Screen::Drawer => drawer::render(self, cx).into_any_element(),
             Screen::Tooltips => tooltips::render(self, cx).into_any_element(),
             Screen::Markdown => markdown::render(&self.lesson).into_any_element(),
+            Screen::Readings => readings::render(&self.readings).into_any_element(),
         }
     }
 

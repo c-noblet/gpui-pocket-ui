@@ -20,6 +20,7 @@ missing roles and labels, fixed colours and API changes.
 | Search bar (a kind of text field), search view | `material` | Draft |
 | Menu | `material` | Draft |
 | Markdown | `material` | Draft |
+| Ruby (readings above text, also in Markdown) | `material` | Draft |
 | Top app bar, bottom app bar | `material` | Draft |
 | Navigation bar, rail, drawer | `material` | Draft |
 | Tab bar | `material` | Draft |
@@ -74,7 +75,7 @@ adb shell am start -S -a android.intent.action.VIEW -d pocketui://buttons \
 ```
 
 The pages are `buttons`, `chips`, `selection`, `menus`, `navigation`, `lists`, `dialogs`,
-`feedback`, `shared`, `glass`, `form`, `drawer`, `tooltips` and `markdown`.
+`feedback`, `shared`, `glass`, `form`, `drawer`, `tooltips`, `markdown` and `readings`.
 
 ## Gallery
 

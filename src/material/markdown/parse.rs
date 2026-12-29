@@ -11,6 +11,8 @@ use std::ops::Range;
 
 use pulldown_cmark::{Alignment, CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 
+use crate::material::ruby::{Piece, pieces};
+
 /// What is read of one text; the rest is dropped.
 pub(super) const MAX_BYTES: usize = 512 * 1024;
 /// Quotes, lists and items inside one another; deeper content joins the deepest one.
@@ -39,6 +41,19 @@ pub(super) struct Picture {
     pub(super) alt: String,
 }
 
+/// A group of a run that is drawn in its own way.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Group {
+    pub(super) range: Range<usize>,
+    pub(super) kind: GroupKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum GroupKind {
+    /// The reading above the base, which is the text of the group.
+    Ruby(String),
+}
+
 /// One run of selectable text.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Rich {
@@ -50,6 +65,8 @@ pub(super) struct Rich {
     pub(super) marks: Vec<(Range<usize>, Mark)>,
     pub(super) links: Vec<Link>,
     pub(super) pictures: Vec<Picture>,
+    /// In order, none inside another.
+    pub(super) groups: Vec<Group>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -408,6 +425,9 @@ impl Builder {
         self.open_marks.clear();
         let kept = rich.text.trim_end_matches('\n').len();
         rich.text.truncate(kept);
+        if !matches!(leaf, Leaf::Code) {
+            annotate(&mut rich);
+        }
         match leaf {
             Leaf::Paragraph if rich.text.is_empty() && rich.pictures.is_empty() => {}
             Leaf::Paragraph => self.add(Node::Paragraph(rich)),
@@ -451,6 +471,70 @@ impl Builder {
             number(&mut block.node, &mut 0, "");
         }
         self.blocks
+    }
+}
+
+/// Keeps only the base of each `{base|reading}` of a run, and remembers its reading. Groups
+/// that touch inline code stay as written.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "offsets inside one bounded text"
+)]
+fn annotate(rich: &mut Rich) {
+    if !rich.text.contains('|') {
+        return;
+    }
+    let source = std::mem::take(&mut rich.text);
+    let code: Vec<Range<usize>> = rich
+        .marks
+        .iter()
+        .filter(|(_, mark)| *mark == Mark::Code)
+        .map(|(range, _)| range.clone())
+        .collect();
+    // What was cut: where it starts in the source, and how much.
+    let mut cuts: Vec<(usize, usize)> = Vec::new();
+    let mut at = 0;
+    for piece in pieces(&source) {
+        match piece {
+            Piece::Plain(plain) => {
+                rich.text.push_str(plain);
+                at += plain.len();
+            }
+            Piece::Group {
+                base,
+                reading,
+                length,
+                skipped,
+            } => {
+                let end = at + length;
+                if code.iter().any(|c| c.start < end && at < c.end) {
+                    rich.text.push_str(&source[at..end]);
+                } else {
+                    let start = rich.text.len();
+                    rich.text.push_str(base);
+                    rich.groups.push(Group {
+                        range: start..rich.text.len(),
+                        kind: GroupKind::Ruby(reading.to_owned()),
+                    });
+                    cuts.push((at, skipped));
+                    cuts.push((at + skipped + base.len(), length - skipped - base.len()));
+                }
+                at = end;
+            }
+        }
+    }
+    let moved = |offset: usize| {
+        let gone: usize = cuts
+            .iter()
+            .map(|&(from, length)| offset.saturating_sub(from).min(length))
+            .sum();
+        offset - gone
+    };
+    for (range, _) in &mut rich.marks {
+        *range = moved(range.start)..moved(range.end);
+    }
+    for link in &mut rich.links {
+        link.range = moved(link.range.start)..moved(link.range.end);
     }
 }
 
