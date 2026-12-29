@@ -99,10 +99,11 @@ pub enum Screen {
     NumberStepper,
     DatePicker,
     TimeInput,
+    CodeInput,
 }
 
 impl Screen {
-    const PAGES: [Screen; 26] = [
+    const PAGES: [Screen; 27] = [
         Screen::Buttons,
         Screen::Chips,
         Screen::Selection,
@@ -129,6 +130,7 @@ impl Screen {
         Screen::NumberStepper,
         Screen::DatePicker,
         Screen::TimeInput,
+        Screen::CodeInput,
     ];
 
     /// Title shown in the app bar and on the index.
@@ -161,6 +163,7 @@ impl Screen {
             Screen::NumberStepper => "Number stepper",
             Screen::DatePicker => "Date picker",
             Screen::TimeInput => "Time input",
+            Screen::CodeInput => "Code entry",
         }
     }
 
@@ -194,6 +197,7 @@ impl Screen {
             Screen::NumberStepper => "number-stepper",
             Screen::DatePicker => "date",
             Screen::TimeInput => "time",
+            Screen::CodeInput => "code",
         }
     }
 
@@ -270,7 +274,7 @@ impl Router {
             long_list: long_list::State::new(),
             rows: rows::State::default(),
             content: content::State::default(),
-            inputs: inputs::State::new(cx),
+            inputs: inputs::State::new(window, cx),
             lesson: cx.new(|cx| Markdown::new("lesson", cx).with_text(markdown::LESSON)),
             readings: cx.new(|cx| Markdown::new("readings", cx).with_text(readings::LESSON)),
             formulas: cx.new(|cx| Markdown::new("formulas", cx).with_text(formulas::LESSON)),
@@ -379,6 +383,7 @@ impl Router {
             Screen::NumberStepper => inputs::numbers(self, cx).into_any_element(),
             Screen::DatePicker => inputs::date(self, cx).into_any_element(),
             Screen::TimeInput => inputs::time(self, cx).into_any_element(),
+            Screen::CodeInput => inputs::code(self, cx).into_any_element(),
         }
     }
 

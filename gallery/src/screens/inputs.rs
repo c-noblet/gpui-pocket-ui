@@ -1,6 +1,7 @@
 //! The pages of the input Components.
 
-use gpui::{App, Context, Div, Entity, SharedString, prelude::*};
+use gpui::{App, Context, Div, Entity, SharedString, Window, prelude::*};
+use gpui_pocket_ui::material::code_input::{CodeInput, CodeInputEvent};
 use gpui_pocket_ui::material::date_picker::{Date, DateNames, Month, Weekday};
 use gpui_pocket_ui::material::menu::MenuAnchor;
 use gpui_pocket_ui::material::text_field::{TextField, TextFieldEvent};
@@ -24,10 +25,13 @@ pub(crate) struct State {
     alarm: Entity<TimeInput>,
     alarm_set: Option<Time>,
     meeting: Entity<TimeInput>,
+    code: Entity<CodeInput>,
+    code_done: Option<SharedString>,
+    wrong_code: Entity<CodeInput>,
 }
 
 impl State {
-    pub(crate) fn new(cx: &mut Context<Router>) -> Self {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Router>) -> Self {
         let city = cx.new(|cx| TextField::new("city", "City", cx));
         cx.subscribe(&city, |this: &mut Router, _, event, cx| {
             if *event == TextFieldEvent::Changed {
@@ -36,6 +40,10 @@ impl State {
             }
         })
         .detach();
+        let wrong_code = cx.new(|cx| CodeInput::new("code-wrong", "Code", 4, window, cx));
+        wrong_code.update(cx, |input, cx| {
+            input.set_error(Some("This code has expired".into()), cx);
+        });
         Self {
             size: None,
             size_menu: OverlayState::new(cx),
@@ -51,6 +59,9 @@ impl State {
                 let period = Some(["AM".into(), "PM".into()]);
                 TimeInput::new("meeting", "Meeting", words(), period, Time::new(14, 30), cx)
             }),
+            code: code_input(window, cx),
+            code_done: None,
+            wrong_code,
         }
     }
 }
@@ -262,4 +273,31 @@ pub(crate) fn time(router: &Router, _: &mut Context<Router>) -> Div {
         .child(set)
         .child(section_label("12 hours, filled in"))
         .child(state.meeting.clone())
+}
+
+fn code_input(window: &mut Window, cx: &mut Context<Router>) -> Entity<CodeInput> {
+    let code = cx.new(|cx| CodeInput::new("code", "Code sent to you", 6, window, cx));
+    cx.subscribe(&code, |this: &mut Router, _, event: &CodeInputEvent, cx| {
+        this.inputs.code_done = match event {
+            CodeInputEvent::Completed(typed) => Some(typed.clone()),
+            CodeInputEvent::Changed(_) => None,
+        };
+        cx.notify();
+    })
+    .detach();
+    code
+}
+
+/// The code entry page.
+pub(crate) fn code(router: &Router, _: &mut Context<Router>) -> Div {
+    let state = &router.inputs;
+    let done = match &state.code_done {
+        Some(code) => format!("Complete: {code}"),
+        None => "Six digits".to_owned(),
+    };
+    column()
+        .child(state.code.clone())
+        .child(done)
+        .child(section_label("Error"))
+        .child(state.wrong_code.clone())
 }

@@ -220,12 +220,14 @@ pub use text_field::{TextField, TextFieldEvent};
 // ── Inputs ───────────────────────────────────────────────────────────────────
 pub mod autocomplete;
 mod calendar;
+pub mod code_input;
 pub mod date_picker;
 pub mod number_stepper;
 pub mod select;
 pub mod time_input;
 
 pub use autocomplete::Autocomplete;
+pub use code_input::{CodeInput, CodeInputEvent};
 pub use date_picker::{Date, DateNames, DatePicker, Month, Weekday};
 pub use number_stepper::NumberStepper;
 pub use select::Select;
