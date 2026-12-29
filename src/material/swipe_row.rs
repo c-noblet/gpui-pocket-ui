@@ -26,7 +26,7 @@ use gpui::{
 };
 
 use super::button::{Button, Variant};
-use super::pan::{self, Pan, Track};
+use super::pan::{self, Track};
 use crate::icon::{self, Icon, glyph};
 use crate::pressable::OnClick;
 use crate::theme::{Colors, Theme};
@@ -201,10 +201,7 @@ fn front(id: ElementId, label: SharedString, content: AnyElement, open: &Entity<
 /// Runs the action of the side a swipe past the threshold went to.
 fn swiped(row: Stateful<Div>, track: Entity<Track>, runs: [Option<OnClick>; 2]) -> Stateful<Div> {
     let [start, end] = runs;
-    pan::follow(row, track, move |pan, window, cx| {
-        let Pan::Released(by) = pan else {
-            return;
-        };
+    pan::follow(row, track, move |by, window, cx| {
         let run = if by >= px(THRESHOLD) {
             start.as_ref()
         } else if by <= px(-THRESHOLD) {

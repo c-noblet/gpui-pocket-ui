@@ -31,7 +31,7 @@ use gpui::{
     canvas, div, prelude::*, px, transparent_black,
 };
 
-use super::pan::{self, Pan, Track};
+use super::pan::{self, Track};
 use crate::pressable::{pressable, state_layer};
 use crate::theme::{Colors, Theme};
 
@@ -214,10 +214,7 @@ fn keys(element: Stateful<Div>, place: &Place) -> Stateful<Div> {
 
 /// Turns the page when a swipe past the threshold is released.
 fn swiped(view: Stateful<Div>, track: Entity<Track>, place: Place) -> Stateful<Div> {
-    pan::follow(view, track, move |pan, window, cx| {
-        let Pan::Released(distance) = pan else {
-            return;
-        };
+    pan::follow(view, track, move |distance, window, cx| {
         if distance <= px(-THRESHOLD) {
             place.step(1, window, cx);
         } else if distance >= px(THRESHOLD) {
