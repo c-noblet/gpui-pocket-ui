@@ -39,7 +39,7 @@ use gpui::{
 use gpui_pocket::{StatusBarContentStyle, SystemChromeStyle, set_system_chrome};
 use gpui_pocket_ui::icon::{ARROW_BACK, Icon};
 use gpui_pocket_ui::material::{
-    Button, Dialog, Markdown, SnackbarHost, TopAppBar, TopAppBarVariant, Variant,
+    Button, Dialog, Markdown, ScrollPage, SnackbarHost, TopAppBar, TopAppBarVariant, Variant,
 };
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 use gpui_pocket_ui::theme::{Appearance, Theme};
@@ -413,15 +413,19 @@ impl Router {
     }
 
     fn render_scroll(&self, content: gpui::AnyElement) -> impl IntoElement {
-        let page = div()
-            .id(("screen", self.current_screen as usize))
-            .flex_1()
-            .min_h_0();
         // The long list scrolls itself.
         if self.current_screen == Screen::LongList {
-            page.flex().flex_col().child(content)
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .child(content)
+                .into_any_element()
         } else {
-            page.overflow_y_scroll().child(content)
+            ScrollPage::new(("screen", self.current_screen as usize))
+                .child(content)
+                .into_any_element()
         }
     }
 

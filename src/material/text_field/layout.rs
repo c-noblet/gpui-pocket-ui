@@ -13,6 +13,8 @@ use unicode_segmentation::UnicodeSegmentation;
 use super::gestures::listen;
 use super::{Kind, TextField, Variant};
 
+/// Room kept around the text of a focused field: its box and the line under it.
+const AROUND: f32 = 36.0;
 /// Visible lines of a multi-line field before it scrolls.
 const MAX_LINES: u16 = 5;
 pub(super) const CARET_WIDTH: f32 = 2.0;
@@ -356,8 +358,16 @@ impl Element for FieldText {
             .shape(bounds.size.width, font.clone(), self.ink, window);
         let clip = window.content_mask().bounds;
         self.field.update(cx, |field, _| {
+            let focused = field.focus.is_focused(window);
+            // Just focused, typed in, or cut by a keyboard that came up.
+            let show = focused && (!field.focused || field.reveal || field.frame.clip != clip);
+            field.focused = focused;
             field.lay_out(bounds, shaped);
             field.frame.clip = clip;
+            if show {
+                // A `ScrollPage` or a `gpui::list` around the field answers.
+                window.request_autoscroll(bounds.dilate(px(AROUND)));
+            }
         });
         // The box around the text, padding included.
         window.insert_hitbox(bounds.dilate(px(REACH)), HitboxBehavior::Normal)

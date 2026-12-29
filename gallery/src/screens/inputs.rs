@@ -70,11 +70,19 @@ impl State {
             guests: 2,
             month: Month::new(2026, 3),
             date: None,
-            alarm: alarm(cx),
+            alarm: alarm(window, cx),
             alarm_set: None,
             meeting: cx.new(|cx| {
                 let period = Some(["AM".into(), "PM".into()]);
-                TimeInput::new("meeting", "Meeting", words(), period, Time::new(14, 30), cx)
+                TimeInput::new(
+                    "meeting",
+                    "Meeting",
+                    words(),
+                    period,
+                    Time::new(14, 30),
+                    window,
+                    cx,
+                )
             }),
             code: code_input(window, cx),
             code_done: None,
@@ -277,8 +285,9 @@ fn words() -> TimeLabels {
     }
 }
 
-fn alarm(cx: &mut Context<Router>) -> Entity<TimeInput> {
-    let alarm = cx.new(|cx| TimeInput::new("alarm", "Alarm, 24 hours", words(), None, None, cx));
+fn alarm(window: &mut Window, cx: &mut Context<Router>) -> Entity<TimeInput> {
+    let alarm =
+        cx.new(|cx| TimeInput::new("alarm", "Alarm, 24 hours", words(), None, None, window, cx));
     cx.subscribe(&alarm, |this: &mut Router, _, event, cx| {
         let TimeInputEvent::Changed(time) = event;
         this.inputs.alarm_set = *time;

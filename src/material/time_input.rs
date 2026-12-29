@@ -2,10 +2,11 @@
 
 //! The Material 3 time input: hours and minutes typed in two fields. It has no dial.
 //!
-//! It is an entity, because its two text fields are.
+//! It is an entity, because its two text fields are. Once two digits make an hour, the focus
+//! goes to the minutes; four digits typed or pasted at once fill both.
 //!
 //! ```rust,ignore
-//! let time = cx.new(|cx| TimeInput::new("alarm", "Alarm", labels, Time::new(7, 30), cx));
+//! let time = cx.new(|cx| TimeInput::new("alarm", "Alarm", labels, None, Time::new(7, 30), window, cx));
 //! cx.subscribe(&time, |this, _, TimeInputEvent::Changed(time), cx| this.set(*time, cx))
 //!     .detach();
 //! ```
@@ -20,13 +21,16 @@
 
 use gpui::accesskit::Role;
 use gpui::{
-    Context, ElementId, Entity, EventEmitter, SharedString, Window, div, prelude::*, px, rems,
+    Context, ElementId, Entity, EventEmitter, Focusable, SharedString, Window, div, prelude::*, px,
+    rems,
 };
 
 use super::segmented::SegmentedButton;
 use super::text_field::{KeyboardType, TextField, TextFieldEvent, Variant};
 use crate::theme::Theme;
 
+/// Digits of an hour, and of a minute.
+const DIGITS: usize = 2;
 /// Width of a field.
 const FIELD: f32 = 96.0;
 /// Room between the fields and the period.
@@ -107,6 +111,7 @@ fn field(
     id: String,
     label: &SharedString,
     text: Option<String>,
+    window: &mut Window,
     cx: &mut Context<TimeInput>,
 ) -> Entity<TextField> {
     let label = label.clone();
@@ -116,9 +121,9 @@ fn field(
             .keyboard(KeyboardType::NumberPad)
             .with_text(&text.unwrap_or_default())
     });
-    cx.subscribe(&field, |input, _, event, cx| {
+    cx.subscribe_in(&field, window, |input, field, event, window, cx| {
         if *event == TextFieldEvent::Changed {
-            input.changed(cx);
+            input.typed(field, window, cx);
         }
     })
     .detach();
@@ -142,6 +147,7 @@ impl TimeInput {
         words: TimeLabels,
         period: Option<[SharedString; 2]>,
         time: Option<Time>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let id = id.into();
@@ -152,8 +158,8 @@ impl TimeInput {
         let hour = shown.map(|(hour, _)| hour.to_string());
         let minute = time.map(|time| format!("{:02}", time.minute));
         Self {
-            hour: field(format!("{id}-hour"), &words.hour, hour, cx),
-            minute: field(format!("{id}-minute"), &words.minute, minute, cx),
+            hour: field(format!("{id}-hour"), &words.hour, hour, window, cx),
+            minute: field(format!("{id}-minute"), &words.minute, minute, window, cx),
             period: period.map(|names| Period {
                 names,
                 after_noon: shown.is_some_and(|(_, after)| after),
@@ -177,12 +183,42 @@ impl TimeInput {
         Time::new(hour, minute)
     }
 
-    /// Mark what is out of range, once something is typed, and tell the app.
-    fn changed(&mut self, cx: &mut Context<Self>) {
-        let hours = match self.period {
+    /// The hours the clock has.
+    fn hours(&self) -> (u8, u8) {
+        match self.period {
             Some(_) => (1, 12),
             None => (0, 23),
-        };
+        }
+    }
+
+    /// Keep two digits in each field, and go on to the minutes after a whole hour.
+    fn typed(&mut self, edited: &Entity<TextField>, window: &mut Window, cx: &mut Context<Self>) {
+        let typed = edited.read(cx).text().to_owned();
+        let digits: String = typed.chars().filter(char::is_ascii_digit).collect();
+        // ASCII only: every byte is a digit.
+        let (kept, rest) = digits.split_at(digits.len().min(DIGITS));
+        if kept != typed {
+            edited.update(cx, |field, cx| field.set_text(kept, window, cx));
+        }
+        if *edited == self.hour {
+            let whole = rest.len() == DIGITS;
+            if whole {
+                self.minute
+                    .update(cx, |field, cx| field.set_text(rest, window, cx));
+            }
+            let (from, to) = self.hours();
+            let done = kept.len() == DIGITS && number(kept, from, to).is_some();
+            if done && edited.read(cx).focus_handle(cx).is_focused(window) {
+                self.minute
+                    .update(cx, |field, cx| field.focus_all(window, cx));
+            }
+        }
+        self.changed(cx);
+    }
+
+    /// Mark what is out of range, once something is typed, and tell the app.
+    fn changed(&mut self, cx: &mut Context<Self>) {
+        let hours = self.hours();
         for (field, (from, to)) in [(&self.hour, hours), (&self.minute, (0, 59))] {
             let invalid = self.invalid.clone();
             field.update(cx, |field, cx| {

@@ -53,6 +53,7 @@
 //! | [`carousel`] | Carousel |
 //! | [`pager`] | Pager with dots |
 //! | [`empty_state`], [`picture`] | EmptyState; Picture, an image and its states |
+//! | [`scroll_page`] | ScrollPage: a page that keeps the focused field above the keyboard |
 //! | [`long_list`] | LongList, built on demand, with pull to refresh |
 //! | [`expansion_tile`] | ExpansionTile |
 //! | [`chip`] | Chip variants |
@@ -135,6 +136,7 @@ pub mod long_list;
 pub mod markdown;
 pub mod picture;
 pub mod ruby;
+pub mod scroll_page;
 pub mod segmented;
 pub mod skeleton;
 pub mod swipe_row;
@@ -198,6 +200,7 @@ pub use long_list::{LongList, LongListState};
 pub use markdown::Markdown;
 pub use picture::Picture;
 pub use ruby::Ruby;
+pub use scroll_page::ScrollPage;
 pub use segmented::SegmentedButton;
 pub use skeleton::{Bone, Skeleton};
 pub use swipe_row::{SwipeAction, SwipeRow};

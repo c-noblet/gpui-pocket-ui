@@ -141,6 +141,8 @@ pub struct TextField {
     scroll: Point<Pixels>,
     /// The caret must be scrolled into view at the next frame.
     reveal: bool,
+    /// It had the focus at the last frame.
+    focused: bool,
     bar: bool,
     handles: bool,
     /// Where the overlay drew the start and end handles, and the bar.
@@ -190,6 +192,7 @@ impl TextField {
             frame: Frame::default(),
             scroll: Point::default(),
             reveal: false,
+            focused: false,
             bar: false,
             handles: false,
             handles_shown: [None; 2],
@@ -349,6 +352,13 @@ impl TextField {
         if self.editable() {
             window.request_virtual_keyboard();
         }
+    }
+
+    /// [`TextField::focus`] with the text selected, for typing over it.
+    pub(super) fn focus_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus(window, cx);
+        self.editor.select_all();
+        self.moved(window, cx);
     }
 
     fn editable(&self) -> bool {

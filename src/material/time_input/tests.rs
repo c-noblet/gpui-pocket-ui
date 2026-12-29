@@ -2,7 +2,7 @@ use gpui::{Entity, TestAppContext, VisualTestContext};
 
 use super::*;
 use crate::material::conformance::node;
-use crate::test_support::{open, tap, tree};
+use crate::test_support::{open, press, tap, tree};
 
 fn words() -> TimeLabels {
     TimeLabels {
@@ -28,8 +28,9 @@ fn page(
     period: Option<[SharedString; 2]>,
     time: Option<Time>,
 ) -> (Entity<Page>, &mut VisualTestContext) {
-    open(cx, |_, cx| {
-        let input = cx.new(|cx| TimeInput::new("alarm", "Alarm", words(), period, time, cx));
+    open(cx, |window, cx| {
+        let input =
+            cx.new(|cx| TimeInput::new("alarm", "Alarm", words(), period, time, window, cx));
         cx.subscribe(&input, |page: &mut Page, _, event, _| {
             let TimeInputEvent::Changed(typed) = event;
             page.heard.push(*typed);
@@ -53,11 +54,15 @@ fn typing_both_fields_gives_the_time(cx: &mut TestAppContext) {
     tap(cx, "alarm-hour");
     cx.simulate_input("23");
     assert_eq!(last(&page, cx), Some(None));
-    tap(cx, "alarm-minute");
+    // The focus went on to the minutes.
     cx.simulate_input("05");
     assert_eq!(last(&page, cx), Some(Time::new(23, 5)));
-
+    // There is no third digit.
     cx.simulate_input("9");
+    assert_eq!(last(&page, cx), Some(Time::new(23, 5)));
+
+    press(cx, "ctrl-a");
+    cx.simulate_input("75");
     assert_eq!(last(&page, cx), Some(None));
     cx.run_until_parked();
     let nodes = tree(cx);
