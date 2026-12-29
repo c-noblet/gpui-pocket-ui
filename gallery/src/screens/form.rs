@@ -429,37 +429,18 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
         .child(
             Card::outlined(theme).full_width().child(
                 div().flex().flex_col().gap_3().p_4().child(
-                    RadioGroup::new(theme)
-                        .option(
-                            "Personal",
-                            account_type == 0,
-                            cx.listener(|_this, _, _, cx| {
-                                FORM_STATE.with(|s| {
-                                    s.borrow_mut().form.account_type = 0;
-                                });
-                                cx.notify();
-                            }),
-                        )
-                        .option(
-                            "Business",
-                            account_type == 1,
-                            cx.listener(|_this, _, _, cx| {
-                                FORM_STATE.with(|s| {
-                                    s.borrow_mut().form.account_type = 1;
-                                });
-                                cx.notify();
-                            }),
-                        )
-                        .option(
-                            "Education",
-                            account_type == 2,
-                            cx.listener(|_this, _, _, cx| {
-                                FORM_STATE.with(|s| {
-                                    s.borrow_mut().form.account_type = 2;
-                                });
-                                cx.notify();
-                            }),
-                        ),
+                    RadioGroup::new("account", "Account type")
+                        .option("Personal")
+                        .option("Business")
+                        .option("Education")
+                        .selected(Some(usize::from(account_type)))
+                        .on_select(cx.listener(|_this, index, _, cx| {
+                            FORM_STATE.with(|s| {
+                                s.borrow_mut().form.account_type =
+                                    u8::try_from(*index).unwrap_or_default();
+                            });
+                            cx.notify();
+                        })),
                 ),
             ),
         )
@@ -611,11 +592,9 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
                             .id("sw-disabled"),
                     )
                     .child(
-                        Radio::new(theme)
+                        Radio::new("radio-disabled", "Disabled radio")
                             .selected(true)
-                            .label("Disabled radio")
-                            .disabled(true)
-                            .id("radio-disabled"),
+                            .disabled(true),
                     )
                     .child(
                         Slider::new(theme)

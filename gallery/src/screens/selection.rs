@@ -12,6 +12,7 @@ use crate::common::{column, section_label};
 #[derive(Default)]
 pub(crate) struct State {
     agreed: bool,
+    plan: usize,
 }
 
 /// The page.
@@ -38,9 +39,21 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
         .child(Checkbox::new("cb-hidden", "Label for screen readers only").label_hidden())
         .child(section_label("Radio", theme))
         .child(
-            RadioGroup::new(theme)
-                .option("First", true, |_, _, _| {})
-                .option("Second", false, |_, _, _| {}),
+            RadioGroup::new("plan", "Plan")
+                .option("First")
+                .option("Second")
+                .selected(Some(state.plan))
+                .on_select(cx.listener(|this, index, _, cx| {
+                    this.selection.plan = *index;
+                    cx.notify();
+                })),
+        )
+        .child(
+            RadioGroup::new("plan-off", "Unavailable plan")
+                .option("First, off")
+                .option("Second, off")
+                .selected(Some(0))
+                .disabled(true),
         )
         .child(section_label("Switch", theme))
         .child(Switch::new(theme).on(true).label("On").id("switch-on"))
