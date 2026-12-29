@@ -51,6 +51,7 @@
 //! | [`chip`] | Chip variants |
 //! | [`divider`], [`badge`], [`tooltip`] | Divider, Badge, Tooltip |
 //! | [`avatar`], [`stat_card`] | Avatar, StatCard |
+//! | [`markdown`] | Markdown, read-only and selectable |
 //!
 //! ### Feedback & Overlays
 //!
@@ -109,6 +110,7 @@ pub mod chip;
 pub mod divider;
 pub mod expansion_tile;
 pub mod list_tile;
+pub mod markdown;
 pub mod segmented;
 pub mod skeleton;
 pub mod tooltip;
@@ -162,6 +164,7 @@ pub use chip::{Chip, ChipKind};
 pub use divider::Divider;
 pub use expansion_tile::ExpansionTile;
 pub use list_tile::ListTile;
+pub use markdown::Markdown;
 pub use segmented::SegmentedButton;
 pub use skeleton::{Bone, Skeleton};
 pub use tooltip::{RichTooltip, Tooltip};

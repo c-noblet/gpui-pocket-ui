@@ -15,6 +15,7 @@ pub mod fields;
 pub mod form;
 pub mod glass;
 pub mod lists;
+pub mod markdown;
 pub mod menus;
 pub mod navigation;
 pub mod overlays;
@@ -31,7 +32,7 @@ use gpui::{
 use gpui_pocket::{StatusBarContentStyle, SystemChromeStyle, set_system_chrome};
 use gpui_pocket_ui::icon::{ARROW_BACK, Icon};
 use gpui_pocket_ui::material::{
-    Button, Dialog, SnackbarHost, TopAppBar, TopAppBarVariant, Variant,
+    Button, Dialog, Markdown, SnackbarHost, TopAppBar, TopAppBarVariant, Variant,
 };
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 use gpui_pocket_ui::theme::{Appearance, Theme};
@@ -79,10 +80,11 @@ pub enum Screen {
     Fields,
     Drawer,
     Tooltips,
+    Markdown,
 }
 
 impl Screen {
-    const PAGES: [Screen; 14] = [
+    const PAGES: [Screen; 15] = [
         Screen::Buttons,
         Screen::Chips,
         Screen::Selection,
@@ -97,6 +99,7 @@ impl Screen {
         Screen::Fields,
         Screen::Drawer,
         Screen::Tooltips,
+        Screen::Markdown,
     ];
 
     /// Title shown in the app bar and on the index.
@@ -117,6 +120,7 @@ impl Screen {
             Screen::Fields => "Text fields and search",
             Screen::Drawer => "Navigation drawer",
             Screen::Tooltips => "Tooltips",
+            Screen::Markdown => "Markdown",
         }
     }
 
@@ -138,6 +142,7 @@ impl Screen {
             Screen::Fields => "fields",
             Screen::Drawer => "drawer",
             Screen::Tooltips => "tooltips",
+            Screen::Markdown => "markdown",
         }
     }
 
@@ -180,6 +185,7 @@ pub struct Router {
     pub(crate) overlays: overlays::State,
     pub(crate) lists: lists::State,
     pub(crate) navigation: navigation::State,
+    lesson: Entity<Markdown>,
 }
 
 impl Router {
@@ -205,6 +211,7 @@ impl Router {
             overlays: overlays::State::new(cx),
             lists: lists::State::default(),
             navigation: navigation::State::default(),
+            lesson: cx.new(|cx| Markdown::new("lesson", cx).with_text(markdown::LESSON)),
         }
     }
 
@@ -297,6 +304,7 @@ impl Router {
             Screen::Fields => fields::render(&self.fields).into_any_element(),
             Screen::Drawer => drawer::render(self, cx).into_any_element(),
             Screen::Tooltips => tooltips::render(self, cx).into_any_element(),
+            Screen::Markdown => markdown::render(&self.lesson).into_any_element(),
         }
     }
 
