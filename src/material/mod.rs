@@ -128,6 +128,7 @@ pub mod slider;
 pub mod switch;
 pub mod text_field;
 pub mod text_input;
+mod toggle;
 
 // ── Feedback & overlays ──────────────────────────────────────────────────────
 pub mod dialog;
@@ -184,7 +185,7 @@ pub use fab::{Fab, FabColor, FabSize};
 //  Convenience re-exports — Form Controls
 // ═══════════════════════════════════════════════════════════════════════════════
 
-pub use checkbox::{Checkbox, CheckboxState};
+pub use checkbox::{CheckState, Checkbox};
 pub use radio::{Radio, RadioGroup};
 pub use slider::{RangeSlider, Slider};
 pub use switch::Switch;

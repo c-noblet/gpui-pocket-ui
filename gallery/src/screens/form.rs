@@ -473,56 +473,48 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
                     .gap_3()
                     .p_4()
                     .child(
-                        Checkbox::new(theme)
+                        Checkbox::new("cb-tech", "Technology")
                             .checked(interests[0])
-                            .label("Technology")
-                            .on_toggle(cx.listener(|_this, _, _, cx| {
+                            .on_click(cx.listener(|_this, _, _, cx| {
                                 FORM_STATE.with(|s| {
                                     let mut state = s.borrow_mut();
                                     state.form.interests[0] = !state.form.interests[0];
                                 });
                                 cx.notify();
-                            }))
-                            .id("cb-tech"),
+                            })),
                     )
                     .child(
-                        Checkbox::new(theme)
+                        Checkbox::new("cb-design", "Design")
                             .checked(interests[1])
-                            .label("Design")
-                            .on_toggle(cx.listener(|_this, _, _, cx| {
+                            .on_click(cx.listener(|_this, _, _, cx| {
                                 FORM_STATE.with(|s| {
                                     let mut state = s.borrow_mut();
                                     state.form.interests[1] = !state.form.interests[1];
                                 });
                                 cx.notify();
-                            }))
-                            .id("cb-design"),
+                            })),
                     )
                     .child(
-                        Checkbox::new(theme)
+                        Checkbox::new("cb-science", "Science")
                             .checked(interests[2])
-                            .label("Science")
-                            .on_toggle(cx.listener(|_this, _, _, cx| {
+                            .on_click(cx.listener(|_this, _, _, cx| {
                                 FORM_STATE.with(|s| {
                                     let mut state = s.borrow_mut();
                                     state.form.interests[2] = !state.form.interests[2];
                                 });
                                 cx.notify();
-                            }))
-                            .id("cb-science"),
+                            })),
                     )
                     .child(
-                        Checkbox::new(theme)
+                        Checkbox::new("cb-music", "Music")
                             .checked(interests[3])
-                            .label("Music")
-                            .on_toggle(cx.listener(|_this, _, _, cx| {
+                            .on_click(cx.listener(|_this, _, _, cx| {
                                 FORM_STATE.with(|s| {
                                     let mut state = s.borrow_mut();
                                     state.form.interests[3] = !state.form.interests[3];
                                 });
                                 cx.notify();
-                            }))
-                            .id("cb-music"),
+                            })),
                     ),
             ),
         )
@@ -563,30 +555,26 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
                     .gap_3()
                     .p_4()
                     .child(
-                        Checkbox::new(theme)
+                        Checkbox::new("cb-terms", "I agree to the Terms of Service")
                             .checked(terms_accepted)
-                            .label("I agree to the Terms of Service")
-                            .on_toggle(cx.listener(|_this, _, _, cx| {
+                            .on_click(cx.listener(|_this, _, _, cx| {
                                 FORM_STATE.with(|s| {
                                     let mut state = s.borrow_mut();
                                     state.form.terms_accepted = !state.form.terms_accepted;
                                 });
                                 cx.notify();
-                            }))
-                            .id("cb-terms"),
+                            })),
                     )
                     .child(
-                        Checkbox::new(theme)
+                        Checkbox::new("cb-newsletter", "Subscribe to newsletter")
                             .checked(newsletter)
-                            .label("Subscribe to newsletter")
-                            .on_toggle(cx.listener(|_this, _, _, cx| {
+                            .on_click(cx.listener(|_this, _, _, cx| {
                                 FORM_STATE.with(|s| {
                                     let mut state = s.borrow_mut();
                                     state.form.newsletter = !state.form.newsletter;
                                 });
                                 cx.notify();
-                            }))
-                            .id("cb-newsletter"),
+                            })),
                     ),
             ),
         )
@@ -611,11 +599,9 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
                     .gap_3()
                     .p_4()
                     .child(
-                        Checkbox::new(theme)
+                        Checkbox::new("cb-disabled", "Disabled checked")
                             .checked(true)
-                            .label("Disabled checked")
-                            .disabled(true)
-                            .id("cb-disabled"),
+                            .disabled(true),
                     )
                     .child(
                         Switch::new(theme)
@@ -644,26 +630,14 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
         .child(section_header("Validation States", sub_text))
         .child(
             Card::outlined(theme).full_width().child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .p_4()
-                    .child(
-                        TextInput::<Router>::new("input-username-err", theme)
-                            .label("Username")
-                            .value("ab")
-                            .error(true)
-                            .error_text("Username must be at least 3 characters")
-                            .render(cx),
-                    )
-                    .child(
-                        Checkbox::new(theme)
-                            .checked(false)
-                            .label("Accept terms (required)")
-                            .error(true)
-                            .id("cb-error"),
-                    ),
+                div().flex().flex_col().gap_3().p_4().child(
+                    TextInput::<Router>::new("input-username-err", theme)
+                        .label("Username")
+                        .value("ab")
+                        .error(true)
+                        .error_text("Username must be at least 3 characters")
+                        .render(cx),
+                ),
             ),
         )
         // ── Footer ───────────────────────────────────────────────────────

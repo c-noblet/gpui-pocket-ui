@@ -1,230 +1,147 @@
-// Modified by the shared fork (c-noblet/gpui-mobile).
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
+// Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Material Design 3 Checkbox.
+//! The Material 3 check box: unchecked, checked or mixed.
+//!
+//! ```rust,ignore
+//! Checkbox::new("terms", "I agree").checked(self.agreed).on_click(toggle);
+//! ```
+//!
+//! <https://m3.material.io/components/checkbox/specs>
+//! Numbers from `CheckboxTokens` of androidx.compose.material3 (Apache-2.0):
+//! <https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/CheckboxTokens.kt>
 
-use gpui::{Hsla, MouseButton, MouseDownEvent, Window, div, prelude::*, px};
+use gpui::accesskit::{Role, Toggled};
+use gpui::{App, ElementId, SharedString, Window, div, prelude::*, px, transparent_black};
 
-use super::controls::ClickHandler;
-use super::theme::{MaterialTheme, TRANSPARENT, color};
+use super::toggle::{DISABLED_CONTENT, Toggle, toggle_methods};
+use crate::icon::{CHECK, glyph};
+use crate::pressable::{CONTAINER, state_layer};
+use crate::theme::Theme;
 
-// Checkbox
-const CHECKBOX_SIZE: f32 = 18.0;
-const CHECKBOX_CONTAINER_SIZE: f32 = 40.0;
-const CHECKBOX_RADIUS: f32 = 2.0;
-const CHECKBOX_BORDER_WIDTH: f32 = 2.0;
+const BOX: f32 = 18.0;
+const BOX_RADIUS: f32 = 2.0;
+const OUTLINE: f32 = 2.0;
+const TICK: f32 = 16.0;
+const DASH_WIDTH: f32 = 10.0;
+const DASH_HEIGHT: f32 = 2.0;
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  CheckboxState
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// The visual state of a checkbox.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum CheckboxState {
-    /// Unchecked (empty box).
+/// What a check box shows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum CheckState {
+    /// Empty.
     #[default]
     Unchecked,
-    /// Checked (filled box with checkmark).
+    /// Ticked.
     Checked,
-    /// Indeterminate (filled box with a dash) — used for "select all" when
-    /// only some children are selected.
-    Indeterminate,
+    /// A dash: some of what it stands for is checked.
+    Mixed,
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Checkbox
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// A Material Design 3 **Checkbox**.
-///
-/// A square toggle control with three visual states: unchecked, checked,
-/// and indeterminate. Supports an optional text label and error state.
-///
-/// When checked, the box is filled with the primary color and displays
-/// a white checkmark. When indeterminate, it shows a horizontal dash.
-///
-/// # Layout
-///
-/// ```text
-/// ┌──┐
-/// │✓ │  Accept terms and conditions
-/// └──┘
-/// ```
+/// A box that is ticked or not, with its label.
+#[derive(IntoElement)]
 pub struct Checkbox {
-    theme: MaterialTheme,
-    state: CheckboxState,
-    label: Option<String>,
-    on_toggle: Option<ClickHandler>,
-    disabled: bool,
-    error: bool,
-    id: Option<gpui::ElementId>,
+    toggle: Toggle,
+    state: CheckState,
 }
 
 impl Checkbox {
-    /// Create a new unchecked checkbox.
-    pub fn new(theme: MaterialTheme) -> Self {
+    /// An unchecked box.
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
-            theme,
-            state: CheckboxState::Unchecked,
-            label: None,
-            on_toggle: None,
-            disabled: false,
-            error: false,
-            id: None,
+            toggle: Toggle::new(id.into(), label.into()),
+            state: CheckState::Unchecked,
         }
     }
 
-    /// Set the checkbox to checked.
-    pub fn checked(mut self, checked: bool) -> Self {
-        self.state = if checked {
-            CheckboxState::Checked
+    /// Ticked or empty.
+    pub fn checked(self, checked: bool) -> Self {
+        self.state(if checked {
+            CheckState::Checked
         } else {
-            CheckboxState::Unchecked
-        };
-        self
+            CheckState::Unchecked
+        })
     }
 
-    /// Set the checkbox state explicitly.
-    pub fn state(mut self, state: CheckboxState) -> Self {
+    /// What it shows, mixed included.
+    pub fn state(mut self, state: CheckState) -> Self {
         self.state = state;
         self
     }
 
-    /// Set the indeterminate state.
-    pub fn indeterminate(mut self) -> Self {
-        self.state = CheckboxState::Indeterminate;
-        self
-    }
+    toggle_methods!();
+}
 
-    /// Set an optional text label displayed to the right of the checkbox.
-    pub fn label(mut self, label: impl Into<String>) -> Self {
-        self.label = Some(label.into());
-        self
-    }
-
-    /// Set the toggle handler, invoked when the checkbox is tapped.
-    ///
-    /// The handler signature matches GPUI's `on_mouse_down`, so
-    /// `cx.listener(...)` can be used directly.
-    pub fn on_toggle(
-        mut self,
-        handler: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.on_toggle = Some(Box::new(handler));
-        self
-    }
-
-    /// Mark the checkbox as disabled (non-interactive, muted colors).
-    pub fn disabled(mut self, disabled: bool) -> Self {
-        self.disabled = disabled;
-        self
-    }
-
-    /// Mark the checkbox as in an error state (red border/fill).
-    pub fn error(mut self, error: bool) -> Self {
-        self.error = error;
-        self
-    }
-
-    /// Set an explicit element ID.
-    pub fn id(mut self, id: impl Into<gpui::ElementId>) -> Self {
-        self.id = Some(id.into());
-        self
+impl RenderOnce for Checkbox {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let disabled = self.toggle.disabled;
+        let off = self.state == CheckState::Unchecked;
+        let (fill, mark) = if disabled {
+            (colors.on_surface.opacity(DISABLED_CONTENT), colors.surface)
+        } else {
+            (colors.primary, colors.on_primary)
+        };
+        let outline = if disabled {
+            fill
+        } else {
+            colors.on_surface_variant
+        };
+        let square = div()
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(BOX))
+            .rounded(px(BOX_RADIUS))
+            .when(off, |square| {
+                square.border(px(OUTLINE)).border_color(outline)
+            })
+            .bg(if off { transparent_black() } else { fill })
+            .when(self.state == CheckState::Checked, |square| {
+                square.child(glyph(CHECK.into(), mark, Some(TICK)))
+            })
+            .when(self.state == CheckState::Mixed, |square| {
+                square.child(div().w(px(DASH_WIDTH)).h(px(DASH_HEIGHT)).bg(mark))
+            });
+        let indicator = div()
+            .relative()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(px(CONTAINER))
+            .when(!disabled, |area| area.child(state_layer(colors.on_surface)))
+            .child(square);
+        let state = match self.state {
+            CheckState::Unchecked => Toggled::False,
+            CheckState::Checked => Toggled::True,
+            CheckState::Mixed => Toggled::Mixed,
+        };
+        self.toggle.draw(Role::CheckBox, state, indicator, &colors)
     }
 }
 
-impl IntoElement for Checkbox {
-    type Element = <gpui::Stateful<gpui::Div> as IntoElement>::Element;
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
 
-    #[expect(clippy::too_many_lines, reason = "baseline")]
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
-        let is_filled = self.state != CheckboxState::Unchecked;
+    use super::*;
+    use crate::material::conformance::check;
 
-        // Determine colors based on state (all Hsla for type consistency)
-        let (box_bg, box_border, check_color): (Hsla, Hsla, Hsla) = if self.disabled {
-            if is_filled {
-                (
-                    gpui::hsla(0.0, 0.0, 0.5, 0.38),
-                    TRANSPARENT,
-                    color(t.surface),
-                )
-            } else {
-                (TRANSPARENT, gpui::hsla(0.0, 0.0, 0.5, 0.38), TRANSPARENT)
-            }
-        } else if self.error {
-            if is_filled {
-                (color(t.error), color(t.error), color(t.on_error))
-            } else {
-                (TRANSPARENT, color(t.error), TRANSPARENT)
-            }
-        } else if is_filled {
-            (color(t.primary), color(t.primary), color(t.on_primary))
-        } else {
-            (TRANSPARENT, color(t.on_surface_variant), TRANSPARENT)
-        };
-
-        let check_mark = match self.state {
-            CheckboxState::Checked => "✓",
-            CheckboxState::Indeterminate => "–",
-            CheckboxState::Unchecked => "",
-        };
-
-        let elem_id = self
-            .id
-            .unwrap_or_else(|| gpui::ElementId::Name("checkbox".into()));
-
-        // The checkbox box itself
-        let checkbox_box = div()
-            .flex()
-            .items_center()
-            .justify_center()
-            .size(px(CHECKBOX_SIZE))
-            .rounded(px(CHECKBOX_RADIUS))
-            .bg(box_bg)
-            .border(px(CHECKBOX_BORDER_WIDTH))
-            .border_color(box_border)
-            .text_size(px(14.0))
-            .line_height(px(CHECKBOX_SIZE))
-            .text_color(check_color)
-            .child(check_mark);
-
-        // Touch target container (centered around the box)
-        let touch_target = div()
-            .flex()
-            .items_center()
-            .justify_center()
-            .size(px(CHECKBOX_CONTAINER_SIZE))
-            .rounded_full()
-            .child(checkbox_box);
-
-        // Row with optional label
-        let mut row = div()
-            .id(elem_id)
-            .flex()
-            .flex_row()
-            .items_center()
-            .cursor_pointer();
-
-        row = row.child(touch_target);
-
-        if let Some(label_text) = self.label {
-            let label_color: Hsla = if self.disabled {
-                gpui::hsla(0.0, 0.0, 0.5, 0.38)
-            } else if self.error {
-                color(t.error)
-            } else {
-                color(t.on_surface)
-            };
-            row = row.child(div().text_sm().text_color(label_color).child(label_text));
-        }
-
-        if let Some(handler) = self.on_toggle {
-            if !self.disabled {
-                row = row.on_mouse_down(MouseButton::Left, handler);
-            }
-        }
-
-        row.into_element()
+    #[gpui::test]
+    fn follows_the_press_rules(cx: &mut TestAppContext) {
+        let node = check(
+            cx,
+            "CheckBox",
+            std::convert::identity,
+            |id, label, off, n| {
+                Checkbox::new(id, label)
+                    .state(CheckState::Mixed)
+                    .disabled(off)
+                    .on_click(move |_, _, _| n.add())
+                    .into_any_element()
+            },
+        );
+        assert_eq!(node["toggled"], "Mixed");
     }
 }
