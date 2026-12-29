@@ -12,6 +12,10 @@
 //! While an overlay is open the page takes no touch and is hidden from screen
 //! readers, the focus stays inside, and Back, escape and a tap on the scrim ask
 //! the app to close it.
+//!
+//! The host also applies Android's font size setting to everything in it, by multiplying
+//! the rem the window has, the app's own included, by `gpui_pocket::font_scale()`. See
+//! [`OverlayHost::ignore_system_font_scale`].
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -24,6 +28,7 @@ use gpui::{
 
 use crate::a11y::{Flag, flag};
 use crate::focus::{Dismiss, FocusNext, FocusPrev, MENU_CONTEXT, OVERLAY_CONTEXT};
+use crate::font_scale::FontScaled;
 use crate::theme::{Colors, Theme};
 
 /// Opacity of the scrim behind an overlay.
@@ -223,8 +228,11 @@ impl Overlay {
 pub struct OverlayHost {
     page: AnyElement,
     overlays: Vec<Overlay>,
+    system_font_scale: bool,
     #[cfg(test)]
     insets: Option<WindowInsets>,
+    #[cfg(test)]
+    font_scale: Option<f32>,
 }
 
 impl OverlayHost {
@@ -233,9 +241,26 @@ impl OverlayHost {
         Self {
             page: page.into_any_element(),
             overlays: Vec::new(),
+            system_font_scale: true,
             #[cfg(test)]
             insets: None,
+            #[cfg(test)]
+            font_scale: None,
         }
+    }
+
+    /// Keep the window's own rem whatever the system's font size says, for an app that
+    /// applies the setting itself.
+    pub fn ignore_system_font_scale(mut self) -> Self {
+        self.system_font_scale = false;
+        self
+    }
+
+    /// The system's font scale is always 1 outside Android.
+    #[cfg(test)]
+    pub(crate) fn font_scale(mut self, scale: f32) -> Self {
+        self.font_scale = Some(scale);
+        self
     }
 
     /// Add an overlay; a closed one is not drawn. A later one is above.
@@ -266,6 +291,11 @@ impl RenderOnce for OverlayHost {
         let insets = self.insets.unwrap_or(insets);
         let colors = Theme::colors(window, cx);
         let viewport = window.viewport_size();
+        // gpui-pocket redraws the window when the setting changes.
+        let scale = gpui_pocket::font_scale();
+        #[cfg(test)]
+        let scale = self.font_scale.unwrap_or(scale);
+        let scale = if self.system_font_scale { scale } else { 1.0 };
         let count = self.overlays.len();
 
         let layers = self.overlays.into_iter().enumerate().map(|(i, overlay)| {
@@ -292,7 +322,10 @@ impl RenderOnce for OverlayHost {
             page
         };
 
-        div().relative().size_full().child(page).children(layers)
+        FontScaled::wrap(
+            div().relative().size_full().child(page).children(layers),
+            scale,
+        )
     }
 }
 

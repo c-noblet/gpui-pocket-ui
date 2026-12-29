@@ -11,6 +11,7 @@
 
 mod a11y;
 pub mod focus;
+mod font_scale;
 pub mod glass;
 pub mod icon;
 pub mod material;

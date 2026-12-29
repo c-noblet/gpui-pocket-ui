@@ -59,8 +59,10 @@ Application::with_platform(platform)
 Put an `OverlayHost` at the root of the window for dialogs:
 `OverlayHost::new(page).overlay(Dialog::new(&self.dialog, "Title", cx.listener(Self::keep)))`.
 
-Android's font size setting is not applied: neither `gpui` 0.3.0 nor `gpui-pocket` reads it.
-The buttons and the dialog size their text in rems, so `window.set_rem_size` scales them.
+`OverlayHost` applies Android's font size setting: it multiplies the window's rem, one set
+with `window.set_rem_size` included, by `gpui_pocket::font_scale()`. An app that handles the
+setting itself calls `ignore_system_font_scale()`. The activity needs `fontScale` in its
+`configChanges`. Text sized in pixels does not follow, and iOS has no such scale.
 
 On iOS `gpui-pocket` gives `gpui` no insets, so overlays do not avoid the safe area or the
 keyboard there.
