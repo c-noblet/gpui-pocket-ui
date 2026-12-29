@@ -16,6 +16,9 @@ use crate::theme::Colors;
 
 /// The pill behind the icon.
 const PILL: (f32, f32) = (56.0, 32.0);
+/// From the bottom of the pill to the badge: 14 dp of it cover the icon, as in Compose's
+/// `BadgedBox`. A larger text makes it grow up, away from the icon.
+const BADGE_BOTTOM: f32 = 14.0;
 /// Room between the pill and the label.
 const GAP: f32 = 4.0;
 /// Corner radius of the focus ring.
@@ -94,7 +97,7 @@ impl Destination {
         let pill = pill(self.icon, icon, fill, self.disabled).children(self.badge.map(|text| {
             mark(text, BadgeVariant::Alert, colors)
                 .absolute()
-                .top_0()
+                .bottom(px(BADGE_BOTTOM))
                 .left(px(PILL.0 / 2.0))
         }));
         let drawn = div()
