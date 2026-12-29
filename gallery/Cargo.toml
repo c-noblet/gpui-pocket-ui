@@ -50,6 +50,10 @@ panic = "abort"
 opt-level = 0
 debug = true
 
+# wgpu's debug instance flags come from this; Mali-T880 on Android 8.0 gets no window in debug builds.
+[profile.dev.package.wgpu-types]
+debug-assertions = false
+
 # ── lints ───
 
 [lints.rust]
