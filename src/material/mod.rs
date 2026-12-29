@@ -50,7 +50,7 @@
 //! | [`swipe_row`] | SwipeRow: actions behind a row |
 //! | [`reorder_list`] | ReorderList |
 //! | [`data_table`] | DataTable |
-//! | [`empty_state`] | EmptyState |
+//! | [`empty_state`], [`picture`] | EmptyState; Picture, an image and its states |
 //! | [`long_list`] | LongList, built on demand, with pull to refresh |
 //! | [`expansion_tile`] | ExpansionTile |
 //! | [`chip`] | Chip variants |
@@ -128,6 +128,7 @@ mod formula;
 pub mod list_tile;
 pub mod long_list;
 pub mod markdown;
+pub mod picture;
 pub mod ruby;
 pub mod segmented;
 pub mod skeleton;
@@ -188,6 +189,7 @@ pub use expansion_tile::ExpansionTile;
 pub use list_tile::ListTile;
 pub use long_list::{LongList, LongListState};
 pub use markdown::Markdown;
+pub use picture::Picture;
 pub use ruby::Ruby;
 pub use segmented::SegmentedButton;
 pub use skeleton::{Bone, Skeleton};

@@ -1,8 +1,12 @@
 //! A table, a banner, empty states, images, a carousel and a pager.
 
-use gpui::{Context, Div, div, prelude::*};
+use std::sync::Arc;
+
+use gpui::{App, Context, Div, Image, ImageFormat, ImageSource, Window, div, prelude::*};
 use gpui_pocket_ui::icon::{CLOSE, SEARCH};
-use gpui_pocket_ui::material::{Button, Card, Column, DataTable, EmptyState, SortOrder, Variant};
+use gpui_pocket_ui::material::{
+    Button, Card, Column, DataTable, EmptyState, Picture, SortOrder, Variant,
+};
 
 use super::Router;
 use crate::common::{column, section_label};
@@ -15,6 +19,9 @@ pub(crate) struct State {
     /// The column the table is sorted by, and whether from the largest.
     sort: (usize, bool),
 }
+
+/// A drawing that stands for a photo.
+const HARBOUR: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90" width="640" height="360"><rect width="160" height="90" fill="#9ecbff"/><circle cx="120" cy="28" r="12" fill="#ffd166"/><rect y="56" width="160" height="34" fill="#1d5b79"/></svg>"##;
 
 /// City, nights and price.
 const TRIPS: [(&str, u32, u32); 3] = [("Lyon", 2, 180), ("Nantes", 5, 340), ("Brest", 3, 210)];
@@ -110,5 +117,25 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
                 .icon(CLOSE)
                 .body("Check the connection.")
                 .action(Button::new("reload", "Retry")),
+        )
+        .child(images(column().p_0()))
+}
+
+/// A picture that loads, one that never does and one that cannot.
+fn images(page: Div) -> Div {
+    let drawn = Arc::new(Image::from_bytes(ImageFormat::Svg, HARBOUR.to_vec()));
+    page.child(section_label("Image"))
+        .child(Picture::new("picture", drawn, "A sun over the sea"))
+        .child(
+            Picture::new(
+                "picture-loading",
+                ImageSource::from(|_: &mut Window, _: &mut App| None),
+                "A photo that is on its way",
+            )
+            .loading_label("Loading the photo"),
+        )
+        .child(
+            Picture::new("picture-failed", "absent.png", "A photo that is not there")
+                .error_label("The photo could not be loaded"),
         )
 }
