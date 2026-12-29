@@ -1,6 +1,6 @@
 use super::*;
 use crate::a11y::probe;
-use crate::overlay::{OverlayHost, Placement};
+use crate::overlay::{AnchorState, OverlayHost, Placement};
 use crate::test_support::{Count, open, press, tap, touch, tree};
 use gpui::accesskit::Role;
 use gpui::{
@@ -287,4 +287,65 @@ fn sheets_and_drawers_sit_at_their_edge(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let drawer = cx.debug_bounds("overlay-panel").unwrap();
     assert_eq!((drawer.left(), drawer.size.height), (px(0.0), px(640.0)));
+    // Room is left to tap the scrim.
+    assert_eq!(drawer.right(), px(304.0));
+}
+
+struct Anchored {
+    menu: OverlayState,
+    anchor: AnchorState,
+    top: f32,
+    left: f32,
+}
+
+impl Render for Anchored {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let target = div().w(px(100.0)).h(px(48.0));
+        let page = div()
+            .size_full()
+            .pt(px(self.top))
+            .pl(px(self.left))
+            .flex()
+            .items_start()
+            .child(self.anchor.wrap(target));
+        let content = div().w(px(200.0)).h(px(150.0));
+        OverlayHost::new(page).overlay(
+            Overlay::new(&self.menu, "Menu", content, Rc::new(|_, _, _| {}))
+                .placement(self.anchor.placement()),
+        )
+    }
+}
+
+#[gpui::test]
+fn an_anchored_overlay_takes_the_side_with_room(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, |_, cx| Anchored {
+        menu: OverlayState::new(cx),
+        anchor: AnchorState::new(),
+        top: 100.0,
+        left: 16.0,
+    });
+    cx.simulate_resize(size(px(360.0), px(640.0)));
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.menu.open(window, cx);
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+
+    let panel = cx.debug_bounds("overlay-panel").unwrap();
+    assert_eq!((panel.left(), panel.top()), (px(16.0), px(148.0)));
+    assert_eq!(panel.size, size(px(200.0), px(150.0)));
+
+    view.update(cx, |this, cx| {
+        (this.top, this.left) = (560.0, 244.0);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+
+    let moved = cx.debug_bounds("overlay-panel").unwrap();
+    assert_eq!((moved.right(), moved.bottom()), (px(344.0), px(560.0)));
 }

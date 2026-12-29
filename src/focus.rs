@@ -16,6 +16,8 @@ actions!(
 
 /// The key context of an overlay, where Back and escape mean [`Dismiss`].
 pub(crate) const OVERLAY_CONTEXT: &str = "Overlay";
+/// The same for a menu, where the up and down arrows also move the focus.
+pub(crate) const MENU_CONTEXT: &str = "Overlay Menu";
 
 pub(crate) fn bind(cx: &mut App) {
     cx.bind_keys([
@@ -24,6 +26,8 @@ pub(crate) fn bind(cx: &mut App) {
         // Android's Back is the key `back`.
         KeyBinding::new("back", Dismiss, Some(OVERLAY_CONTEXT)),
         KeyBinding::new("escape", Dismiss, Some(OVERLAY_CONTEXT)),
+        KeyBinding::new("down", FocusNext, Some("Menu")),
+        KeyBinding::new("up", FocusPrev, Some("Menu")),
     ]);
     cx.on_action(|_: &FocusNext, cx| in_active_window(cx, Window::focus_next));
     cx.on_action(|_: &FocusPrev, cx| in_active_window(cx, Window::focus_prev));

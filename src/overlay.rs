@@ -13,17 +13,18 @@
 //! readers, the focus stays inside, and Back, escape and a tap on the scrim ask
 //! the app to close it.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::accesskit::Role;
 use gpui::{
-    AnyElement, App, DismissEvent, Edges, FocusHandle, Pixels, SharedString, Stateful, Window,
-    WindowInsets, div, prelude::*, px,
+    AnyElement, App, Bounds, DismissEvent, Div, Edges, FocusHandle, Hsla, Pixels, SharedString,
+    Size, Stateful, Window, WindowInsets, canvas, div, prelude::*, px,
 };
 
 use crate::a11y::{Flag, flag};
-use crate::focus::{Dismiss, FocusNext, FocusPrev, OVERLAY_CONTEXT};
-use crate::theme::Theme;
+use crate::focus::{Dismiss, FocusNext, FocusPrev, MENU_CONTEXT, OVERLAY_CONTEXT};
+use crate::theme::{Colors, Theme};
 
 /// Opacity of the scrim behind an overlay.
 const SCRIM: f32 = 0.32;
@@ -33,6 +34,12 @@ const MARGIN: f32 = 24.0;
 const MAX_WIDTH: f32 = 560.0;
 /// Widest overlay at the start edge.
 const SIDE_WIDTH: f32 = 360.0;
+/// Room left beside an overlay at the start edge, so that the scrim can be tapped:
+/// `EndDrawerPadding` of androidx.compose.material's `Drawer.kt`.
+const SIDE_REST: f32 = 56.0;
+/// Room between an anchored overlay and the edges: `MenuHorizontalMargin` of
+/// androidx.compose.material3's `Menu.kt`.
+const ANCHOR_MARGIN: f32 = 8.0;
 
 /// What an overlay asks of the app when the user wants it gone. `cx.listener(..)`
 /// makes one.
@@ -98,6 +105,49 @@ pub enum Placement {
     Bottom,
     /// Against the left edge, over the full height: a drawer.
     Start,
+    /// Under or over a target given in window coordinates, the side with more room:
+    /// a menu. The page is not dimmed. See [`AnchorState`].
+    Anchored(Bounds<Pixels>),
+    /// The whole window: a full screen dialog, a search view.
+    Full,
+}
+
+/// Where the element an anchored overlay belongs to was last drawn. The app keeps one
+/// per menu, wraps the element with [`AnchorState::wrap`] and places the overlay with
+/// [`AnchorState::placement`].
+#[derive(Clone, Default)]
+pub struct AnchorState(Rc<Cell<Bounds<Pixels>>>);
+
+impl AnchorState {
+    /// An anchor that was not drawn yet.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// `target`, followed wherever it is drawn.
+    pub fn wrap(&self, target: impl IntoElement) -> Div {
+        let seen = self.0.clone();
+        let follow = canvas(
+            move |bounds, window, _| {
+                // What is anchored here was placed with the old bounds.
+                if seen.replace(bounds) != bounds {
+                    window.request_animation_frame();
+                }
+            },
+            |_, (), _, _| {},
+        );
+        div()
+            .relative()
+            .flex()
+            .flex_col()
+            .child(target)
+            .child(follow.absolute().inset_0())
+    }
+
+    /// Next to the wrapped element.
+    pub fn placement(&self) -> Placement {
+        Placement::Anchored(self.0.get())
+    }
 }
 
 /// One overlay: what is drawn, and how it is closed.
@@ -108,6 +158,8 @@ pub struct Overlay {
     role: Role,
     placement: Placement,
     scrim_dismisses: bool,
+    max_width: Option<f32>,
+    backdrop: Option<fn(&Colors) -> Hsla>,
     on_dismiss: OnDismiss,
     content: AnyElement,
 }
@@ -128,6 +180,8 @@ impl Overlay {
             role: Role::Dialog,
             placement: Placement::Center,
             scrim_dismisses: true,
+            max_width: None,
+            backdrop: None,
             on_dismiss,
             content: content.into_any_element(),
         }
@@ -148,6 +202,18 @@ impl Overlay {
     /// Whether a tap on the scrim dismisses it; it does by default.
     pub fn scrim_dismisses(mut self, dismisses: bool) -> Self {
         self.scrim_dismisses = dismisses;
+        self
+    }
+
+    /// The widest a centred, bottom or start overlay is drawn, in dp.
+    pub fn max_width(mut self, width: f32) -> Self {
+        self.max_width = Some(width);
+        self
+    }
+
+    /// What is drawn behind it instead of the scrim.
+    pub fn backdrop(mut self, color: fn(&Colors) -> Hsla) -> Self {
+        self.backdrop = Some(color);
         self
     }
 }
@@ -198,11 +264,13 @@ impl RenderOnce for OverlayHost {
         let insets = window.insets();
         #[cfg(test)]
         let insets = self.insets.unwrap_or(insets);
-        let scrim = Theme::colors(window, cx).scrim.opacity(SCRIM);
+        let colors = Theme::colors(window, cx);
+        let viewport = window.viewport_size();
         let count = self.overlays.len();
 
         let layers = self.overlays.into_iter().enumerate().map(|(i, overlay)| {
-            let layer = layer(i, overlay, &insets, scrim);
+            let behind = behind(&overlay, &colors);
+            let layer = layer(i, overlay, &insets, viewport, behind);
             // Only the topmost one is reachable by a screen reader.
             if i < count.saturating_sub(1) {
                 flag(layer, Flag::Hidden)
@@ -228,17 +296,32 @@ impl RenderOnce for OverlayHost {
     }
 }
 
+/// What is drawn over the page, behind the overlay.
+fn behind(overlay: &Overlay, colors: &Colors) -> Option<Hsla> {
+    match overlay.placement {
+        _ if overlay.backdrop.is_some() => overlay.backdrop.map(|color| color(colors)),
+        Placement::Anchored(_) => None,
+        Placement::Center | Placement::Bottom | Placement::Start | Placement::Full => {
+            Some(colors.scrim.opacity(SCRIM))
+        }
+    }
+}
+
 /// What content keeps clear of: the safe area and the keyboard.
 #[expect(clippy::arithmetic_side_effects, reason = "lengths in floats")]
 fn padding(insets: &WindowInsets, placement: Placement) -> Edges<Pixels> {
     let clear = insets.effective();
     let margin = match placement {
         Placement::Center => px(MARGIN),
-        Placement::Bottom | Placement::Start => px(0.0),
+        Placement::Bottom | Placement::Start | Placement::Anchored(_) | Placement::Full => px(0.0),
+    };
+    let rest = match placement {
+        Placement::Start => px(SIDE_REST),
+        Placement::Center | Placement::Bottom | Placement::Anchored(_) | Placement::Full => px(0.0),
     };
     Edges {
         top: clear.top + margin,
-        right: clear.right + margin,
+        right: clear.right + margin + rest,
         bottom: clear.bottom + margin,
         left: clear.left + margin,
     }
@@ -248,8 +331,9 @@ fn layer(
     index: usize,
     overlay: Overlay,
     insets: &WindowInsets,
-    scrim: gpui::Hsla,
-) -> Stateful<gpui::Div> {
+    viewport: Size<Pixels>,
+    behind: Option<Hsla>,
+) -> Stateful<Div> {
     let clear = padding(insets, overlay.placement);
     let on_scrim = overlay.scrim_dismisses.then(|| overlay.on_dismiss.clone());
 
@@ -259,7 +343,7 @@ fn layer(
         .absolute()
         .inset_0()
         .occlude()
-        .bg(scrim)
+        .when_some(behind, |element, color| element.bg(color))
         .when_some(on_scrim, |element, on_dismiss| {
             element.on_click(move |_, window, cx| on_dismiss(&DismissEvent, window, cx))
         });
@@ -270,20 +354,62 @@ fn layer(
         .absolute()
         .inset_0()
         .flex()
+        .child(backdrop);
+    let placement = overlay.placement;
+    if let Placement::Anchored(target) = placement {
+        return layer.child(anchored(panel(overlay), target, clear, viewport));
+    }
+    let layer = layer
         .pt(clear.top)
         .pr(clear.right)
         .pb(clear.bottom)
-        .pl(clear.left)
-        .child(backdrop);
-    let layer = match overlay.placement {
+        .pl(clear.left);
+    let layer = match placement {
         Placement::Center => layer.items_center().justify_center(),
         Placement::Bottom => layer.items_end().justify_center(),
         Placement::Start => layer.items_stretch().justify_start(),
+        Placement::Anchored(_) | Placement::Full => layer.items_stretch(),
     };
     layer.child(panel(overlay))
 }
 
-fn panel(overlay: Overlay) -> Stateful<gpui::Div> {
+/// Put `panel` under or over `target`, clear of `clear` on every side.
+#[expect(clippy::arithmetic_side_effects, reason = "lengths in floats")]
+fn anchored(
+    panel: Stateful<Div>,
+    target: Bounds<Pixels>,
+    clear: Edges<Pixels>,
+    viewport: Size<Pixels>,
+) -> Stateful<Div> {
+    let margin = px(ANCHOR_MARGIN);
+    let top = clear.top + margin;
+    let bottom = viewport.height - clear.bottom - margin;
+    let left = clear.left + margin;
+    let right = viewport.width - clear.right - margin;
+
+    let under = target.bottom().max(top);
+    let over = target.top().min(bottom);
+    let panel = panel.absolute();
+    let panel = if bottom - under >= over - top {
+        panel.top(under).max_h((bottom - under).max(px(0.0)))
+    } else {
+        panel
+            .bottom(viewport.height - over)
+            .max_h((over - top).max(px(0.0)))
+    };
+    // It opens towards the middle of the window.
+    if target.center().x <= viewport.width / 2.0 {
+        let start = target.left().max(left);
+        panel.left(start).max_w((right - start).max(px(0.0)))
+    } else {
+        let end = target.right().min(right);
+        panel
+            .right(viewport.width - end)
+            .max_w((end - left).max(px(0.0)))
+    }
+}
+
+fn panel(overlay: Overlay) -> Stateful<Div> {
     let on_dismiss = overlay.on_dismiss;
     let next = overlay.focus.clone();
     let previous = overlay.focus.clone();
@@ -294,7 +420,11 @@ fn panel(overlay: Overlay) -> Stateful<gpui::Div> {
         .role(overlay.role)
         .aria_label(overlay.label)
         .track_focus(&overlay.focus)
-        .key_context(OVERLAY_CONTEXT)
+        .key_context(if overlay.role == Role::Menu {
+            MENU_CONTEXT
+        } else {
+            OVERLAY_CONTEXT
+        })
         .on_action(move |_: &Dismiss, window, cx| on_dismiss(&DismissEvent, window, cx))
         .on_action(move |_: &FocusNext, window, cx| {
             step_inside(&next, Window::focus_next, window, cx);
@@ -308,9 +438,14 @@ fn panel(overlay: Overlay) -> Stateful<gpui::Div> {
         .max_h_full()
         .overflow_y_scroll()
         .child(overlay.content);
+    let width = overlay.max_width;
     match overlay.placement {
-        Placement::Center | Placement::Bottom => panel.w_full().max_w(px(MAX_WIDTH)),
-        Placement::Start => panel.w_full().max_w(px(SIDE_WIDTH)),
+        Placement::Center | Placement::Bottom => {
+            panel.w_full().max_w(px(width.unwrap_or(MAX_WIDTH)))
+        }
+        Placement::Start => panel.w_full().max_w(px(width.unwrap_or(SIDE_WIDTH))),
+        Placement::Anchored(_) => panel,
+        Placement::Full => panel.size_full(),
     }
 }
 
