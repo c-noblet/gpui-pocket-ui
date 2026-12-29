@@ -111,6 +111,7 @@ pub mod search_view;
 pub mod simple_dialog;
 
 // ── Containers & content ─────────────────────────────────────────────────────
+pub mod avatar;
 pub mod badge;
 pub mod bottom_app_bar;
 pub mod card;
@@ -167,6 +168,7 @@ pub use switch::Switch;
 //  Convenience re-exports — Containers & Content
 // ═══════════════════════════════════════════════════════════════════════════════
 
+pub use avatar::{Avatar, AvatarStatus};
 pub use badge::{Badge, BadgeVariant};
 pub use bottom_app_bar::BottomAppBar;
 pub use card::{Card, CardVariant};

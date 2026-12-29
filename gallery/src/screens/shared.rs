@@ -1,7 +1,8 @@
 //! The shared components.
 
-use gpui::{Div, prelude::*};
-use gpui_pocket_ui::material::MaterialTheme;
+use gpui::{Div, div, prelude::*, px};
+use gpui_pocket_ui::icon::CHECK;
+use gpui_pocket_ui::material::{Avatar, AvatarStatus, MaterialTheme};
 use gpui_pocket_ui::shared;
 
 use crate::common::{column, section_label};
@@ -10,9 +11,40 @@ use crate::common::{column, section_label};
 pub fn render(theme: MaterialTheme, dark: bool) -> Div {
     column()
         .child(section_label("Avatars", theme))
-        .child(shared::avatars(dark))
+        .child(avatars())
         .child(section_label("Stat cards", theme))
         .child(shared::stat_cards(dark))
         .child(section_label("Skeleton loaders", theme))
         .child(shared::skeleton_loaders(dark))
+}
+
+fn avatars() -> Div {
+    let people = [
+        ("jane", "Jane Doe", "JD", AvatarStatus::Active, "Online"),
+        ("arno", "Arno Roy", "AR", AvatarStatus::Away, "Away"),
+        ("tao", "Tao Xu", "TX", AvatarStatus::Busy, "Busy"),
+        ("kim", "Kim Lee", "KL", AvatarStatus::Offline, "Offline"),
+    ];
+    let group = ["Ada", "Bob", "Cyd"].map(|name| {
+        let initial = name.get(..1).unwrap_or_default();
+        div()
+            .mr(px(-8.0))
+            .child(Avatar::new(name, name).initials(initial).ring())
+    });
+
+    column()
+        .child(div().flex().flex_wrap().gap_3().children(people.map(
+            |(id, name, initials, status, word)| {
+                Avatar::new(id, name)
+                    .initials(initials)
+                    .status(status, word)
+            },
+        )))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .children(group)
+                .child(Avatar::new("done", "Reviewed").icon(CHECK).size(56.0)),
+        )
 }

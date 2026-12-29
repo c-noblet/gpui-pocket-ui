@@ -3,7 +3,7 @@
 //!
 //! - [`material`]: Material Design 3.
 //! - [`glass`]: frosted, translucent panels and iOS-style controls.
-//! - [`shared`]: avatars, stat cards and skeleton loaders.
+//! - [`shared`]: stat cards and skeleton loaders.
 //!
 //! Call [`init`] once, give the app's assets through [`icon::Assets`], and build
 //! Components as `docs/component-model.md` says.
