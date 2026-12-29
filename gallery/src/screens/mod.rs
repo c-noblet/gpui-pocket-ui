@@ -219,9 +219,7 @@ impl Router {
             dialog: OverlayState::new(cx),
             answer: None,
             favourite: false,
-            // gpui-pocket has no announcement yet: a real app speaks here.
-            snackbars: cx
-                .new(|_| SnackbarHost::new("snackbar", |text, _| log::info!("announce: {text}"))),
+            snackbars: cx.new(|_| SnackbarHost::new("snackbar")),
             done: 0.6,
             selection: selection::State::default(),
             chips: chips::State::default(),

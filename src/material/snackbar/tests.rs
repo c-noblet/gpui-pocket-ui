@@ -31,7 +31,7 @@ fn page(
     let heard = said.clone();
     let (view, cx) = open(cx, |_, cx| Page {
         host: cx.new(|_| {
-            SnackbarHost::new("bar", move |text, _| {
+            SnackbarHost::new("bar").announce_with(move |text, _| {
                 heard.borrow_mut().push(text.into());
             })
         }),

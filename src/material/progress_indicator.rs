@@ -9,7 +9,8 @@
 //! ```
 //!
 //! A screen reader is given the label and the value in percent. It is not told when the
-//! value changes: the app announces what it wants heard.
+//! value changes: the app says what it wants heard with `gpui_pocket::announce`. The
+//! indicators do not call it, since they hold no state and write no words of their own.
 //!
 //! <https://m3.material.io/components/progress-indicators/specs>
 //!

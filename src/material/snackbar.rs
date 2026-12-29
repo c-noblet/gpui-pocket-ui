@@ -6,16 +6,16 @@
 //! The app keeps one [`SnackbarHost`] and puts it where the messages appear:
 //!
 //! ```rust,ignore
-//! let bars = cx.new(|_| SnackbarHost::new("messages", |text, cx| speak(text, cx)));
+//! let bars = cx.new(|_| SnackbarHost::new("messages"));
 //! Scaffold::new("mails", "Mails").snackbar(bars.clone());
 //! bars.update(cx, |bars, cx| {
 //!     bars.show(Snackbar::new("Mail deleted").action("Undo", undo), cx);
 //! });
 //! ```
 //!
-//! **Speech is the app's.** Neither `gpui` nor `gpui-pocket` can make a screen reader say
-//! something without moving its focus, so the host calls the function it was given with
-//! each message as it appears.
+//! Each message is said as it appears, through [`gpui_pocket::announce`] (Android only),
+//! without moving the focus of the screen reader. [`SnackbarHost::announce_with`] replaces
+//! that call.
 //!
 //! A snackbar takes no focus. With an action it stays until it is pressed or dismissed;
 //! without one it leaves after four seconds.
@@ -154,11 +154,18 @@ pub struct SnackbarHost {
 }
 
 impl SnackbarHost {
-    /// `announce` says a message aloud through the system; it is not to update this host.
-    pub fn new(id: impl Into<ElementId>, announce: impl Fn(&str, &mut App) + 'static) -> Self {
+    /// Say the messages with `announce` instead of [`gpui_pocket::announce`]; it is not
+    /// to update this host.
+    pub fn announce_with(mut self, announce: impl Fn(&str, &mut App) + 'static) -> Self {
+        self.announce = Rc::new(announce);
+        self
+    }
+
+    /// A host that says its messages through [`gpui_pocket::announce`].
+    pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
-            announce: Rc::new(announce),
+            announce: Rc::new(|text, _| gpui_pocket::announce(text)),
             queue: VecDeque::new(),
             shown: 0,
             timer: None,
