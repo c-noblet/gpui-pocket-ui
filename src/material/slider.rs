@@ -183,9 +183,7 @@ struct Gesture {
 impl Gesture {
     fn set(&self, handle: usize, value: f32, window: &mut Window, cx: &mut App) {
         let values = self.values.with(handle, self.scale.snap(value));
-        if values != self.values {
-            (self.on_change)(values, window, cx);
-        }
+        (self.on_change)(values, window, cx);
     }
 
     /// The handle whose 48 dp holds `position`, else the nearest one.
