@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, reason = "tests")]
 
-use super::{KINDS, is_drawn, render, theme, themed};
+use super::{KINDS, is_drawn, luminance, pie_colors, render, svg, theme, themed};
 use crate::theme::Theme;
 
 fn drawn(source: &str) -> Option<(u32, u32)> {
@@ -68,4 +68,36 @@ fn hostile_sources_end_in_time_and_draw_nothing_huge() {
         assert!(started.elapsed().as_secs() < 20, "{}", &source[..40]);
         assert!(size.is_none_or(|(w, h)| w <= 4096 && h <= 4096));
     }
+}
+
+#[test]
+fn pie_slices_are_told_apart_and_readable_in_both_schemes() {
+    let theme = Theme::default();
+    for (colors, dark) in [(theme.light, false), (theme.dark, true)] {
+        let (paper, slices) = pie_colors(&colors, dark);
+        for (at, slice) in slices.iter().enumerate() {
+            let contrast = (luminance(paper) + 0.05) / (luminance(*slice) + 0.05);
+            assert!(contrast >= 4.5, "{dark} {at}: {contrast}");
+            assert!(
+                slices
+                    .iter()
+                    .skip(at + 1)
+                    .all(|other| (other.h - slice.h).abs() > 0.1)
+            );
+        }
+    }
+}
+
+#[test]
+fn a_pie_has_its_legend_under_it() {
+    let (wide, high) = drawn("pie\n \"a long enough label\" : 3\n \"b\" : 1").unwrap();
+    assert!(high > wide, "{wide}x{high}");
+}
+
+#[test]
+fn a_thin_slice_gives_its_percentage_in_the_legend() {
+    let svg = svg("pie\n \"Azote\" : 78\n \"Oxygène\" : 21\n \"Autres\" : 1").unwrap();
+    assert!(svg.contains("Autres (1%)"), "{svg}");
+    assert!(!svg.contains(">1%</text>"), "{svg}");
+    assert!(svg.contains(">21%</text>"), "{svg}");
 }

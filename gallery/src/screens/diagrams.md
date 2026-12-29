@@ -65,6 +65,20 @@ pie title Atmosphère
   "Autres" : 1
 ```
 
+Huit parts :
+
+```mermaid
+pie title Une journée
+  "Sommeil" : 8
+  "Cours" : 6
+  "Devoirs" : 3
+  "Repas" : 2
+  "Sport" : 2
+  "Trajets" : 1
+  "Lecture" : 1
+  "Autres" : 1
+```
+
 ```mermaid
 timeline
   title Histoire
