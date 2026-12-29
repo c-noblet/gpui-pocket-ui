@@ -1,23 +1,11 @@
 // Modified by gpui-pocket (c-noblet/gpui-pocket).
 //! # Material Design 3 Components
 //!
-//! A comprehensive library of Material Design 3 components built with raw
-//! GPUI primitives. These components follow the MD3 specification for
-//! color, typography, shape, and motion tokens.
+//! Built as `docs/component-model.md` says: a Component reads [`crate::theme::Theme`],
+//! takes an id and a label, and acts on release.
 //!
-//! ## Architecture
-//!
-//! All components use a **builder pattern** and compose with GPUI's
-//! `.child(...)`. `button` and `dialog` follow `docs/component-model.md`: they
-//! read [`crate::theme::Theme`] and act on release. The others are Drafts that
-//! take a [`theme::MaterialTheme`] and act on `on_mouse_down`.
-//!
-//! ## Theme System
-//!
-//! Components consume a [`theme::MaterialTheme`] struct that provides all
-//! MD3 color tokens. Use `MaterialTheme::dark()` or `MaterialTheme::light()`
-//! for the baseline schemes, or `MaterialTheme::from_appearance(dark)` for
-//! dynamic switching.
+//! [`badge`] and [`progress_indicator`] do not yet: they are Drafts that take a
+//! [`theme::MaterialTheme`].
 //!
 //! ## Component Catalog
 //!
@@ -25,21 +13,21 @@
 //!
 //! | Module | Description |
 //! |--------|-------------|
-//! | [`theme`] | MD3 color tokens, type scale, shape scale, elevation, motion |
+//! | [`theme`] | The old tokens, for badge and progress |
 //!
 //! ### Layout & Scaffold
 //!
 //! | Module | Description |
 //! |--------|-------------|
-//! | [`scaffold`] | Top-level visual layout: top bar, body, bottom bar, FAB, drawer |
+//! | [`scaffold`] | The frame of a screen: top bar, body, bottom bar, floating |
 //!
 //! ### Navigation
 //!
 //! | Module | Description |
 //! |--------|-------------|
 //! | [`app_bar`] | Top app bars: center-aligned, small, medium, large |
-//! | [`navigation_bar`] | Bottom navigation bar with icon + label items |
-//! | [`navigation_rail`] | Vertical navigation rail for tablet/desktop |
+//! | [`navigation_bar`] | Navigation bar |
+//! | [`navigation_rail`] | Navigation rail, down the side |
 //! | [`navigation_drawer`] | NavigationDrawer, standing and modal |
 //! | [`tab_bar`] | Primary and secondary tab bars |
 //!
@@ -66,7 +54,7 @@
 //!
 //! | Module | Description |
 //! |--------|-------------|
-//! | [`card`] | Card (filled, elevated, outlined) and CardBuilder |
+//! | [`card`] | Card: filled, elevated, outlined |
 //! | [`list_tile`] | ListTile |
 //! | [`expansion_tile`] | ExpansionTile |
 //! | [`chip`] | Chip variants |
@@ -78,25 +66,6 @@
 //! |--------|-------------|
 //! | [`snackbar`] | Single-line and multi-line snackbar banners |
 //! | [`bottom_sheet`] | BottomSheet, modal, with a drag handle |
-//!
-//! ## Quick Start
-//!
-//! ```rust,ignore
-//! use gpui_pocket_ui::material::theme::MaterialTheme;
-//! use gpui_pocket_ui::material::button::Button;
-//! use gpui_pocket_ui::material::card::CardBuilder;
-//! use gpui_pocket_ui::material::scaffold::Scaffold;
-//!
-//! let theme = MaterialTheme::dark();
-//!
-//! let my_button = Button::new("accept", "Accept")
-//!     .on_click(cx.listener(|this, _, _, cx| { /* ... */ }));
-//!
-//! let my_card = CardBuilder::new(theme)
-//!     .title("Hello")
-//!     .body("World")
-//!     .build();
-//! ```
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  Module declarations
