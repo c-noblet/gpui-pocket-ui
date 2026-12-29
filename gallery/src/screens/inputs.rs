@@ -1,8 +1,11 @@
 //! The pages of the input Components.
 
 use gpui::{App, ClickEvent, Context, Div, Entity, SharedString, Window, div, prelude::*};
+use gpui_pocket_ui::icon::{ADD, Icon};
 use gpui_pocket_ui::material::code_input::{CodeInput, CodeInputEvent};
 use gpui_pocket_ui::material::date_picker::{Date, DateNames, Month, Weekday};
+use gpui_pocket_ui::material::fab::Fab;
+use gpui_pocket_ui::material::fab_menu::{FabMenu, FabMenuItem};
 use gpui_pocket_ui::material::flow_stepper::{FlowStepper, Step};
 use gpui_pocket_ui::material::menu::{Menu, MenuAnchor, MenuItem};
 use gpui_pocket_ui::material::text_field::{TextField, TextFieldEvent};
@@ -37,6 +40,9 @@ pub(crate) struct State {
     sent: SharedString,
     send_menu: OverlayState,
     send_anchor: MenuAnchor,
+    add_menu: OverlayState,
+    add_anchor: MenuAnchor,
+    added: SharedString,
 }
 
 impl State {
@@ -76,6 +82,9 @@ impl State {
             sent: "Nothing sent".into(),
             send_menu: OverlayState::new(cx),
             send_anchor: MenuAnchor::new(),
+            add_menu: OverlayState::new(cx),
+            add_anchor: MenuAnchor::new(),
+            added: "Nothing added".into(),
         }
     }
 }
@@ -117,19 +126,21 @@ pub(crate) fn select(router: &Router, cx: &mut Context<Router>) -> Div {
 
 /// The overlays of the input pages.
 pub(crate) fn host(host: OverlayHost, state: &State, cx: &mut Context<Router>) -> OverlayHost {
-    host.overlay(send_menu(state, cx)).overlay(size(state).menu(
-        &state.size_menu,
-        &state.size_anchor,
-        cx.listener(|this: &mut Router, index: &usize, window, cx| {
-            this.inputs.size = Some(*index);
-            this.inputs.size_menu.close(window, cx);
-            cx.notify();
-        }),
-        cx.listener(|this: &mut Router, _, window, cx| {
-            this.inputs.size_menu.close(window, cx);
-            cx.notify();
-        }),
-    ))
+    host.overlay(add_menu(state, cx))
+        .overlay(send_menu(state, cx))
+        .overlay(size(state).menu(
+            &state.size_menu,
+            &state.size_anchor,
+            cx.listener(|this: &mut Router, index: &usize, window, cx| {
+                this.inputs.size = Some(*index);
+                this.inputs.size_menu.close(window, cx);
+                cx.notify();
+            }),
+            cx.listener(|this: &mut Router, _, window, cx| {
+                this.inputs.size_menu.close(window, cx);
+                cx.notify();
+            }),
+        ))
 }
 
 const CITIES: [&str; 6] = ["Lille", "Lyon", "Marseille", "Nantes", "Paris", "Pau"];
@@ -425,5 +436,53 @@ pub(crate) fn groups(router: &Router, cx: &mut Context<Router>) -> Div {
                 .button(Button::new("reply", "Reply"))
                 .button(Button::new("forward", "Forward").variant(Variant::Tonal))
                 .button(Button::new("archive", "Archive").variant(Variant::Outlined)),
+        )
+}
+
+fn added(
+    cx: &mut Context<Router>,
+    what: &'static str,
+) -> impl Fn(&ClickEvent, &mut Window, &mut App) + use<> {
+    let router = cx.entity();
+    move |_, window, app| {
+        router.update(app, |this, inner| {
+            this.inputs.added = what.into();
+            this.inputs.add_menu.close(window, inner);
+            inner.notify();
+        });
+    }
+}
+
+fn add_menu<'a>(state: &'a State, cx: &mut Context<Router>) -> FabMenu<'a> {
+    let close = cx.listener(|this: &mut Router, _, window, cx| {
+        this.inputs.add_menu.close(window, cx);
+        cx.notify();
+    });
+    FabMenu::new(&state.add_menu, &state.add_anchor, "Add", "Close", close)
+        .item(FabMenuItem::new("add-note", ADD, "Note").on_click(added(cx, "A note")))
+        .item(FabMenuItem::new("add-list", ADD, "List").on_click(added(cx, "A list")))
+        .item(FabMenuItem::new("add-photo", ADD, "Photo").on_click(added(cx, "A photo")))
+}
+
+/// The FAB menu page.
+pub(crate) fn fab_menu(router: &Router, cx: &mut Context<Router>) -> Div {
+    let state = &router.inputs;
+    let open = cx.listener(|this: &mut Router, _, window, cx| {
+        this.inputs.add_menu.open(window, cx);
+        cx.notify();
+    });
+    column()
+        .child(state.added.clone())
+        .child(div().h_48())
+        .child(
+            div()
+                .flex()
+                .justify_end()
+                .when(state.add_menu.is_open(), |row| row.invisible())
+                .child(
+                    state
+                        .add_anchor
+                        .wrap(Fab::new("add", Icon::new(ADD, "Add")).on_click(open)),
+                ),
         )
 }
