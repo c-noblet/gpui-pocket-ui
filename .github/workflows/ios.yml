@@ -1,0 +1,32 @@
+name: iOS
+
+# By hand only: macOS runners are often short.
+on:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_VERSION: "1.101.0"
+
+jobs:
+  ios:
+    name: iOS (${{ matrix.target }})
+    runs-on: macos-15-intel # the arm64 pool often has no runner to give
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-ios, aarch64-apple-ios-sim]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: ${{ matrix.target }}
+          components: clippy
+
+      - run: cargo clippy --target ${{ matrix.target }} --all-targets -- -D warnings
+
+      # The gallery is not linted for iOS (CODING_STANDARDS.md).
+      - run: cargo check --target ${{ matrix.target }}
+        working-directory: gallery

@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", ".scratch/**", "LICENSE-APACHE", "NOTICE"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  # Pinned so that a new release cannot break CI by adding lints; raise it on purpose.
+  RUST_VERSION: "1.101.0"
+
+jobs:
+  host:
+    name: fmt, clippy, tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          components: clippy, rustfmt
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+            gallery/target
+          key: host-cargo-${{ hashFiles('Cargo.toml', 'gallery/Cargo.toml') }}
+          restore-keys: host-cargo-
+
+      - run: cargo fmt --all -- --check
+      - run: cargo fmt --all -- --check
+        working-directory: gallery
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy --all-targets -- -D warnings
+        working-directory: gallery
+      - run: cargo test
+
+  deny:
+    name: cargo deny
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: EmbarkStudios/cargo-deny-action@v2
+
+  android:
+    name: Android clippy and gallery APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: aarch64-linux-android
+          components: clippy
+
+      - uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          # The legacy "tools" package is gone and sdkmanager fails on it.
+          packages: platform-tools
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Point cargo at the NDK
+        run: |
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_ROOT" >> "$GITHUB_ENV"
+          echo "$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
+          mkdir -p .cargo
+          cat >> .cargo/config.toml <<'EOF'
+          [target.aarch64-linux-android]
+          linker = "aarch64-linux-android35-clang"
+          EOF
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+            gallery/target
+          key: android-cargo-${{ hashFiles('Cargo.toml', 'gallery/Cargo.toml') }}
+          restore-keys: android-cargo-
+
+      - run: cargo clippy --target aarch64-linux-android --all-targets -- -D warnings
+      - run: cargo clippy --target aarch64-linux-android --all-targets -- -D warnings
+        working-directory: gallery
+
+      - run: cargo install cargo-ndk
+
+      - name: Build the gallery library
+        working-directory: gallery
+        run: cargo ndk -t arm64-v8a -P 31 -o android/gradle/app/src/main/jniLibs build
+
+      - name: Assemble the debug APK
+        working-directory: gallery/android/gradle
+        run: ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pocket-ui-gallery-debug.apk
+          path: gallery/android/gradle/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
