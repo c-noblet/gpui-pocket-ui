@@ -1,677 +1,252 @@
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Material Design 3 Menu components.
+//! The Material 3 menu: a short list of actions next to the element that opened it.
 //!
-//! Menus display a list of choices on a temporary surface. They appear
-//! when users interact with a button, action, or other control. MD3
-//! defines two menu patterns:
-//!
-//! - **Dropdown menu** — attached to an anchor element (button, icon),
-//!   positioned below or beside it
-//! - **Context menu** — appears at the touch/click position
-//!
-//! Both variants share the same visual style and item structure.
-//!
-//! ## Architecture
-//!
-//! All menu structs use a **builder pattern** and implement `IntoElement`,
-//! making them composable with GPUI's standard `.child(...)` API. Click
-//! handlers use GPUI's `on_mouse_down` signature, so `cx.listener(...)`
-//! works directly.
-//!
-//! ## Quick Start
+//! The app keeps an [`OverlayState`] and a [`MenuAnchor`] per menu, wraps what opens it
+//! and gives the menu to an `OverlayHost`:
 //!
 //! ```rust,ignore
-//! use gpui_pocket_ui::material::menu::{Menu, MenuDivider};
-//! use gpui_pocket_ui::material::MaterialTheme;
-//!
-//! let theme = MaterialTheme::dark();
-//!
-//! // Basic dropdown menu
-//! let menu = Menu::new(theme)
-//!     .item("Cut", "✂️", cx.listener(|this, _, _, cx| { /* ... */ }))
-//!     .item("Copy", "📋", cx.listener(|this, _, _, cx| { /* ... */ }))
-//!     .item("Paste", "📄", cx.listener(|this, _, _, cx| { /* ... */ }))
-//!     .divider()
-//!     .item("Select All", "", cx.listener(|this, _, _, cx| { /* ... */ }));
-//!
-//! // Menu with disabled and checked items
-//! let menu = Menu::new(theme)
-//!     .item_checked("Bold", "B", true, cx.listener(|this, _, _, cx| { /* ... */ }))
-//!     .item_checked("Italic", "I", false, cx.listener(|this, _, _, cx| { /* ... */ }))
-//!     .divider()
-//!     .item_disabled("Strikethrough", "S");
-//!
-//! // Cascading / sub-menu (visual only — expand behaviour is consumer-managed)
-//! let menu = Menu::new(theme)
-//!     .item("Open", "📂", cx.listener(|this, _, _, cx| { /* ... */ }))
-//!     .item("Open Recent", "▸", cx.listener(|this, _, _, cx| { /* show sub-menu */ }))
-//!     .divider()
-//!     .item("Settings", "⚙️", cx.listener(|this, _, _, cx| { /* ... */ }));
+//! let button = self.anchor.wrap(Button::new("edit", "Edit").on_click(cx.listener(Self::open)));
+//! OverlayHost::new(page).overlay(
+//!     Menu::new(&self.menu, &self.anchor, "Edit", cx.listener(Self::close))
+//!         .item(MenuItem::new("copy", "Copy").on_click(cx.listener(Self::copy)))
+//!         .divider()
+//!         .item(MenuItem::new("wrap", "Wrap lines").checked(true)),
+//! )
 //! ```
 //!
-//! ## MD3 Specification Reference
+//! The app closes the menu from the click of an item. Tab and the up and down arrows move
+//! between the items.
 //!
-//! - Container: surface-container, medium shape (12dp radius), elevation level 2
-//! - Min width: 112dp, max width: 280dp
-//! - Item height: 48dp
-//! - Item padding: 12dp vertical, 16dp horizontal (trailing 24dp for shortcut)
-//! - Leading icon: on-surface-variant, 24dp
-//! - Label: body-large, on-surface
-//! - Trailing text/icon: body-large, on-surface-variant
-//! - Divider: outline-variant, 1dp height, 0dp horizontal margin
-//! - Disabled items: 38% opacity
+//! <https://m3.material.io/components/menus/specs>
+//!
+//! The numbers come from the source of androidx.compose.material3 (Apache-2.0):
+//! [`Menu.kt`] and [`MenuTokens`].
+//!
+//! [`Menu.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Menu.kt
+//! [`MenuTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/MenuTokens.kt
 
-use gpui::{AnyElement, Hsla, MouseButton, MouseDownEvent, Stateful, Window, div, prelude::*, px};
+use std::rc::Rc;
 
-use super::theme::{MaterialTheme, ShapeScale, TRANSPARENT, color};
+use gpui::accesskit::{Role, Toggled};
+use gpui::{App, ClickEvent, DismissEvent, ElementId, SharedString, Window, div, prelude::*, px};
 
-// ── Constants ────────────────────────────────────────────────────────────────
+use super::row::{Look, Row};
+use crate::icon;
+use crate::overlay::{OnDismiss, Overlay, OverlayState};
+use crate::theme::{Colors, Theme};
 
-/// Menu container corner radius (MD3: medium = 12dp).
-const MENU_RADIUS: f32 = ShapeScale::MEDIUM;
+pub use crate::overlay::AnchorState as MenuAnchor;
 
-/// Minimum menu width in dp (MD3 spec: 112dp).
-const MIN_MENU_WIDTH: f32 = 112.0;
+/// Corner radius of the container.
+const RADIUS: f32 = 4.0;
+/// The narrowest and the widest menu.
+const MIN_WIDTH: f32 = 112.0;
+const MAX_WIDTH: f32 = 280.0;
+/// Room above the first item and below the last.
+const PADDING_Y: f32 = 8.0;
+/// The smallest height of an item.
+const ITEM: f32 = 48.0;
+/// Padding beside what an item shows.
+const ITEM_PADDING: f32 = 12.0;
+/// Room between the icon and the label.
+const ICON_GAP: f32 = 8.0;
+/// Label size and line, in rems so that they follow the text size.
+const TEXT: (f32, f32) = (0.875, 1.25);
+/// Opacity of disabled content.
+const DISABLED: f32 = 0.38;
 
-/// Maximum menu width in dp (MD3 spec: 280dp).
-const MAX_MENU_WIDTH: f32 = 280.0;
-
-/// Menu item height in dp (MD3 spec: 48dp).
-const ITEM_HEIGHT: f32 = 48.0;
-
-/// Menu vertical padding (top/bottom of the list).
-const MENU_PADDING_V: f32 = 8.0;
-
-/// Menu item horizontal padding (leading).
-const ITEM_PADDING_H: f32 = 16.0;
-
-/// Trailing area padding (for shortcut/icon).
-const ITEM_TRAILING_PADDING: f32 = 24.0;
-
-/// Gap between leading icon and label.
-const ICON_LABEL_GAP: f32 = 12.0;
-
-/// Divider height.
-const DIVIDER_HEIGHT: f32 = 1.0;
-
-/// Divider vertical margin.
-const DIVIDER_MARGIN_V: f32 = 8.0;
-
-/// Disabled content opacity (MD3 spec: 0.38).
-const DISABLED_OPACITY: f32 = 0.38;
-
-// ── Click handler alias ──────────────────────────────────────────────────────
-
-type ClickHandler = Box<dyn Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static>;
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Menu Entry (internal)
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// Internal representation of a single menu entry (item, divider, header, etc.)
-enum MenuEntry {
-    /// A standard menu item.
-    Item {
-        label: String,
-        leading_icon: Option<String>,
-        trailing_text: Option<String>,
-        trailing_icon: Option<String>,
-        on_click: Option<ClickHandler>,
-        disabled: bool,
-        checked: Option<bool>,
-    },
-    /// A visual divider between groups of items.
-    Divider,
-    /// A section header label (non-interactive).
-    Header { text: String },
-    /// A custom element rendered as a menu row.
-    Custom { element: AnyElement },
+/// One action of a [`Menu`].
+#[derive(IntoElement)]
+pub struct MenuItem {
+    id: ElementId,
+    row: Row,
+    checked: Option<bool>,
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Menu
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// A Material Design 3 **Menu** (dropdown / context menu).
-///
-/// Menus display a list of choices on a temporary, elevated surface.
-/// They appear when the user taps a trigger element (button, icon, long-press)
-/// and disappear once a selection is made or the menu is dismissed.
-///
-/// # Builder API
-///
-/// Build a menu by chaining item methods:
-///
-/// | Method | Description |
-/// |--------|-------------|
-/// | `.item(label, icon, handler)` | Standard item with leading icon |
-/// | `.item_with_trailing(label, icon, trailing, handler)` | Item with trailing text |
-/// | `.item_checked(label, icon, checked, handler)` | Item with a check mark |
-/// | `.item_disabled(label, icon)` | Disabled (non-interactive) item |
-/// | `.divider()` | Visual separator between item groups |
-/// | `.header(text)` | Non-interactive section label |
-/// | `.custom(element)` | Custom element rendered as a menu row |
-///
-/// # Example
-///
-/// ```rust,ignore
-/// Menu::new(theme)
-///     .item("Edit", "✏️", cx.listener(|this, _, _, cx| { ... }))
-///     .item("Share", "🔗", cx.listener(|this, _, _, cx| { ... }))
-///     .divider()
-///     .item("Delete", "🗑️", cx.listener(|this, _, _, cx| { ... }))
-/// ```
-pub struct Menu {
-    theme: MaterialTheme,
-    entries: Vec<MenuEntry>,
-    /// Optional width override (defaults to content-sized within min/max).
-    width: Option<f32>,
-    /// Whether to show an elevation shadow. Default: true.
-    elevated: bool,
-    /// Custom element ID.
-    id: Option<gpui::ElementId>,
-}
-
-impl Menu {
-    /// Create a new menu builder with the given theme.
-    pub fn new(theme: MaterialTheme) -> Self {
+impl MenuItem {
+    /// An item that shows `label`.
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
-            theme,
-            entries: Vec::new(),
-            width: None,
-            elevated: true,
-            id: None,
+            id: id.into(),
+            row: Row::new(label),
+            checked: None,
         }
     }
 
-    /// Add a standard menu item with a label, optional leading icon, and
-    /// click handler.
-    ///
-    /// Pass an empty string for `icon` to omit the leading icon.
-    pub fn item(
+    /// An SVG drawn before the label. A checkable item draws its tick there instead.
+    pub fn icon(mut self, path: impl Into<SharedString>) -> Self {
+        self.row.icon = Some(path.into());
+        self
+    }
+
+    /// Text at the end, such as a shortcut.
+    pub fn trailing(mut self, text: impl Into<SharedString>) -> Self {
+        self.row.trailing = Some(text.into());
+        self
+    }
+
+    /// Make it something that is on or off. The app changes it from `on_click`.
+    pub fn checked(mut self, checked: bool) -> Self {
+        self.checked = Some(checked);
+        self
+    }
+
+    /// Shown greyed, and neither pressed nor focused.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.row.disabled = disabled;
+        self
+    }
+
+    /// Runs on release, by touch, enter, space or a screen reader.
+    pub fn on_click(
         mut self,
-        label: impl Into<String>,
-        icon: impl Into<String>,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        let icon_str = icon.into();
-        self.entries.push(MenuEntry::Item {
-            label: label.into(),
-            leading_icon: if icon_str.is_empty() {
-                None
-            } else {
-                Some(icon_str)
-            },
-            trailing_text: None,
-            trailing_icon: None,
-            on_click: Some(Box::new(on_click)),
-            disabled: false,
-            checked: None,
-        });
-        self
-    }
-
-    /// Add a menu item with trailing text (e.g. keyboard shortcut or sub-menu arrow).
-    pub fn item_with_trailing(
-        mut self,
-        label: impl Into<String>,
-        icon: impl Into<String>,
-        trailing: impl Into<String>,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        let icon_str = icon.into();
-        self.entries.push(MenuEntry::Item {
-            label: label.into(),
-            leading_icon: if icon_str.is_empty() {
-                None
-            } else {
-                Some(icon_str)
-            },
-            trailing_text: Some(trailing.into()),
-            trailing_icon: None,
-            on_click: Some(Box::new(on_click)),
-            disabled: false,
-            checked: None,
-        });
-        self
-    }
-
-    /// Add a menu item with a trailing icon (e.g. sub-menu chevron).
-    pub fn item_with_trailing_icon(
-        mut self,
-        label: impl Into<String>,
-        leading_icon: impl Into<String>,
-        trailing_icon: impl Into<String>,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        let leading = leading_icon.into();
-        let trailing = trailing_icon.into();
-        self.entries.push(MenuEntry::Item {
-            label: label.into(),
-            leading_icon: if leading.is_empty() {
-                None
-            } else {
-                Some(leading)
-            },
-            trailing_text: None,
-            trailing_icon: if trailing.is_empty() {
-                None
-            } else {
-                Some(trailing)
-            },
-            on_click: Some(Box::new(on_click)),
-            disabled: false,
-            checked: None,
-        });
-        self
-    }
-
-    /// Add a menu item with a check mark state.
-    ///
-    /// When `checked` is `true`, a "✓" indicator is shown at the leading
-    /// position. When `false`, the leading icon is used (or space is reserved).
-    pub fn item_checked(
-        mut self,
-        label: impl Into<String>,
-        icon: impl Into<String>,
-        checked: bool,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        let icon_str = icon.into();
-        self.entries.push(MenuEntry::Item {
-            label: label.into(),
-            leading_icon: if icon_str.is_empty() {
-                None
-            } else {
-                Some(icon_str)
-            },
-            trailing_text: None,
-            trailing_icon: None,
-            on_click: Some(Box::new(on_click)),
-            disabled: false,
-            checked: Some(checked),
-        });
-        self
-    }
-
-    /// Add a disabled (non-interactive) menu item.
-    ///
-    /// Disabled items are rendered at 38% opacity and do not respond to taps.
-    pub fn item_disabled(mut self, label: impl Into<String>, icon: impl Into<String>) -> Self {
-        let icon_str = icon.into();
-        self.entries.push(MenuEntry::Item {
-            label: label.into(),
-            leading_icon: if icon_str.is_empty() {
-                None
-            } else {
-                Some(icon_str)
-            },
-            trailing_text: None,
-            trailing_icon: None,
-            on_click: None,
-            disabled: true,
-            checked: None,
-        });
-        self
-    }
-
-    /// Add a visual divider between groups of items.
-    pub fn divider(mut self) -> Self {
-        self.entries.push(MenuEntry::Divider);
-        self
-    }
-
-    /// Add a non-interactive section header label.
-    pub fn header(mut self, text: impl Into<String>) -> Self {
-        self.entries.push(MenuEntry::Header { text: text.into() });
-        self
-    }
-
-    /// Add a custom element rendered as a menu row.
-    pub fn custom(mut self, element: impl IntoElement) -> Self {
-        self.entries.push(MenuEntry::Custom {
-            element: element.into_any_element(),
-        });
-        self
-    }
-
-    /// Set a fixed width for the menu (overrides content-based sizing).
-    /// The value is clamped to the MD3 min/max range (112–280dp).
-    pub fn width(mut self, width: f32) -> Self {
-        self.width = Some(width.clamp(MIN_MENU_WIDTH, MAX_MENU_WIDTH));
-        self
-    }
-
-    /// Enable or disable the elevation shadow. Default: true.
-    pub fn elevated(mut self, elevated: bool) -> Self {
-        self.elevated = elevated;
-        self
-    }
-
-    /// Set a custom element ID.
-    pub fn id(mut self, id: impl Into<gpui::ElementId>) -> Self {
-        self.id = Some(id.into());
+        self.row.on_click = Some(Rc::new(on_click));
         self
     }
 }
 
-impl IntoElement for Menu {
-    type Element = <Stateful<gpui::Div> as IntoElement>::Element;
-
-    #[expect(clippy::excessive_nesting, clippy::too_many_lines, reason = "baseline")]
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
-
-        let container_bg = color(t.surface_container);
-        let on_surface: Hsla = color(t.on_surface);
-        let on_surface_variant: Hsla = color(t.on_surface_variant);
-        let divider_color = color(t.outline_variant);
-        let primary_color = color(t.primary);
-
-        // Shadow for elevation
-        let shadow_color: Hsla = if self.elevated {
-            let base = color(t.shadow);
-            gpui::hsla(base.h, base.s, base.l, 0.15)
+fn look(colors: &Colors, disabled: bool) -> Look {
+    let paint = |color: gpui::Hsla| {
+        if disabled {
+            colors.on_surface.opacity(DISABLED)
         } else {
-            TRANSPARENT
+            color
+        }
+    };
+    Look {
+        radius: 0.0,
+        height: ITEM,
+        start: ITEM_PADDING,
+        end: ITEM_PADDING,
+        gap: ICON_GAP,
+        text: TEXT,
+        label: paint(colors.on_surface),
+        icons: paint(colors.on_surface_variant),
+        fill: None,
+        ring: colors.primary,
+    }
+}
+
+impl RenderOnce for MenuItem {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let look = look(&colors, self.row.disabled);
+        let role = if self.checked.is_some() {
+            Role::MenuItemCheckBox
+        } else {
+            Role::MenuItem
         };
+        if self.checked == Some(true) {
+            self.row.icon = Some(icon::CHECK.into());
+        }
+        // An unchecked item keeps the room of the tick.
+        let blank = self.checked == Some(false);
+        if blank {
+            self.row.icon = Some(SharedString::default());
+        }
+        self.row
+            .draw(self.id, role, &look)
+            .when_some(self.checked, |element, checked| {
+                element.aria_toggled(if checked {
+                    Toggled::True
+                } else {
+                    Toggled::False
+                })
+            })
+    }
+}
 
-        let elem_id = self
-            .id
-            .unwrap_or_else(|| gpui::ElementId::Name("menu".into()));
+enum Entry {
+    Item(MenuItem),
+    Divider,
+}
 
-        // ── Menu container ───────────────────────────────────────────────
+#[derive(IntoElement)]
+struct Content {
+    entries: Vec<Entry>,
+}
 
-        let mut menu = div()
-            .id(elem_id)
+/// A list of actions over the page. Give it to an `OverlayHost`.
+pub struct Menu<'a> {
+    state: &'a OverlayState,
+    anchor: &'a MenuAnchor,
+    label: SharedString,
+    content: Content,
+    on_dismiss: OnDismiss,
+}
+
+impl<'a> Menu<'a> {
+    /// `label` names it to screen readers. `on_dismiss` runs for Back, escape and a tap
+    /// outside, and closes `state`.
+    pub fn new(
+        state: &'a OverlayState,
+        anchor: &'a MenuAnchor,
+        label: impl Into<SharedString>,
+        on_dismiss: impl Fn(&DismissEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            state,
+            anchor,
+            label: label.into(),
+            content: Content {
+                entries: Vec::new(),
+            },
+            on_dismiss: Rc::new(on_dismiss),
+        }
+    }
+
+    /// Add an action.
+    pub fn item(mut self, item: MenuItem) -> Self {
+        self.content.entries.push(Entry::Item(item));
+        self
+    }
+
+    /// Add a line between two groups of actions.
+    pub fn divider(mut self) -> Self {
+        self.content.entries.push(Entry::Divider);
+        self
+    }
+}
+
+impl From<Menu<'_>> for Overlay {
+    fn from(menu: Menu<'_>) -> Self {
+        Overlay::new(menu.state, menu.label, menu.content, menu.on_dismiss)
+            .role(Role::Menu)
+            .placement(menu.anchor.placement())
+    }
+}
+
+impl RenderOnce for Content {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        div()
+            .debug_selector(|| "menu".into())
             .flex()
             .flex_col()
-            .min_w(px(MIN_MENU_WIDTH))
-            .max_w(px(MAX_MENU_WIDTH))
-            .py(px(MENU_PADDING_V))
-            .rounded(px(MENU_RADIUS))
-            .bg(container_bg)
-            .overflow_hidden();
-
-        if let Some(w) = self.width {
-            menu = menu.w(px(w));
-        }
-
-        // Elevation shadow simulation via border
-        if self.elevated {
-            menu = menu.border_1().border_color(shadow_color);
-        }
-
-        // ── Render entries ───────────────────────────────────────────────
-
-        for (i, entry) in self.entries.into_iter().enumerate() {
-            match entry {
-                MenuEntry::Item {
-                    label,
-                    leading_icon,
-                    trailing_text,
-                    trailing_icon,
-                    on_click,
-                    disabled,
-                    checked,
-                } => {
-                    let is_checked = checked.unwrap_or(false);
-                    let has_check = checked.is_some();
-
-                    let item_opacity = if disabled { DISABLED_OPACITY } else { 1.0 };
-
-                    // Build item content as children collected into a vec
-                    let mut children: Vec<AnyElement> = Vec::new();
-
-                    // Leading area: check mark or icon
-                    if has_check {
-                        if is_checked {
-                            children.push(
-                                div()
-                                    .w(px(24.0))
-                                    .h(px(24.0))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .text_sm()
-                                    .text_color(primary_color)
-                                    .flex_shrink_0()
-                                    .child("✓")
-                                    .into_any_element(),
-                            );
-                        } else {
-                            // Reserve space for the check mark
-                            children.push(
-                                div()
-                                    .w(px(24.0))
-                                    .h(px(24.0))
-                                    .flex_shrink_0()
-                                    .into_any_element(),
-                            );
-                        }
-                    } else if let Some(icon_text) = leading_icon {
-                        children.push(
-                            div()
-                                .w(px(24.0))
-                                .h(px(24.0))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .text_base()
-                                .text_color(on_surface_variant)
-                                .flex_shrink_0()
-                                .child(icon_text)
-                                .into_any_element(),
-                        );
-                    }
-
-                    // Label
-                    children.push(
-                        div()
-                            .flex_1()
-                            .text_base()
-                            .line_height(px(24.0))
-                            .text_color(on_surface)
-                            .child(label)
-                            .into_any_element(),
-                    );
-
-                    // Trailing text (e.g. keyboard shortcut)
-                    if let Some(trailing) = trailing_text {
-                        children.push(
-                            div()
-                                .text_sm()
-                                .text_color(on_surface_variant)
-                                .flex_shrink_0()
-                                .child(trailing)
-                                .into_any_element(),
-                        );
-                    }
-
-                    // Trailing icon (e.g. sub-menu chevron)
-                    if let Some(t_icon) = trailing_icon {
-                        children.push(
-                            div()
-                                .w(px(24.0))
-                                .h(px(24.0))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .text_sm()
-                                .text_color(on_surface_variant)
-                                .flex_shrink_0()
-                                .child(t_icon)
-                                .into_any_element(),
-                        );
-                    }
-
-                    // Build the item row — always use an id so we get a
-                    // Stateful<Div> that supports on_mouse_down uniformly.
-                    let mut item = div()
-                        .id(gpui::ElementId::Name(format!("menu-item-{i}").into()))
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .w_full()
-                        .h(px(ITEM_HEIGHT))
-                        .pl(px(ITEM_PADDING_H))
-                        .pr(px(ITEM_TRAILING_PADDING))
-                        .gap(px(ICON_LABEL_GAP))
-                        .opacity(item_opacity);
-
-                    if !disabled {
-                        item = item.cursor_pointer();
-                    }
-
-                    for child in children {
-                        item = item.child(child);
-                    }
-
-                    // Click handler (only for enabled items)
-                    if let Some(handler) = on_click {
-                        if !disabled {
-                            item = item.on_mouse_down(MouseButton::Left, handler);
-                        }
-                    }
-
-                    menu = menu.child(item);
+            .flex_none()
+            .min_w(px(MIN_WIDTH))
+            .max_w(px(MAX_WIDTH))
+            .py(px(PADDING_Y))
+            .rounded(px(RADIUS))
+            .bg(colors.surface_container)
+            .shadow_md()
+            .children(self.entries.into_iter().map(|entry| {
+                match entry {
+                    Entry::Item(item) => item.into_any_element(),
+                    Entry::Divider => div()
+                        .flex_none()
+                        .h(px(1.0))
+                        .my(px(PADDING_Y))
+                        .bg(colors.outline_variant)
+                        .into_any_element(),
                 }
-
-                MenuEntry::Divider => {
-                    menu = menu.child(
-                        div()
-                            .w_full()
-                            .h(px(DIVIDER_HEIGHT))
-                            .my(px(DIVIDER_MARGIN_V))
-                            .bg(divider_color),
-                    );
-                }
-
-                MenuEntry::Header { text } => {
-                    menu = menu.child(
-                        div()
-                            .w_full()
-                            .px(px(ITEM_PADDING_H))
-                            .py(px(8.0))
-                            .text_xs()
-                            .line_height(px(16.0))
-                            .text_color(on_surface_variant)
-                            .child(text),
-                    );
-                }
-
-                MenuEntry::Custom { element } => {
-                    menu = menu.child(element);
-                }
-            }
-        }
-
-        menu.into_element()
+            }))
     }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  MenuAnchor — wraps a trigger + menu for positioning
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// A wrapper that positions a [`Menu`] relative to an anchor element.
-///
-/// `MenuAnchor` renders its anchor child normally and, when `open` is `true`,
-/// overlays the menu below the anchor using absolute positioning.
-///
-/// # Example
-///
-/// ```rust,ignore
-/// MenuAnchor::new(theme)
-///     .anchor(my_button_element)
-///     .menu(
-///         Menu::new(theme)
-///             .item("Option A", "", cx.listener(|this, _, _, cx| { ... }))
-///             .item("Option B", "", cx.listener(|this, _, _, cx| { ... })),
-///     )
-///     .open(self.menu_visible)
-/// ```
-#[allow(dead_code, reason = "baseline")]
-pub struct MenuAnchor {
-    theme: MaterialTheme,
-    anchor: Option<AnyElement>,
-    menu: Option<AnyElement>,
-    open: bool,
-    /// Custom element ID.
-    id: Option<gpui::ElementId>,
-}
-
-impl MenuAnchor {
-    /// Create a new menu anchor wrapper.
-    pub fn new(theme: MaterialTheme) -> Self {
-        Self {
-            theme,
-            anchor: None,
-            menu: None,
-            open: false,
-            id: None,
-        }
-    }
-
-    /// Set the anchor element (the trigger, e.g. a button).
-    pub fn anchor(mut self, element: impl IntoElement) -> Self {
-        self.anchor = Some(element.into_any_element());
-        self
-    }
-
-    /// Set the menu element to display when open.
-    pub fn menu(mut self, menu: impl IntoElement) -> Self {
-        self.menu = Some(menu.into_any_element());
-        self
-    }
-
-    /// Set whether the menu is currently visible.
-    pub fn open(mut self, open: bool) -> Self {
-        self.open = open;
-        self
-    }
-
-    /// Set a custom element ID.
-    pub fn id(mut self, id: impl Into<gpui::ElementId>) -> Self {
-        self.id = Some(id.into());
-        self
-    }
-}
-
-impl IntoElement for MenuAnchor {
-    type Element = <Stateful<gpui::Div> as IntoElement>::Element;
-
-    fn into_element(self) -> Self::Element {
-        let elem_id = self
-            .id
-            .unwrap_or_else(|| gpui::ElementId::Name("menu-anchor".into()));
-
-        let mut container = div().id(elem_id).relative();
-
-        // Render the anchor element
-        if let Some(anchor_el) = self.anchor {
-            container = container.child(anchor_el);
-        }
-
-        // Overlay the menu when open
-        if self.open {
-            if let Some(menu_el) = self.menu {
-                let overlay = div()
-                    .absolute()
-                    .top_full() // position below the anchor
-                    .left_0()
-                    .child(menu_el);
-
-                container = container.child(overlay);
-            }
-        }
-
-        container.into_element()
-    }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Demo / Showcase
-// ═══════════════════════════════════════════════════════════════════════════════
+#[cfg(test)]
+mod tests;

@@ -133,7 +133,10 @@ mod toggle;
 pub mod dialog;
 pub mod full_screen_dialog;
 pub mod menu;
+#[cfg(test)]
+mod overlay_conformance;
 pub mod progress_indicator;
+mod row;
 pub mod search_view;
 pub mod simple_dialog;
 
@@ -210,7 +213,7 @@ pub use tooltip::{Tooltip, TooltipVariant};
 pub use bottom_sheet::{bottom_sheet, sheet_item};
 pub use dialog::Dialog;
 pub use full_screen_dialog::FullScreenDialog;
-pub use menu::{Menu, MenuAnchor};
+pub use menu::{Menu, MenuAnchor, MenuItem};
 pub use progress_indicator::{CircularProgressIndicator, LinearProgressIndicator};
 pub use search_view::SearchView;
 pub use simple_dialog::SimpleDialog;

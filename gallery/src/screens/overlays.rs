@@ -1,0 +1,91 @@
+//! What the pages open over the window: it has to sit at the root, in the `OverlayHost`.
+
+use gpui::{App, Context, Window};
+use gpui_pocket_ui::material::{Menu, MenuAnchor, MenuItem};
+use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
+
+use super::Router;
+
+/// Whether each of them is open, and what was last chosen in one.
+pub(crate) struct State {
+    pub(crate) menu: OverlayState,
+    pub(crate) menu_anchor: MenuAnchor,
+    wrap_lines: bool,
+    pub(crate) chosen: &'static str,
+}
+
+impl State {
+    pub(crate) fn new(cx: &mut App) -> Self {
+        Self {
+            menu: OverlayState::new(cx),
+            menu_anchor: MenuAnchor::new(),
+            wrap_lines: false,
+            chosen: "Nothing chosen yet",
+        }
+    }
+}
+
+/// Which overlay.
+pub(crate) type Pick = fn(&mut State) -> &mut OverlayState;
+
+/// A listener that opens the overlay `pick` gives.
+pub(crate) fn opens<E: 'static>(
+    cx: &mut Context<Router>,
+    pick: Pick,
+) -> impl Fn(&E, &mut Window, &mut App) + 'static + use<E> {
+    let router = cx.entity();
+    move |_, window, app| {
+        router.update(app, |this, ctx| {
+            pick(&mut this.overlays).open(window, ctx);
+            ctx.notify();
+        });
+    }
+}
+
+/// A listener that closes it, remembering `chosen` when it is a choice.
+pub(crate) fn closes<E: 'static>(
+    cx: &mut Context<Router>,
+    pick: Pick,
+    chosen: Option<&'static str>,
+) -> impl Fn(&E, &mut Window, &mut App) + 'static + use<E> {
+    let router = cx.entity();
+    move |_, window, app| {
+        router.update(app, |this, ctx| {
+            pick(&mut this.overlays).close(window, ctx);
+            if let Some(chosen) = chosen {
+                this.overlays.chosen = chosen;
+            }
+            ctx.notify();
+        });
+    }
+}
+
+fn menu<'a>(state: &'a State, cx: &mut Context<Router>) -> Menu<'a> {
+    let pick: Pick = |s| &mut s.menu;
+    Menu::new(
+        &state.menu,
+        &state.menu_anchor,
+        "Edit",
+        closes(cx, pick, None),
+    )
+    .item(
+        MenuItem::new("menu-copy", "Copy")
+            .trailing("Ctrl C")
+            .on_click(closes(cx, pick, Some("Copy"))),
+    )
+    .item(
+        MenuItem::new("menu-wrap", "Wrap lines")
+            .checked(state.wrap_lines)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.overlays.wrap_lines = !this.overlays.wrap_lines;
+                cx.notify();
+            })),
+    )
+    .divider()
+    .item(MenuItem::new("menu-paste", "Paste").disabled(true))
+}
+
+/// Add every overlay of the gallery to `host`.
+pub(crate) fn host(host: OverlayHost, state: &State, cx: &mut Context<Router>) -> OverlayHost {
+    host.overlay(menu(state, cx))
+}

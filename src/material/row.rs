@@ -1,0 +1,92 @@
+//! A full width row that is pressed: a menu item, a choice of a dialog, a destination of a
+//! drawer, a suggestion of a search.
+
+use gpui::accesskit::Role;
+use gpui::{
+    Div, ElementId, Hsla, SharedString, Stateful, div, prelude::*, px, rems, transparent_black,
+};
+
+use crate::icon::glyph;
+use crate::pressable::{OnClick, pressable, state_layer};
+
+/// What `pressable` keeps around what is drawn: its gap and its focus ring.
+const INSET: f32 = 4.0;
+/// Room above and below a label that wraps.
+const PADDING_Y: f32 = 8.0;
+/// Side of an icon.
+const ICON: f32 = 24.0;
+
+/// The measures and colours of one kind of row, in dp unless said otherwise.
+pub(crate) struct Look {
+    pub(crate) radius: f32,
+    pub(crate) height: f32,
+    pub(crate) start: f32,
+    pub(crate) end: f32,
+    pub(crate) gap: f32,
+    /// Size and line of the label, in rems.
+    pub(crate) text: (f32, f32),
+    pub(crate) label: Hsla,
+    pub(crate) icons: Hsla,
+    pub(crate) fill: Option<Hsla>,
+    pub(crate) ring: Hsla,
+}
+
+/// What one row shows.
+#[derive(Default)]
+pub(crate) struct Row {
+    pub(crate) label: SharedString,
+    pub(crate) icon: Option<SharedString>,
+    /// Text at the end, spoken after the label.
+    pub(crate) trailing: Option<SharedString>,
+    pub(crate) disabled: bool,
+    pub(crate) on_click: Option<OnClick>,
+}
+
+impl Row {
+    /// A row that shows `label`.
+    pub(crate) fn new(label: impl Into<SharedString>) -> Self {
+        Self {
+            label: label.into(),
+            ..Self::default()
+        }
+    }
+
+    /// The pressable row. The caller adds its state.
+    pub(crate) fn draw(self, id: ElementId, role: Role, look: &Look) -> Stateful<Div> {
+        let spoken: SharedString = match &self.trailing {
+            Some(trailing) => format!("{}, {trailing}", self.label).into(),
+            None => self.label.clone(),
+        };
+        let icon = |path| glyph(path, look.icons, Some(ICON));
+        let drawn = div()
+            .relative()
+            .flex()
+            .items_center()
+            .gap(px(look.gap))
+            .w_full()
+            .min_h(px(look.height - 2.0 * INSET))
+            .pl(px(look.start - INSET))
+            .pr(px(look.end - INSET))
+            .py(px(PADDING_Y))
+            .rounded(px(look.radius))
+            .bg(look.fill.unwrap_or_else(transparent_black))
+            .text_size(rems(look.text.0))
+            .line_height(rems(look.text.1))
+            .text_color(look.label)
+            .when(!self.disabled, |element| {
+                element.child(state_layer(look.label).rounded(px(look.radius)))
+            })
+            .children(self.icon.map(icon))
+            .child(div().flex_1().min_w_0().child(self.label))
+            .children(
+                self.trailing
+                    .map(|text| div().flex_none().text_color(look.icons).child(text)),
+            );
+
+        pressable(id, role, spoken, self.disabled, look.ring, self.on_click)
+            .flex_none()
+            .w_full()
+            .rounded(px(look.radius))
+            .child(drawn)
+    }
+}

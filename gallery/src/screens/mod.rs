@@ -16,6 +16,7 @@ pub mod glass;
 pub mod lists;
 pub mod menus;
 pub mod navigation;
+pub mod overlays;
 pub mod selection;
 pub mod shared;
 
@@ -158,6 +159,7 @@ pub struct Router {
     pub(crate) selection: selection::State,
     pub(crate) chips: chips::State,
     pub(crate) fields: fields::State,
+    pub(crate) overlays: overlays::State,
 }
 
 impl Router {
@@ -176,6 +178,7 @@ impl Router {
             selection: selection::State::default(),
             chips: chips::State::default(),
             fields: fields::State::new(cx),
+            overlays: overlays::State::new(cx),
         }
     }
 
@@ -257,7 +260,7 @@ impl Router {
             Screen::Buttons => buttons::render(self, theme, cx).into_any_element(),
             Screen::Chips => chips::render(self, theme, cx).into_any_element(),
             Screen::Selection => selection::render(self, theme, cx).into_any_element(),
-            Screen::Menus => menus::render(theme).into_any_element(),
+            Screen::Menus => menus::render(self, theme, cx).into_any_element(),
             Screen::Navigation => navigation::render(theme, dark).into_any_element(),
             Screen::Lists => lists::render(theme).into_any_element(),
             Screen::Dialogs => dialogs::render(self, theme, cx).into_any_element(),
@@ -352,7 +355,8 @@ impl Render for Router {
             .child(self.render_app_bar(theme, cx))
             .child(self.render_scroll(content));
 
-        OverlayHost::new(page).overlay(self.dialog(cx))
+        let host = OverlayHost::new(page).overlay(self.dialog(cx));
+        overlays::host(host, &self.overlays, cx)
     }
 }
 
