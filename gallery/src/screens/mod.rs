@@ -102,7 +102,7 @@ impl Screen {
             Screen::Buttons => "Buttons",
             Screen::Chips => "Chips",
             Screen::Selection => "Selection controls",
-            Screen::Menus => "Menus and search",
+            Screen::Menus => "Menus and search view",
             Screen::Navigation => "Navigation",
             Screen::Lists => "Lists and cards",
             Screen::Dialogs => "Dialogs and sheets",

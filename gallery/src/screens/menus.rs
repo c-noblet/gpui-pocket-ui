@@ -1,7 +1,7 @@
-//! Menu and search.
+//! Menu and search view.
 
 use gpui::{Context, Div, div, prelude::*};
-use gpui_pocket_ui::material::{Button, MaterialTheme, SearchView};
+use gpui_pocket_ui::material::{Button, MaterialTheme};
 
 use super::{Router, overlays};
 use crate::common::{column, section_label};
@@ -21,9 +21,16 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
         )
         .child(state.chosen)
         .child(section_label("Search view", theme))
-        .child(SearchView::new(theme).placeholder("Search").suggestion(
-            "🕘",
-            "A recent search",
-            |_, _, _| {},
-        ))
+        .child(
+            div()
+                .flex()
+                .child(
+                    Button::new("open-search", "Search the mail").on_click(cx.listener(
+                        |this, _, window, cx| {
+                            this.overlays.open_search(window, cx);
+                            cx.notify();
+                        },
+                    )),
+                ),
+        )
 }

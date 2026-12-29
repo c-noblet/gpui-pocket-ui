@@ -1,368 +1,199 @@
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Material Design 3 Search View: suggestions and results under a search field.
+//! The Material 3 search view: a search over the whole window, with suggestions and
+//! results under the field.
 //!
-//! A Draft: it draws the query and cannot be typed in. The search bar is
-//! [`super::text_field::TextField::search_bar`].
+//! The field is the app's [`TextField`], which reports what is typed. Open the state, then
+//! focus the field:
+//!
+//! ```rust,ignore
+//! self.search.open(window, cx);
+//! self.field.update(cx, |field, cx| field.focus(window, cx));
+//! // In render:
+//! OverlayHost::new(page).overlay(
+//!     SearchView::new(&self.search, "Search mail", "Back", &self.field, close)
+//!         .child(SearchSuggestion::new("recent", "Invoices").on_click(invoices)),
+//! )
+//! ```
+//!
+//! <https://m3.material.io/components/search/specs>
+//!
+//! The numbers come from the source of androidx.compose.material3 (Apache-2.0):
+//! [`SearchViewTokens`], and [`ListTokens`] for the suggestions.
+//!
+//! [`SearchViewTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/SearchViewTokens.kt
+//! [`ListTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ListTokens.kt
 
-use gpui::{AnyElement, MouseButton, MouseDownEvent, Stateful, Window, div, prelude::*, px};
+use std::rc::Rc;
 
-use super::theme::{MaterialTheme, color};
+use gpui::accesskit::Role;
+use gpui::{
+    AnyElement, App, ClickEvent, DismissEvent, ElementId, Entity, SharedString, Window, div,
+    prelude::*, px,
+};
 
-// ── Constants ────────────────────────────────────────────────────────────────
+use super::row::{Look, Row};
+use crate::icon::{self, Icon};
+use crate::material::button::Button;
+use crate::material::text_field::TextField;
+use crate::overlay::{OnDismiss, Overlay, OverlayState, Placement};
+use crate::theme::Theme;
 
-/// Search bar height in dp (MD3 spec: 56dp).
-const SEARCH_BAR_HEIGHT: f32 = 56.0;
+/// The smallest height of the header.
+const HEADER: f32 = 72.0;
+/// Room at the ends of the header.
+const HEADER_PADDING: f32 = 4.0;
+/// The smallest height of a suggestion.
+const SUGGESTION: f32 = 56.0;
+/// Padding beside a suggestion, and between its icon and its label.
+const SPACE: f32 = 16.0;
+/// Label size and line, in rems so that they follow the text size.
+const TEXT: (f32, f32) = (1.0, 1.5);
 
-/// Horizontal padding inside the search bar.
-const SEARCH_BAR_PADDING_H: f32 = 16.0;
-
-/// Icon container size.
-const ICON_SIZE: f32 = 40.0;
-
-/// Gap between icon and text content.
-const ICON_TEXT_GAP: f32 = 8.0;
-
-/// Suggestion item vertical padding.
-const SUGGESTION_PADDING_V: f32 = 12.0;
-
-/// Suggestion item horizontal padding.
-const SUGGESTION_PADDING_H: f32 = 16.0;
-
-/// Suggestion icon-label gap.
-const SUGGESTION_GAP: f32 = 16.0;
-
-/// Divider height.
-const DIVIDER_HEIGHT: f32 = 1.0;
-
-// ── Click handler alias ──────────────────────────────────────────────────────
-
-type ClickHandler = Box<dyn Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static>;
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Search View
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// A single suggestion entry in a [`SearchView`].
-struct SearchSuggestion {
-    icon: String,
-    text: String,
-    on_click: ClickHandler,
+/// Something to search for, or something found.
+#[derive(IntoElement)]
+pub struct SearchSuggestion {
+    id: ElementId,
+    row: Row,
 }
 
-/// A Material Design 3 **Search View**.
-///
-/// Search views expand from a search bar to fill the screen, showing the
-/// input field at the top with a list of suggestions or results below.
-///
-/// # MD3 Specification
-///
-/// - Container: surface-container-high, full width
-/// - Input area: same height as search bar (56dp), with leading icon and
-///   clear/trailing icons
-/// - Divider: outline-variant, 1dp below the input row
-/// - Suggestions: list tiles with leading icon, body-large text
-///
-/// # Example
-///
-/// ```rust,ignore
-/// SearchView::new(theme)
-///     .query("material")
-///     .leading_icon("←")
-///     .on_leading_tap(cx.listener(|this, _, _, cx| { /* collapse */ }))
-///     .suggestion("🕐", "material design", cx.listener(|this, _, _, cx| { ... }))
-///     .suggestion("🔍", "material you", cx.listener(|this, _, _, cx| { ... }))
-///     .suggestion("🔍", "material 3 components", cx.listener(|this, _, _, cx| { ... }))
-///     .child(some_result_content) // optional body below suggestions
-/// ```
-pub struct SearchView {
-    theme: MaterialTheme,
-    /// Current query text displayed in the input area.
-    query: Option<String>,
-    /// Placeholder text when query is empty.
-    placeholder: Option<String>,
-    /// Leading icon (typically "←" for back navigation).
-    leading_icon: Option<String>,
-    /// Trailing icon (typically "✕" for clearing the query).
-    trailing_icon: Option<String>,
-    /// Handler for tapping the leading icon.
-    on_leading_tap: Option<ClickHandler>,
-    /// Handler for tapping the trailing icon.
-    on_trailing_tap: Option<ClickHandler>,
-    /// Suggestion items.
-    suggestions: Vec<SearchSuggestion>,
-    /// Additional body content (rendered below the suggestions).
-    body_children: Vec<AnyElement>,
-    /// Custom element ID.
-    id: Option<gpui::ElementId>,
-}
-
-impl SearchView {
-    /// Create a new search view builder.
-    pub fn new(theme: MaterialTheme) -> Self {
+impl SearchSuggestion {
+    /// A row that shows `label`.
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
-            theme,
-            query: None,
-            placeholder: None,
-            leading_icon: None,
-            trailing_icon: None,
-            on_leading_tap: None,
-            on_trailing_tap: None,
-            suggestions: Vec::new(),
-            body_children: Vec::new(),
-            id: None,
+            id: id.into(),
+            row: Row::new(label),
         }
     }
 
-    /// Set the current query text.
-    pub fn query(mut self, text: impl Into<String>) -> Self {
-        let t = text.into();
-        if t.is_empty() {
-            self.query = None;
-        } else {
-            self.query = Some(t);
-        }
+    /// An SVG drawn before the label.
+    pub fn icon(mut self, path: impl Into<SharedString>) -> Self {
+        self.row.icon = Some(path.into());
         self
     }
 
-    /// Set the placeholder text when query is empty.
-    pub fn placeholder(mut self, text: impl Into<String>) -> Self {
-        self.placeholder = Some(text.into());
-        self
-    }
-
-    /// Set the leading icon (e.g. "←" for back).
-    pub fn leading_icon(mut self, icon: impl Into<String>) -> Self {
-        self.leading_icon = Some(icon.into());
-        self
-    }
-
-    /// Set the trailing icon (e.g. "✕" for clear).
-    pub fn trailing_icon(mut self, icon: impl Into<String>) -> Self {
-        self.trailing_icon = Some(icon.into());
-        self
-    }
-
-    /// Set a handler for tapping the leading icon.
-    pub fn on_leading_tap(
+    /// Runs on release, by touch, enter, space or a screen reader.
+    pub fn on_click(
         mut self,
-        handler: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.on_leading_tap = Some(Box::new(handler));
-        self
-    }
-
-    /// Set a handler for tapping the trailing icon.
-    pub fn on_trailing_tap(
-        mut self,
-        handler: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.on_trailing_tap = Some(Box::new(handler));
-        self
-    }
-
-    /// Add a suggestion item with a leading icon, text, and click handler.
-    pub fn suggestion(
-        mut self,
-        icon: impl Into<String>,
-        text: impl Into<String>,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.suggestions.push(SearchSuggestion {
-            icon: icon.into(),
-            text: text.into(),
-            on_click: Box::new(on_click),
-        });
-        self
-    }
-
-    /// Add a child element to the body area (rendered below suggestions).
-    pub fn child(mut self, child: impl IntoElement) -> Self {
-        self.body_children.push(child.into_any_element());
-        self
-    }
-
-    /// Set a custom element ID.
-    pub fn id(mut self, id: impl Into<gpui::ElementId>) -> Self {
-        self.id = Some(id.into());
+        self.row.on_click = Some(Rc::new(on_click));
         self
     }
 }
 
-impl IntoElement for SearchView {
-    type Element = <Stateful<gpui::Div> as IntoElement>::Element;
+impl RenderOnce for SearchSuggestion {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let look = Look {
+            radius: 0.0,
+            height: SUGGESTION,
+            start: SPACE,
+            end: SPACE,
+            gap: SPACE,
+            text: TEXT,
+            label: colors.on_surface,
+            icons: colors.on_surface_variant,
+            fill: None,
+            ring: colors.primary,
+        };
+        self.row.draw(self.id, Role::Button, &look)
+    }
+}
 
-    #[expect(clippy::too_many_lines, reason = "baseline")]
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
+/// A search over the whole window. Give it to an `OverlayHost`.
+pub struct SearchView<'a> {
+    state: &'a OverlayState,
+    label: SharedString,
+    content: Content,
+}
 
-        let container_bg = color(t.surface_container_high);
-        let on_surface = color(t.on_surface);
-        let on_surface_variant = color(t.on_surface_variant);
-        let divider_color = color(t.outline_variant);
+#[derive(IntoElement)]
+struct Content {
+    back: SharedString,
+    field: Entity<TextField>,
+    on_dismiss: OnDismiss,
+    children: Vec<AnyElement>,
+}
 
-        let elem_id = self
-            .id
-            .unwrap_or_else(|| gpui::ElementId::Name("search-view".into()));
+impl<'a> SearchView<'a> {
+    /// `label` names the view and `back` its arrow, to screen readers. `field` is where the
+    /// search is typed. `on_dismiss` runs for the arrow, Back and escape, and closes `state`.
+    pub fn new(
+        state: &'a OverlayState,
+        label: impl Into<SharedString>,
+        back: impl Into<SharedString>,
+        field: &Entity<TextField>,
+        on_dismiss: impl Fn(&DismissEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            state,
+            label: label.into(),
+            content: Content {
+                back: back.into(),
+                field: field.clone(),
+                on_dismiss: Rc::new(on_dismiss),
+                children: Vec::new(),
+            },
+        }
+    }
 
-        // ── Main container ───────────────────────────────────────────────
+    /// Add a suggestion or a result under the field. They scroll.
+    pub fn child(mut self, child: impl IntoElement) -> Self {
+        self.content.children.push(child.into_any_element());
+        self
+    }
+}
 
-        let mut view = div()
-            .id(elem_id)
+impl From<SearchView<'_>> for Overlay {
+    fn from(view: SearchView<'_>) -> Self {
+        let on_dismiss = view.content.on_dismiss.clone();
+        Overlay::new(view.state, view.label, view.content, on_dismiss)
+            .placement(Placement::Full)
+            .scrim_dismisses(false)
+            .backdrop(|colors| colors.surface_container_high)
+    }
+}
+
+impl RenderOnce for Content {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let on_dismiss = self.on_dismiss;
+        let back = Button::icon("search-back", Icon::new(icon::ARROW_BACK, self.back))
+            .on_click(move |_, over, app| on_dismiss(&DismissEvent, over, app));
+
+        div()
             .flex()
             .flex_col()
-            .w_full()
-            .bg(container_bg);
-
-        // ── Input row ────────────────────────────────────────────────────
-
-        let mut input_row = div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .w_full()
-            .h(px(SEARCH_BAR_HEIGHT))
-            .px(px(SEARCH_BAR_PADDING_H))
-            .gap(px(ICON_TEXT_GAP));
-
-        // Leading icon
-        if let Some(icon) = self.leading_icon {
-            if let Some(handler) = self.on_leading_tap {
-                let icon_el = div()
-                    .id("search-view-leading")
+            .flex_1()
+            .min_h_0()
+            .bg(colors.surface_container_high)
+            .child(
+                div()
                     .flex()
+                    .flex_none()
                     .items_center()
-                    .justify_center()
-                    .w(px(ICON_SIZE))
-                    .h(px(ICON_SIZE))
-                    .rounded(px(ICON_SIZE / 2.0))
-                    .text_lg()
-                    .text_color(on_surface)
-                    .flex_shrink_0()
-                    .cursor_pointer()
-                    .child(icon)
-                    .on_mouse_down(MouseButton::Left, handler);
-                input_row = input_row.child(icon_el);
-            } else {
-                let icon_el = div()
+                    .min_h(px(HEADER))
+                    .gap(px(HEADER_PADDING))
+                    .px(px(HEADER_PADDING))
+                    .child(back)
+                    .child(div().flex_1().min_w_0().child(self.field)),
+            )
+            .child(div().flex_none().h(px(1.0)).bg(colors.outline))
+            .child(
+                div()
+                    .id("search-results")
                     .flex()
-                    .items_center()
-                    .justify_center()
-                    .w(px(ICON_SIZE))
-                    .h(px(ICON_SIZE))
-                    .rounded(px(ICON_SIZE / 2.0))
-                    .text_lg()
-                    .text_color(on_surface)
-                    .flex_shrink_0()
-                    .child(icon);
-                input_row = input_row.child(icon_el);
-            }
-        }
-
-        // Query / placeholder text
-        let text_el = if let Some(ref query_text) = self.query {
-            div()
-                .flex_1()
-                .text_base()
-                .line_height(px(24.0))
-                .text_color(on_surface)
-                .overflow_hidden()
-                .child(query_text.clone())
-        } else {
-            let placeholder_text = self.placeholder.as_deref().unwrap_or("Search").to_string();
-            div()
-                .flex_1()
-                .text_base()
-                .line_height(px(24.0))
-                .text_color(on_surface_variant)
-                .overflow_hidden()
-                .child(placeholder_text)
-        };
-
-        input_row = input_row.child(text_el);
-
-        // Trailing icon (clear)
-        if let Some(icon) = self.trailing_icon {
-            if let Some(handler) = self.on_trailing_tap {
-                let icon_el = div()
-                    .id("search-view-trailing")
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .w(px(ICON_SIZE))
-                    .h(px(ICON_SIZE))
-                    .rounded(px(ICON_SIZE / 2.0))
-                    .text_lg()
-                    .text_color(on_surface_variant)
-                    .flex_shrink_0()
-                    .cursor_pointer()
-                    .child(icon)
-                    .on_mouse_down(MouseButton::Left, handler);
-                input_row = input_row.child(icon_el);
-            } else {
-                let icon_el = div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .w(px(ICON_SIZE))
-                    .h(px(ICON_SIZE))
-                    .rounded(px(ICON_SIZE / 2.0))
-                    .text_lg()
-                    .text_color(on_surface_variant)
-                    .flex_shrink_0()
-                    .child(icon);
-                input_row = input_row.child(icon_el);
-            }
-        }
-
-        view = view.child(input_row);
-
-        // ── Divider ──────────────────────────────────────────────────────
-
-        view = view.child(div().w_full().h(px(DIVIDER_HEIGHT)).bg(divider_color));
-
-        // ── Suggestions list ─────────────────────────────────────────────
-
-        for (i, suggestion) in self.suggestions.into_iter().enumerate() {
-            let row = div()
-                .id(gpui::ElementId::Name(
-                    format!("search-suggestion-{i}").into(),
-                ))
-                .flex()
-                .flex_row()
-                .items_center()
-                .w_full()
-                .px(px(SUGGESTION_PADDING_H))
-                .py(px(SUGGESTION_PADDING_V))
-                .gap(px(SUGGESTION_GAP))
-                .cursor_pointer()
-                .child(
-                    div()
-                        .text_lg()
-                        .text_color(on_surface_variant)
-                        .flex_shrink_0()
-                        .child(suggestion.icon),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .text_base()
-                        .line_height(px(24.0))
-                        .text_color(on_surface)
-                        .child(suggestion.text),
-                )
-                .on_mouse_down(MouseButton::Left, suggestion.on_click);
-
-            view = view.child(row);
-        }
-
-        // ── Body children ────────────────────────────────────────────────
-
-        for child in self.body_children {
-            view = view.child(child);
-        }
-
-        view.into_element()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .text_color(colors.on_surface)
+                    .children(self.children),
+            )
     }
 }
+
+#[cfg(test)]
+mod tests;

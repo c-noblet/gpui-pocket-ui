@@ -1,9 +1,10 @@
 //! What the pages open over the window: it has to sit at the root, in the `OverlayHost`.
 
-use gpui::{App, Context, Window, prelude::*};
+use gpui::{App, Context, Entity, Window, prelude::*};
+use gpui_pocket_ui::icon;
 use gpui_pocket_ui::material::{
     BottomSheet, Button, DialogOption, DrawerItem, FullScreenDialog, Menu, MenuAnchor, MenuItem,
-    NavigationDrawer, RichTooltip, SimpleDialog, Variant,
+    NavigationDrawer, RichTooltip, SearchSuggestion, SearchView, SimpleDialog, TextField, Variant,
 };
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 
@@ -20,6 +21,8 @@ pub(crate) struct State {
     pub(crate) drawer: OverlayState,
     pub(crate) tip: OverlayState,
     pub(crate) tip_anchor: MenuAnchor,
+    search: OverlayState,
+    query: Entity<TextField>,
     pub(crate) chosen: &'static str,
 }
 
@@ -35,8 +38,18 @@ impl State {
             drawer: OverlayState::new(cx),
             tip: OverlayState::new(cx),
             tip_anchor: MenuAnchor::new(),
+            search: OverlayState::new(cx),
+            query: cx.new(|cx| TextField::search_bar("query", "Search the mail", cx)),
             chosen: "Nothing chosen yet",
         }
+    }
+}
+
+impl State {
+    /// Show the search view, ready to be typed in.
+    pub(crate) fn open_search(&mut self, window: &mut Window, cx: &mut App) {
+        self.search.open(window, cx);
+        self.query.update(cx, |field, cx| field.focus(window, cx));
     }
 }
 
@@ -169,6 +182,24 @@ fn tip<'a>(state: &'a State, cx: &mut Context<Router>) -> RichTooltip<'a> {
     .action("Keep longer", closes(cx, pick, Some("Keep longer")))
 }
 
+fn search<'a>(state: &'a State, cx: &mut Context<Router>) -> SearchView<'a> {
+    let pick: Pick = |s| &mut s.search;
+    let found = |id: &'static str, label: &'static str, router: &mut Context<Router>| {
+        SearchSuggestion::new(id, label)
+            .icon(icon::SEARCH)
+            .on_click(closes(router, pick, Some(label)))
+    };
+    SearchView::new(
+        &state.search,
+        "Search",
+        "Back",
+        &state.query,
+        closes(cx, pick, None),
+    )
+    .child(found("found-invoices", "Invoices", cx))
+    .child(found("found-travel", "Travel", cx))
+}
+
 /// Add every overlay of the gallery to `host`.
 pub(crate) fn host(host: OverlayHost, state: &State, cx: &mut Context<Router>) -> OverlayHost {
     host.overlay(menu(state, cx))
@@ -176,6 +207,7 @@ pub(crate) fn host(host: OverlayHost, state: &State, cx: &mut Context<Router>) -
         .overlay(event(state, cx))
         .overlay(share(state, cx))
         .overlay(tip(state, cx))
+        .overlay(search(state, cx))
         .overlay(
             destinations("modal", state, cx)
                 .modal(&state.drawer, closes(cx, |s| &mut s.drawer, None)),
