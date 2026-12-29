@@ -45,6 +45,7 @@ missing roles and labels, fixed colours and API changes.
 | Panel, buttons, segmented control, settings list, toggle | `glass` | Draft |
 | Notification banner, search bar, slider, tab bar, hero card | `glass` | Draft |
 | Select | `material` | Draft |
+| Autocomplete | `material` | Draft |
 
 ## Use
 
@@ -89,7 +90,7 @@ adb shell am start -S -a android.intent.action.VIEW -d pocketui://buttons \
 ```
 
 The pages are `buttons`, `chips`, `selection`, `menus`, `navigation`, `lists`, `dialogs`,
-`feedback`, `long-list`, `rows`, `content`, `shared`, `glass`, `form`, `drawer`, `tooltips`, `markdown`, `readings`, `formulas`, `diagrams` and `select`.
+`feedback`, `long-list`, `rows`, `content`, `shared`, `glass`, `form`, `drawer`, `tooltips`, `markdown`, `readings`, `formulas`, `diagrams`, `select` and `autocomplete`.
 
 ## Gallery
 

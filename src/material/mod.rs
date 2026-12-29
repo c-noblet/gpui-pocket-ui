@@ -218,6 +218,8 @@ pub use stat_card::{StatCard, Trend};
 pub use text_field::{TextField, TextFieldEvent};
 
 // ── Inputs ───────────────────────────────────────────────────────────────────
+pub mod autocomplete;
 pub mod select;
 
+pub use autocomplete::Autocomplete;
 pub use select::Select;
