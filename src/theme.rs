@@ -355,6 +355,8 @@ mod tests {
             ] {
                 assert!(contrast(colors.outline, surface) >= 3.0);
                 assert!(contrast(colors.primary, surface) >= 3.0);
+                // The bar of a progress indicator on its track.
+                assert!(contrast(colors.primary, colors.secondary_container) >= 3.0);
                 // The focus outline of the search bar.
                 assert!(contrast(colors.secondary, surface) >= 3.0);
             }
