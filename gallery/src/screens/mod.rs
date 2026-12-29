@@ -420,6 +420,49 @@ mod tests {
         assert!(cx.debug_bounds("field-read-only").is_some());
     }
 
+    #[gpui::test]
+    fn the_overlays_draw(cx: &mut TestAppContext) {
+        cx.update(|cx| gpui_pocket_ui::init(Theme::default(), cx));
+        let (router, cx) = cx.add_window_view(|window, cx| Router::new(Screen::Menus, window, cx));
+        let picks: [overlays::Pick; 7] = [
+            |s| &mut s.menu,
+            |s| &mut s.account,
+            |s| &mut s.event,
+            |s| &mut s.share,
+            |s| &mut s.drawer,
+            |s| &mut s.tip,
+            |s| &mut s.search,
+        ];
+        for pick in picks {
+            cx.update(|window, app| {
+                router.update(app, |this, ctx| {
+                    pick(&mut this.overlays).open(window, ctx);
+                    ctx.notify();
+                });
+            });
+            cx.run_until_parked();
+            assert!(cx.debug_bounds("overlay-panel").is_some());
+            cx.update(|window, app| {
+                router.update(app, |this, ctx| {
+                    pick(&mut this.overlays).close(window, ctx);
+                    ctx.notify();
+                });
+            });
+        }
+    }
+
+    #[gpui::test]
+    fn every_page_draws(cx: &mut TestAppContext) {
+        cx.update(|cx| gpui_pocket_ui::init(Theme::default(), cx));
+        let (router, cx) = cx.add_window_view(|window, cx| Router::new(Screen::Index, window, cx));
+        for page in Screen::PAGES {
+            cx.update(|window, app| {
+                router.update(app, |this, ctx| this.show(page, window, ctx));
+            });
+            cx.run_until_parked();
+        }
+    }
+
     #[test]
     fn every_page_has_a_link() {
         for page in Screen::PAGES {

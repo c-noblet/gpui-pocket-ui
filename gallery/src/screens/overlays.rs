@@ -21,7 +21,7 @@ pub(crate) struct State {
     pub(crate) drawer: OverlayState,
     pub(crate) tip: OverlayState,
     pub(crate) tip_anchor: MenuAnchor,
-    search: OverlayState,
+    pub(crate) search: OverlayState,
     query: Entity<TextField>,
     pub(crate) chosen: &'static str,
 }
