@@ -2,18 +2,10 @@
 
 use gpui::{Div, div, prelude::*, px};
 use gpui_pocket_ui::material::{
-    BottomAppBar, MaterialTheme, ModalNavigationDrawer, NavigationBarBuilder, NavigationDrawer,
-    NavigationRail, Scaffold, TabBar, TopAppBar,
+    BottomAppBar, MaterialTheme, NavigationBarBuilder, NavigationRail, Scaffold, TabBar, TopAppBar,
 };
 
 use crate::common::{column, section_label};
-
-fn drawer(theme: MaterialTheme) -> NavigationDrawer {
-    NavigationDrawer::new(theme)
-        .section("Mail")
-        .item("📥", "Inbox", true, |_, _, _| {})
-        .item("📤", "Sent", false, |_, _, _| {})
-}
 
 /// The page.
 pub fn render(theme: MaterialTheme, dark: bool) -> Div {
@@ -47,16 +39,6 @@ pub fn render(theme: MaterialTheme, dark: bool) -> Div {
                 NavigationRail::new(theme)
                     .item("🏠", "Home", true, |_, _, _| {})
                     .item("★", "Saved", false, |_, _, _| {}),
-            ),
-        )
-        .child(section_label("Navigation drawer", theme))
-        .child(div().h(px(200.0)).child(drawer(theme)))
-        .child(section_label("Modal navigation drawer", theme))
-        .child(
-            div().h(px(200.0)).relative().overflow_hidden().child(
-                ModalNavigationDrawer::new(theme)
-                    .drawer(drawer(theme))
-                    .open(true),
             ),
         )
         .child(section_label("Scaffold", theme))

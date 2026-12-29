@@ -2,8 +2,8 @@
 
 use gpui::{App, Context, Window, prelude::*};
 use gpui_pocket_ui::material::{
-    BottomSheet, Button, DialogOption, FullScreenDialog, Menu, MenuAnchor, MenuItem, SimpleDialog,
-    Variant,
+    BottomSheet, Button, DialogOption, DrawerItem, FullScreenDialog, Menu, MenuAnchor, MenuItem,
+    NavigationDrawer, SimpleDialog, Variant,
 };
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 
@@ -17,6 +17,7 @@ pub(crate) struct State {
     pub(crate) account: OverlayState,
     pub(crate) event: OverlayState,
     pub(crate) share: OverlayState,
+    pub(crate) drawer: OverlayState,
     pub(crate) chosen: &'static str,
 }
 
@@ -29,6 +30,7 @@ impl State {
             account: OverlayState::new(cx),
             event: OverlayState::new(cx),
             share: OverlayState::new(cx),
+            drawer: OverlayState::new(cx),
             chosen: "Nothing chosen yet",
         }
     }
@@ -131,10 +133,34 @@ fn share<'a>(state: &'a State, cx: &mut Context<Router>) -> BottomSheet<'a> {
         )
 }
 
+/// The destinations of both drawers; `id` keeps their ids apart.
+pub(crate) fn destinations(
+    id: &'static str,
+    state: &State,
+    cx: &mut Context<Router>,
+) -> NavigationDrawer {
+    let pick: Pick = |s| &mut s.drawer;
+    let item = |key: &str, label: &'static str, router: &mut Context<Router>| {
+        DrawerItem::new(gpui::SharedString::from(format!("{id}-{key}")), label)
+            .selected(state.chosen == label)
+            .on_click(closes(router, pick, Some(label)))
+    };
+    NavigationDrawer::new(id, "Mail")
+        .headline("Mail")
+        .item(item("inbox", "Inbox", cx).badge("24"))
+        .item(item("sent", "Sent", cx))
+        .divider()
+        .item(item("bin", "Bin", cx))
+}
+
 /// Add every overlay of the gallery to `host`.
 pub(crate) fn host(host: OverlayHost, state: &State, cx: &mut Context<Router>) -> OverlayHost {
     host.overlay(menu(state, cx))
         .overlay(account(state, cx))
         .overlay(event(state, cx))
         .overlay(share(state, cx))
+        .overlay(
+            destinations("modal", state, cx)
+                .modal(&state.drawer, closes(cx, |s| &mut s.drawer, None)),
+        )
 }

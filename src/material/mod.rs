@@ -40,7 +40,7 @@
 //! | [`app_bar`] | Top app bars: center-aligned, small, medium, large |
 //! | [`navigation_bar`] | Bottom navigation bar with icon + label items |
 //! | [`navigation_rail`] | Vertical navigation rail for tablet/desktop |
-//! | [`navigation_drawer`] | Standard and modal navigation drawers |
+//! | [`navigation_drawer`] | NavigationDrawer, standing and modal |
 //! | [`tab_bar`] | Primary and secondary tab bars |
 //!
 //! ### Buttons & Actions
@@ -172,7 +172,7 @@ pub use scaffold::Scaffold;
 
 pub use app_bar::TopAppBar;
 pub use navigation_bar::{NavigationBarBuilder, NavigationItem};
-pub use navigation_drawer::{ModalNavigationDrawer, NavigationDrawer};
+pub use navigation_drawer::{DrawerItem, NavigationDrawer};
 pub use navigation_rail::NavigationRail;
 pub use tab_bar::TabBar;
 

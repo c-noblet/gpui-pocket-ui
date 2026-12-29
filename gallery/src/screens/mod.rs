@@ -9,6 +9,7 @@
 pub mod buttons;
 pub mod chips;
 pub mod dialogs;
+pub mod drawer;
 pub mod feedback;
 pub mod fields;
 pub mod form;
@@ -71,10 +72,11 @@ pub enum Screen {
     Glass,
     Form,
     Fields,
+    Drawer,
 }
 
 impl Screen {
-    const PAGES: [Screen; 12] = [
+    const PAGES: [Screen; 13] = [
         Screen::Buttons,
         Screen::Chips,
         Screen::Selection,
@@ -87,6 +89,7 @@ impl Screen {
         Screen::Glass,
         Screen::Form,
         Screen::Fields,
+        Screen::Drawer,
     ];
 
     /// Title shown in the app bar and on the index.
@@ -105,6 +108,7 @@ impl Screen {
             Screen::Glass => "Glass",
             Screen::Form => "Form",
             Screen::Fields => "Text fields and search",
+            Screen::Drawer => "Navigation drawer",
         }
     }
 
@@ -124,6 +128,7 @@ impl Screen {
             Screen::Glass => "glass",
             Screen::Form => "form",
             Screen::Fields => "fields",
+            Screen::Drawer => "drawer",
         }
     }
 
@@ -269,6 +274,7 @@ impl Router {
             Screen::Glass => glass::render(theme, dark).into_any_element(),
             Screen::Form => form::render(self, cx).into_any_element(),
             Screen::Fields => fields::render(&self.fields, theme).into_any_element(),
+            Screen::Drawer => drawer::render(self, theme, cx).into_any_element(),
         }
     }
 

@@ -74,7 +74,7 @@ adb shell am start -S -a android.intent.action.VIEW -d pocketui://buttons \
 ```
 
 The pages are `buttons`, `chips`, `selection`, `menus`, `navigation`, `lists`, `dialogs`,
-`feedback`, `shared`, `glass` and `form`.
+`feedback`, `shared`, `glass`, `form` and `drawer`.
 
 ## Gallery
 
