@@ -1,7 +1,7 @@
 //! A table, a banner, empty states, images, a carousel and a pager.
 
-use gpui::{Context, Div, prelude::*};
-use gpui_pocket_ui::material::{Column, DataTable, SortOrder};
+use gpui::{Context, Div, div, prelude::*};
+use gpui_pocket_ui::material::{Button, Card, Column, DataTable, SortOrder, Variant};
 
 use super::Router;
 use crate::common::{column, section_label};
@@ -9,6 +9,8 @@ use crate::common::{column, section_label};
 /// What the page changes.
 #[derive(Default)]
 pub(crate) struct State {
+    /// Whether the banner was dismissed.
+    dismissed: bool,
     /// The column the table is sorted by, and whether from the largest.
     sort: (usize, bool),
 }
@@ -55,9 +57,44 @@ fn table(router: &Router, cx: &mut Context<Router>) -> DataTable {
         })
 }
 
+fn banner(router: &Router, page: Div, cx: &mut Context<Router>) -> Div {
+    let page = page.child(section_label("Banner"));
+    if router.content.dismissed {
+        return page.child(
+            Button::new("banner-again", "Show the banner").on_click(cx.listener(
+                |this, _, _, cx| {
+                    this.content.dismissed = false;
+                    cx.notify();
+                },
+            )),
+        );
+    }
+    let dismiss = cx.listener(|this, _, _, cx| {
+        this.content.dismissed = true;
+        cx.notify();
+    });
+    page.child(
+        Card::new("banner", "No connection")
+            .body("No connection. Changes are kept on this phone and sent later.")
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .justify_end()
+                    .gap_2()
+                    .child(
+                        Button::new("banner-dismiss", "Dismiss")
+                            .variant(Variant::Text)
+                            .on_click(dismiss),
+                    )
+                    .child(Button::new("banner-retry", "Retry").variant(Variant::Text)),
+            ),
+    )
+}
+
 /// The page.
 pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
-    column()
+    banner(router, column(), cx)
         .child(section_label("Data table"))
         .child(table(router, cx))
 }

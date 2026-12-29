@@ -11,6 +11,10 @@
 //!     .child(Button::new("book", "Book"));
 //! // Pressed as a whole. Such a card holds no control.
 //! Card::new("open-trip", "Open the trip to Lyon").title("Trip to Lyon").on_click(open);
+//! // A banner is a card with text buttons.
+//! Card::new("offline", "No connection")
+//!     .body("No connection. Changes are kept on this phone.")
+//!     .child(Button::new("retry", "Retry").variant(Variant::Text));
 //! ```
 //!
 //! <https://m3.material.io/components/cards/specs>
@@ -238,6 +242,33 @@ mod tests {
                     .into_any_element()
             },
         );
+    }
+
+    struct Banner(crate::test_support::Count);
+
+    impl Render for Banner {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let retried = self.0.clone();
+            div().w(px(320.0)).child(
+                Card::new("offline", "No connection")
+                    .body("No connection. Changes are kept on this phone.")
+                    .child(
+                        crate::material::button::Button::new("retry", "Retry")
+                            .on_click(move |_, _, _| retried.add()),
+                    ),
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn a_banner_is_a_card_whose_buttons_are_pressed(cx: &mut TestAppContext) {
+        let retried = crate::test_support::Count::default();
+        let (_, cx) = open(cx, |_, _| Banner(retried.clone()));
+        crate::test_support::touch_tap(cx, "retry");
+        assert_eq!(retried.get(), 1);
+        let nodes = tree(cx);
+        assert_eq!(conformance::node(&nodes, "No connection")["role"], "Group");
+        assert_eq!(conformance::node(&nodes, "Retry")["role"], "Button");
     }
 
     struct Narrow;

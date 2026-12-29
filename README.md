@@ -28,6 +28,7 @@ missing roles and labels, fixed colours and API changes.
 | Tab bar | `material` | Draft |
 | List tile, expansion tile | `material` | Draft |
 | Card | `material` | Draft |
+| Banner (a card with text buttons) | `material` | Draft |
 | Long list with pull to refresh | `material` | Draft |
 | Row with swipe actions | `material` | Draft |
 | Reorderable list | `material` | Draft |
