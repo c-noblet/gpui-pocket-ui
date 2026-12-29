@@ -98,10 +98,11 @@ pub enum Screen {
     Autocomplete,
     NumberStepper,
     DatePicker,
+    TimeInput,
 }
 
 impl Screen {
-    const PAGES: [Screen; 25] = [
+    const PAGES: [Screen; 26] = [
         Screen::Buttons,
         Screen::Chips,
         Screen::Selection,
@@ -127,6 +128,7 @@ impl Screen {
         Screen::Autocomplete,
         Screen::NumberStepper,
         Screen::DatePicker,
+        Screen::TimeInput,
     ];
 
     /// Title shown in the app bar and on the index.
@@ -158,6 +160,7 @@ impl Screen {
             Screen::Autocomplete => "Autocomplete",
             Screen::NumberStepper => "Number stepper",
             Screen::DatePicker => "Date picker",
+            Screen::TimeInput => "Time input",
         }
     }
 
@@ -190,6 +193,7 @@ impl Screen {
             Screen::Autocomplete => "autocomplete",
             Screen::NumberStepper => "number-stepper",
             Screen::DatePicker => "date",
+            Screen::TimeInput => "time",
         }
     }
 
@@ -374,6 +378,7 @@ impl Router {
             Screen::Autocomplete => inputs::autocomplete(self, cx).into_any_element(),
             Screen::NumberStepper => inputs::numbers(self, cx).into_any_element(),
             Screen::DatePicker => inputs::date(self, cx).into_any_element(),
+            Screen::TimeInput => inputs::time(self, cx).into_any_element(),
         }
     }
 

@@ -4,6 +4,7 @@ use gpui::{App, Context, Div, Entity, SharedString, prelude::*};
 use gpui_pocket_ui::material::date_picker::{Date, DateNames, Month, Weekday};
 use gpui_pocket_ui::material::menu::MenuAnchor;
 use gpui_pocket_ui::material::text_field::{TextField, TextFieldEvent};
+use gpui_pocket_ui::material::time_input::{Time, TimeInput, TimeInputEvent, TimeLabels};
 use gpui_pocket_ui::material::{Autocomplete, DatePicker, NumberStepper, Select};
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 
@@ -20,6 +21,9 @@ pub(crate) struct State {
     guests: i64,
     month: Option<Month>,
     date: Option<Date>,
+    alarm: Entity<TimeInput>,
+    alarm_set: Option<Time>,
+    meeting: Entity<TimeInput>,
 }
 
 impl State {
@@ -41,6 +45,12 @@ impl State {
             guests: 2,
             month: Month::new(2026, 3),
             date: None,
+            alarm: alarm(cx),
+            alarm_set: None,
+            meeting: cx.new(|cx| {
+                let period = Some(["AM".into(), "PM".into()]);
+                TimeInput::new("meeting", "Meeting", words(), period, Time::new(14, 30), cx)
+            }),
         }
     }
 }
@@ -219,4 +229,37 @@ pub(crate) fn date(router: &Router, cx: &mut Context<Router>) -> Div {
     page.child(picker)
         .child(label("Week from Sunday, nothing to press"))
         .child(sunday)
+}
+
+fn words() -> TimeLabels {
+    TimeLabels {
+        hour: "Hour".into(),
+        minute: "Minute".into(),
+        invalid: "Not a time".into(),
+    }
+}
+
+fn alarm(cx: &mut Context<Router>) -> Entity<TimeInput> {
+    let alarm = cx.new(|cx| TimeInput::new("alarm", "Alarm, 24 hours", words(), None, None, cx));
+    cx.subscribe(&alarm, |this: &mut Router, _, event, cx| {
+        let TimeInputEvent::Changed(time) = event;
+        this.inputs.alarm_set = *time;
+        cx.notify();
+    })
+    .detach();
+    alarm
+}
+
+/// The time input page.
+pub(crate) fn time(router: &Router, _: &mut Context<Router>) -> Div {
+    let state = &router.inputs;
+    let set = match state.alarm_set {
+        Some(time) => format!("Set: {:02}:{:02}", time.hour(), time.minute()),
+        None => "Not set".to_owned(),
+    };
+    column()
+        .child(state.alarm.clone())
+        .child(set)
+        .child(section_label("12 hours, filled in"))
+        .child(state.meeting.clone())
 }
