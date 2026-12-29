@@ -11,8 +11,6 @@ pub fn render(theme: MaterialTheme, dark: bool) -> Div {
     column()
         .child(section_label("Avatars", theme))
         .child(shared::avatars(dark))
-        .child(section_label("Badges", theme))
-        .child(shared::badges(dark))
         .child(section_label("Stat cards", theme))
         .child(shared::stat_cards(dark))
         .child(section_label("Skeleton loaders", theme))

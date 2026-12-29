@@ -31,6 +31,7 @@ use gpui::{
     Stateful, Window, div, prelude::*, px, rems,
 };
 
+use super::badge::{BadgeVariant, mark};
 use crate::icon::glyph;
 use crate::pressable::{OnClick, pressable, state_layer};
 use crate::theme::{Colors, Theme};
@@ -50,8 +51,6 @@ const INDICATOR_WIDTH: f32 = 24.0;
 const INSET: f32 = 4.0;
 /// Label size and line, in rems so that they follow the text size.
 const LABEL: (f32, f32) = (0.875, 1.25);
-/// Size and line of a badge.
-const BADGE: (f32, f32) = (0.6875, 1.0);
 /// Opacity of a disabled tab's content.
 const DISABLED: f32 = 0.38;
 
@@ -184,17 +183,7 @@ fn face(
     color: Hsla,
     colors: &Colors,
 ) -> Div {
-    let badge = badge.map(|text| {
-        div()
-            .flex_none()
-            .px(px(INSET))
-            .rounded_full()
-            .bg(colors.error)
-            .text_color(colors.on_error)
-            .text_size(rems(BADGE.0))
-            .line_height(rems(BADGE.1))
-            .child(text)
-    });
+    let badge = badge.map(|text| mark(text, BadgeVariant::Alert, colors));
     div()
         .flex()
         .flex_col()

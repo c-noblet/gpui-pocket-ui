@@ -9,6 +9,7 @@ use gpui::{
     rems, transparent_black,
 };
 
+use super::badge::{BadgeVariant, mark};
 use crate::icon::glyph;
 use crate::pressable::{OnClick, pressable, state_layer};
 use crate::theme::Colors;
@@ -23,9 +24,6 @@ const RADIUS: f32 = 12.0;
 const INSET: f32 = 4.0;
 /// Label size and line, in rems so that they follow the text size.
 const LABEL: (f32, f32) = (0.75, 1.0);
-/// A badge: its height and least width, and its text.
-const BADGE: f32 = 16.0;
-const BADGE_TEXT: (f32, f32) = (0.6875, 1.0);
 /// Opacity of a disabled destination's content.
 const DISABLED: f32 = 0.38;
 
@@ -93,8 +91,12 @@ impl Destination {
             None => self.label.clone(),
         };
         let (icon, label, fill) = paint(self.disabled, self.selected, colors);
-        let pill = pill(self.icon, icon, fill, self.disabled)
-            .children(self.badge.map(|text| badge(text, colors)));
+        let pill = pill(self.icon, icon, fill, self.disabled).children(self.badge.map(|text| {
+            mark(text, BadgeVariant::Alert, colors)
+                .absolute()
+                .top_0()
+                .left(px(PILL.0 / 2.0))
+        }));
         let drawn = div()
             .flex()
             .flex_col()
@@ -160,24 +162,4 @@ fn pill(path: SharedString, icon: Hsla, fill: Hsla, disabled: bool) -> Div {
         .bg(fill)
         .when(!disabled, |pill| pill.child(state_layer(icon)))
         .child(glyph(path, icon, None))
-}
-
-fn badge(text: SharedString, colors: &Colors) -> Div {
-    div()
-        .absolute()
-        .top_0()
-        .left(px(PILL.0 / 2.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .h(px(BADGE))
-        .min_w(px(BADGE))
-        .px(px(GAP))
-        .rounded_full()
-        .bg(colors.error)
-        .text_color(colors.on_error)
-        .text_size(rems(BADGE_TEXT.0))
-        .line_height(rems(BADGE_TEXT.1))
-        .whitespace_nowrap()
-        .child(text)
 }

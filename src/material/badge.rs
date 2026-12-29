@@ -1,133 +1,181 @@
-// Modified by the shared fork (c-noblet/gpui-mobile).
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
+// Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Material Design 3 Badge.
-use gpui::{Stateful, div, prelude::*, px, rgb};
+//! The Material 3 badge: a dot, or a short text such as a count.
+//!
+//! ```rust,ignore
+//! Badge::new("unread", "3");
+//! Badge::new("state", "Draft").variant(BadgeVariant::Outlined);
+//! Badge::dot("news", "New messages");
+//! ```
+//!
+//! A badge is not pressed. One on a destination or a tab is given to it
+//! ([`Destination::badge`](super::Destination::badge), [`Tab::badge`](super::Tab::badge)),
+//! which speaks it with its own name.
+//!
+//! <https://m3.material.io/components/badges/specs>
+//!
+//! The numbers come from the source of androidx.compose.material3 (Apache-2.0):
+//! [`BadgeTokens`] and [`Badge.kt`].
+//!
+//! [`BadgeTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/BadgeTokens.kt
+//! [`Badge.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Badge.kt
 
-use super::theme::MaterialTheme;
+use gpui::accesskit::Role;
+use gpui::{App, Div, ElementId, SharedString, Window, div, prelude::*, px, rems};
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Badge
-// ═══════════════════════════════════════════════════════════════════════════════
+use crate::theme::{Colors, Theme};
 
-/// The visual type of a badge.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum BadgeType {
-    /// A small dot indicator (no text) — 6×6dp.
+/// Diameter of a dot.
+const DOT: f32 = 6.0;
+/// Height and least width of a badge with text.
+const SIZE: f32 = 16.0;
+/// Padding beside the text.
+const PADDING: f32 = 4.0;
+/// Text size and line, in rems so that they follow the text size.
+const TEXT: (f32, f32) = (0.6875, 1.0);
+
+/// How much a badge stands out.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum BadgeVariant {
+    /// Something that waits: the Material 3 badge.
     #[default]
-    Dot,
-    /// A larger pill with text content — 16dp tall, variable width.
-    Label,
+    Alert,
+    /// A category or a state.
+    Tonal,
+    /// The same, quieter.
+    Outlined,
 }
 
-/// A Material Design 3 **Badge**.
-///
-/// A small status indicator that appears on or near an icon, avatar, or
-/// other element. Badges come in two forms:
-///
-/// - **Dot** — a small 6×6dp circle indicating new content or status
-/// - **Label** — a pill-shaped badge with text (e.g. "3", "99+", "New")
-///
-/// Badges use the `error` color by default for high visibility.
-///
-/// # Examples
-///
-/// ```rust,ignore
-/// use gpui_pocket_ui::material::badge::Badge;
-/// use gpui_pocket_ui::material::theme::MaterialTheme;
-///
-/// let theme = MaterialTheme::dark();
-///
-/// let dot = Badge::dot(theme);
-/// let count = Badge::label("3", theme);
-/// let large = Badge::label("99+", theme);
-/// ```
+/// A small mark of a state or a count.
+#[derive(IntoElement)]
 pub struct Badge {
-    theme: MaterialTheme,
-    badge_type: BadgeType,
-    text: Option<String>,
-    /// Custom background colour override (None = use error).
-    bg_override: Option<u32>,
-    /// Custom text colour override (None = use on_error).
-    fg_override: Option<u32>,
+    id: ElementId,
+    label: SharedString,
+    dot: bool,
+    variant: BadgeVariant,
 }
 
 impl Badge {
-    /// Create a **dot** badge (no text).
-    pub fn dot(theme: MaterialTheme) -> Self {
+    /// A badge that shows `label`.
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
-            theme,
-            badge_type: BadgeType::Dot,
-            text: None,
-            bg_override: None,
-            fg_override: None,
+            id: id.into(),
+            label: label.into(),
+            dot: false,
+            variant: BadgeVariant::Alert,
         }
     }
 
-    /// Create a **label** badge with text content.
-    pub fn label(text: impl Into<String>, theme: MaterialTheme) -> Self {
-        Self {
-            theme,
-            badge_type: BadgeType::Label,
-            text: Some(text.into()),
-            bg_override: None,
-            fg_override: None,
-        }
+    /// A dot. `label` is what a screen reader says for it.
+    pub fn dot(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
+        let mut badge = Self::new(id, label);
+        badge.dot = true;
+        badge
     }
 
-    /// Override the background colour.
-    pub fn bg(mut self, color: u32) -> Self {
-        self.bg_override = Some(color);
-        self
-    }
-
-    /// Override the text colour (label badges only).
-    pub fn fg(mut self, color: u32) -> Self {
-        self.fg_override = Some(color);
+    /// How much it stands out.
+    pub fn variant(mut self, variant: BadgeVariant) -> Self {
+        self.variant = variant;
         self
     }
 }
 
-impl IntoElement for Badge {
-    type Element = <Stateful<gpui::Div> as IntoElement>::Element;
+/// The shape of a badge with `text`, without a node of its own: for a control that
+/// speaks the text in its name.
+pub(crate) fn mark(text: SharedString, variant: BadgeVariant, colors: &Colors) -> Div {
+    let badge = div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .min_w(px(SIZE))
+        .min_h(px(SIZE))
+        .px(px(PADDING))
+        .rounded_full()
+        .text_size(rems(TEXT.0))
+        .line_height(rems(TEXT.1))
+        .whitespace_nowrap()
+        .child(text);
+    paint(badge, variant, colors)
+}
 
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
-        let bg_color = self.bg_override.unwrap_or(t.error);
-        let fg_color = self.fg_override.unwrap_or(t.on_error);
+fn paint(badge: Div, variant: BadgeVariant, colors: &Colors) -> Div {
+    match variant {
+        BadgeVariant::Alert => badge.bg(colors.error).text_color(colors.on_error),
+        BadgeVariant::Tonal => badge
+            .bg(colors.secondary_container)
+            .text_color(colors.on_secondary_container),
+        BadgeVariant::Outlined => badge
+            .border_1()
+            .border_color(colors.outline)
+            .text_color(colors.on_surface_variant),
+    }
+}
 
-        match self.badge_type {
-            BadgeType::Dot => div()
-                .id("badge-dot")
-                .size(px(6.0))
-                .rounded_full()
-                .bg(rgb(bg_color))
-                .into_element(),
+impl RenderOnce for Badge {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let drawn = if self.dot {
+            paint(
+                div().flex_none().size(px(DOT)).rounded_full(),
+                self.variant,
+                &colors,
+            )
+        } else {
+            mark(self.label.clone(), self.variant, &colors)
+        };
+        let selector = self.id.clone();
+        div()
+            .id(self.id)
+            .debug_selector(move || selector.to_string())
+            .role(Role::Label)
+            .aria_label(self.label)
+            .flex()
+            .flex_none()
+            .child(drawn)
+    }
+}
 
-            BadgeType::Label => {
-                let text = self.text.unwrap_or_default();
-                let single_char = text.len() <= 1;
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::material::conformance::node;
+    use crate::test_support::{open, tree};
+    use gpui::{Context, Render, TestAppContext};
 
-                let mut badge = div()
-                    .id("badge-label")
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .h(px(16.0))
-                    .rounded_full()
-                    .bg(rgb(bg_color))
-                    .text_color(rgb(fg_color))
-                    .text_size(px(11.0))
-                    .line_height(px(16.0));
+    struct Page;
 
-                if single_char {
-                    badge = badge.min_w(px(16.0));
-                } else {
-                    badge = badge.min_w(px(16.0)).px(px(4.0));
-                }
-
-                badge.child(text).into_element()
-            }
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .flex()
+                .items_start()
+                .child(Badge::new("count", "99+"))
+                .child(Badge::new("state", "Draft").variant(BadgeVariant::Outlined))
+                .child(Badge::dot("news", "New messages"))
         }
+    }
+
+    #[gpui::test]
+    fn each_is_spoken_and_grows_with_the_text(cx: &mut TestAppContext) {
+        let (_, cx) = open(cx, |_, _| Page);
+        let small = cx.debug_bounds("count").unwrap();
+        assert!(small.size.width >= px(SIZE) && small.size.height >= px(SIZE));
+        assert_eq!(cx.debug_bounds("news").unwrap().size.width, px(DOT));
+
+        let nodes = tree(cx);
+        for label in ["99+", "Draft", "New messages"] {
+            assert_eq!(node(&nodes, label)["role"], "Label", "{label}");
+        }
+
+        cx.update(|window, _| {
+            window.set_rem_size(px(32.0));
+            window.refresh();
+        });
+        cx.run_until_parked();
+        let large = cx.debug_bounds("count").unwrap();
+        assert!(large.size.height > small.size.height, "{small:?} {large:?}");
+        assert!(large.size.width > small.size.width, "{small:?} {large:?}");
     }
 }

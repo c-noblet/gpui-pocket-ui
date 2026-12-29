@@ -3,7 +3,7 @@
 use gpui::{Context, Div, prelude::*};
 use gpui_pocket_ui::icon::{CHECK, CHEVRON, SEARCH};
 use gpui_pocket_ui::material::{
-    Badge, Card, CardVariant, Divider, ExpansionTile, ListTile, MaterialTheme,
+    Badge, BadgeVariant, Card, CardVariant, Divider, ExpansionTile, ListTile, MaterialTheme,
 };
 
 use super::Router;
@@ -60,8 +60,10 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
         .child(
             column()
                 .flex_row()
-                .child(Badge::dot(theme))
-                .child(Badge::label("99+", theme)),
+                .child(Badge::dot("badge-dot", "New messages"))
+                .child(Badge::new("badge-count", "99+"))
+                .child(Badge::new("badge-tonal", "Beta").variant(BadgeVariant::Tonal))
+                .child(Badge::new("badge-outlined", "Draft").variant(BadgeVariant::Outlined)),
         )
 }
 

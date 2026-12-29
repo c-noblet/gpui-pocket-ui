@@ -167,7 +167,7 @@ pub use switch::Switch;
 //  Convenience re-exports — Containers & Content
 // ═══════════════════════════════════════════════════════════════════════════════
 
-pub use badge::{Badge, BadgeType};
+pub use badge::{Badge, BadgeVariant};
 pub use bottom_app_bar::BottomAppBar;
 pub use card::{Card, CardVariant};
 pub use chip::{Chip, ChipKind};

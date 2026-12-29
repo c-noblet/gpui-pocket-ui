@@ -38,6 +38,8 @@ pub(crate) struct Row {
     pub(crate) icon: Option<SharedString>,
     /// Text at the end, spoken after the label.
     pub(crate) trailing: Option<SharedString>,
+    /// A badge at the end and its text, spoken after the label.
+    pub(crate) badge: Option<(SharedString, Box<Div>)>,
     pub(crate) disabled: bool,
     pub(crate) on_click: Option<OnClick>,
 }
@@ -53,8 +55,12 @@ impl Row {
 
     /// The pressable row. The caller adds its state.
     pub(crate) fn draw(self, id: ElementId, role: Role, look: &Look) -> Stateful<Div> {
-        let spoken: SharedString = match &self.trailing {
-            Some(trailing) => format!("{}, {trailing}", self.label).into(),
+        let spoken: SharedString = match self
+            .trailing
+            .as_ref()
+            .or(self.badge.as_ref().map(|(text, _)| text))
+        {
+            Some(end) => format!("{}, {end}", self.label).into(),
             None => self.label.clone(),
         };
         // An empty path keeps the room of an icon, so that labels stay aligned.
@@ -88,7 +94,8 @@ impl Row {
             .children(
                 self.trailing
                     .map(|text| div().flex_none().text_color(look.icons).child(text)),
-            );
+            )
+            .children(self.badge.map(|(_, badge)| *badge));
 
         pressable(id, role, spoken, self.disabled, look.ring, self.on_click)
             .flex_none()

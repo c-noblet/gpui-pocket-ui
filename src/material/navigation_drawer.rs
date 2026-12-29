@@ -32,6 +32,7 @@ use gpui::{
     App, ClickEvent, DismissEvent, ElementId, SharedString, Window, div, prelude::*, px, rems,
 };
 
+use super::badge::{BadgeVariant, mark};
 use super::row::{Look, Row};
 use crate::overlay::{Overlay, OverlayState, Placement};
 use crate::theme::Theme;
@@ -57,6 +58,7 @@ const TEXT: (f32, f32) = (0.875, 1.25);
 pub struct DrawerItem {
     id: ElementId,
     row: Row,
+    badge: Option<SharedString>,
     selected: bool,
 }
 
@@ -66,6 +68,7 @@ impl DrawerItem {
         Self {
             id: id.into(),
             row: Row::new(label),
+            badge: None,
             selected: false,
         }
     }
@@ -76,9 +79,9 @@ impl DrawerItem {
         self
     }
 
-    /// Text at the end, such as a count. It is spoken after the label.
+    /// A count at the end. It is spoken after the label.
     pub fn badge(mut self, text: impl Into<SharedString>) -> Self {
-        self.row.trailing = Some(text.into());
+        self.badge = Some(text.into());
         self
     }
 
@@ -129,8 +132,12 @@ impl RenderOnce for DrawerItem {
             fill,
             ring: colors.primary,
         };
-        self.row
-            .draw(self.id, Role::Button, &look)
+        let mut row = self.row;
+        row.badge = self.badge.map(|text| {
+            let badge = mark(text.clone(), BadgeVariant::Alert, &colors);
+            (text, Box::new(badge))
+        });
+        row.draw(self.id, Role::Button, &look)
             .aria_selected(self.selected)
     }
 }
