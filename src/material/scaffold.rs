@@ -1,288 +1,180 @@
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Material Design 3 Scaffold component.
-//!
-//! A Scaffold provides the basic Material Design visual layout structure.
-//! It combines a top app bar, body content, an optional bottom bar,
-//! an optional FAB, and optional drawer/sheet overlays into a single
-//! cohesive layout.
-//!
-//! # Example
+//! The frame of a screen: a top bar, the body, a bottom bar, and what floats over the body.
 //!
 //! ```rust,ignore
-//! use gpui_pocket_ui::material::scaffold::Scaffold;
-//! use gpui_pocket_ui::material::app_bar::TopAppBar;
-//! use gpui_pocket_ui::material::navigation_bar::NavigationBarBuilder;
-//! use gpui_pocket_ui::material::theme::MaterialTheme;
-//!
-//! let theme = MaterialTheme::dark();
-//!
-//! Scaffold::new(theme)
-//!     .top_bar(TopAppBar::small("My App", theme).build())
-//!     .body(my_content)
-//!     .bottom_bar(
-//!         NavigationBarBuilder::new(theme.is_dark)
-//!             .item("🏠", "Home", true, |_, _, _| {})
-//!             .build(),
-//!     )
-//!     .floating_action_button(my_fab)
+//! Scaffold::new("inbox", "Inbox")
+//!     .top_bar(TopAppBar::new("bar", "Inbox"))
+//!     .body(mails)
+//!     .floating(Button::icon("write", Icon::new(PEN, "Write")))
+//!     .bottom_bar(places);
+//! // Under an OverlayHost, at the root of the window:
+//! OverlayHost::new(scaffold).overlay(dialog);
 //! ```
+//!
+//! It keeps clear of the system bars, the cutouts and the keyboard by itself; on iOS
+//! `gpui-pocket` gives `gpui` no insets, so there the app has to.
+//!
+//! <https://m3.material.io/foundations/layout/understanding-layout/overview>
+//!
+//! The numbers come from [`Scaffold.kt`] of androidx.compose.material3 (Apache-2.0).
+//!
+//! [`Scaffold.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Scaffold.kt
 
-use gpui::{AnyElement, div, prelude::*, px, rgb};
+use gpui::accesskit::Role;
+use gpui::{AnyElement, App, ElementId, SharedString, Window, WindowInsets, div, prelude::*, px};
 
-use super::theme::MaterialTheme;
+use crate::theme::Theme;
 
-// ── Scaffold ─────────────────────────────────────────────────────────────────
+/// Room around what floats, and between two such things.
+const FLOAT: f32 = 16.0;
 
-/// A Material Design 3 Scaffold — the top-level visual layout structure.
-///
-/// The Scaffold provides slots for:
-/// - **top_bar** — typically a [`TopAppBar`](super::app_bar::TopAppBar)
-/// - **body** — the main scrollable content area
-/// - **bottom_bar** — typically a [`NavigationBar`](super::navigation_bar::NavigationBarBuilder)
-///   or [`BottomAppBar`](super::bottom_app_bar::BottomAppBar)
-/// - **floating_action_button** — an optional FAB positioned above the bottom bar
-/// - **drawer** — an optional side navigation drawer overlay
-/// - **snackbar** — an optional snackbar message shown above the bottom bar
-///
-/// The Scaffold does **not** own any state; it is a purely layout-driven
-/// component. State management (current screen, drawer open/closed, etc.)
-/// is the responsibility of the parent view.
+/// A whole screen. The app owns what is in it.
+#[derive(IntoElement)]
 pub struct Scaffold {
-    theme: MaterialTheme,
+    id: ElementId,
+    label: SharedString,
     top_bar: Option<AnyElement>,
     body: Option<AnyElement>,
     bottom_bar: Option<AnyElement>,
-    fab: Option<AnyElement>,
-    drawer: Option<AnyElement>,
-    snackbar_element: Option<AnyElement>,
-    banner: Option<AnyElement>,
-    body_scrollable: bool,
-    safe_area_top: f32,
-    safe_area_bottom: f32,
+    floating: Option<AnyElement>,
+    snackbar: Option<AnyElement>,
+    scrolls: bool,
+    embedded: bool,
+    #[cfg(test)]
+    insets: Option<WindowInsets>,
 }
 
 impl Scaffold {
-    /// Create a new Scaffold with the given theme.
-    pub fn new(theme: MaterialTheme) -> Self {
+    /// `label` names the body to screen readers.
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
-            theme,
+            id: id.into(),
+            label: label.into(),
             top_bar: None,
             body: None,
             bottom_bar: None,
-            fab: None,
-            drawer: None,
-            snackbar_element: None,
-            banner: None,
-            body_scrollable: true,
-            safe_area_top: 0.0,
-            safe_area_bottom: 0.0,
+            floating: None,
+            snackbar: None,
+            scrolls: true,
+            embedded: false,
+            #[cfg(test)]
+            insets: None,
         }
     }
 
-    /// Set the top app bar element.
-    ///
-    /// Typically built with [`TopAppBar`](super::app_bar::TopAppBar).
+    /// The bar over the body.
     pub fn top_bar(mut self, element: impl IntoElement) -> Self {
         self.top_bar = Some(element.into_any_element());
         self
     }
 
-    /// Set the main body content.
-    ///
-    /// By default the body is placed in a scrollable container. Use
-    /// [`body_scrollable(false)`](Self::body_scrollable) to disable scrolling.
+    /// The content of the screen.
     pub fn body(mut self, element: impl IntoElement) -> Self {
         self.body = Some(element.into_any_element());
         self
     }
 
-    /// Set the bottom bar element.
-    ///
-    /// Typically built with [`NavigationBarBuilder`](super::navigation_bar::NavigationBarBuilder)
-    /// or [`BottomAppBar`](super::bottom_app_bar::BottomAppBar).
+    /// The bar under the body.
     pub fn bottom_bar(mut self, element: impl IntoElement) -> Self {
         self.bottom_bar = Some(element.into_any_element());
         self
     }
 
-    /// Set the floating action button element.
-    ///
-    /// The FAB is positioned in the bottom-right corner of the body area,
-    /// above the bottom bar.
-    pub fn floating_action_button(mut self, element: impl IntoElement) -> Self {
-        self.fab = Some(element.into_any_element());
+    /// What floats at the bottom right of the body, such as a floating action button.
+    pub fn floating(mut self, element: impl IntoElement) -> Self {
+        self.floating = Some(element.into_any_element());
         self
     }
 
-    /// Set a navigation drawer overlay element.
-    ///
-    /// When present, the drawer is rendered on top of the scaffold with a
-    /// scrim overlay behind it. The caller is responsible for toggling
-    /// visibility and handling the scrim tap to close.
-    pub fn drawer(mut self, element: impl IntoElement) -> Self {
-        self.drawer = Some(element.into_any_element());
-        self
-    }
-
-    /// Set a snackbar element to display above the bottom bar.
+    /// What floats over the bottom of the body, above [`Scaffold::floating`].
     pub fn snackbar(mut self, element: impl IntoElement) -> Self {
-        self.snackbar_element = Some(element.into_any_element());
+        self.snackbar = Some(element.into_any_element());
         self
     }
 
-    /// Set a Material banner element to display below the top bar.
-    pub fn banner_element(mut self, element: impl IntoElement) -> Self {
-        self.banner = Some(element.into_any_element());
+    /// Whether the body scrolls; it does by default. Turn it off for a body that scrolls
+    /// by itself, such as a list.
+    pub fn scrolls(mut self, scrolls: bool) -> Self {
+        self.scrolls = scrolls;
         self
     }
 
-    /// Control whether the body content area is scrollable.
-    ///
-    /// Defaults to `true`. Set to `false` if the body manages its own
-    /// scrolling (e.g. a list view) or if the content is guaranteed to fit.
-    pub fn body_scrollable(mut self, scrollable: bool) -> Self {
-        self.body_scrollable = scrollable;
+    /// For a scaffold that is not the whole window: it leaves the insets to its parent.
+    pub fn embedded(mut self) -> Self {
+        self.embedded = true;
         self
     }
 
-    /// Set the top safe area inset in logical pixels.
-    ///
-    /// This adds a spacer above the top bar to account for the device's
-    /// status bar, notch, or dynamic island.
-    pub fn safe_area_top(mut self, px: f32) -> Self {
-        self.safe_area_top = px;
-        self
-    }
-
-    /// Set the bottom safe area inset in logical pixels.
-    ///
-    /// This adds a spacer below the bottom bar to account for the device's
-    /// home indicator or gesture bar.
-    pub fn safe_area_bottom(mut self, px_val: f32) -> Self {
-        self.safe_area_bottom = px_val;
+    #[cfg(test)]
+    fn insets(mut self, insets: WindowInsets) -> Self {
+        self.insets = Some(insets);
         self
     }
 }
 
-impl IntoElement for Scaffold {
-    type Element = <gpui::Div as IntoElement>::Element;
-
-    #[expect(clippy::excessive_nesting, clippy::too_many_lines, reason = "baseline")]
-    fn into_element(self) -> Self::Element {
-        let bg = self.theme.surface;
-        let safe_bg = self.theme.surface_container;
-
-        let mut root = div().flex().flex_col().size_full().bg(rgb(bg));
-
-        // ── Top safe area spacer ─────────────────────────────────────
-        if self.safe_area_top > 0.0 {
-            root = root.child(div().w_full().h(px(self.safe_area_top)).bg(rgb(safe_bg)));
-        }
-
-        // ── Top app bar ──────────────────────────────────────────────
-        if let Some(top_bar) = self.top_bar {
-            root = root.child(top_bar);
-        }
-
-        // ── Banner (below top bar, above body) ───────────────────────
-        if let Some(banner) = self.banner {
-            root = root.child(banner);
-        }
-
-        // ── Body content area (flex-1, optionally scrollable) ────────
-        {
-            let body_content = self.body.unwrap_or_else(|| div().into_any_element());
-            let has_fab = self.fab.is_some();
-
-            if self.body_scrollable {
-                // Wrap in a scrollable container with relative positioning
-                // so we can layer the FAB on top.
-                let mut body_wrapper = div()
-                    .id("scaffold-body")
-                    .flex_1()
-                    .overflow_y_scroll()
-                    .relative();
-
-                body_wrapper = body_wrapper.child(body_content);
-
-                // ── FAB (overlaid in bottom-right of body area) ──────
-                if let Some(fab) = self.fab {
-                    body_wrapper = body_wrapper
-                        .child(div().absolute().bottom(px(16.0)).right(px(16.0)).child(fab));
-                }
-
-                // ── Snackbar (overlaid above bottom of body area) ────
-                if let Some(snack) = self.snackbar_element {
-                    body_wrapper = body_wrapper.child(
-                        div()
-                            .absolute()
-                            .bottom(px(if has_fab { 80.0 } else { 16.0 }))
-                            .left(px(16.0))
-                            .right(px(16.0))
-                            .child(snack),
-                    );
-                }
-
-                root = root.child(body_wrapper);
-            } else {
-                // Non-scrollable: use a simple flex-1 container
-                let mut body_wrapper = div().id("scaffold-body-ns").flex_1().relative();
-                body_wrapper = body_wrapper.child(body_content);
-
-                if let Some(fab) = self.fab {
-                    body_wrapper = body_wrapper
-                        .child(div().absolute().bottom(px(16.0)).right(px(16.0)).child(fab));
-                }
-
-                if let Some(snack) = self.snackbar_element {
-                    body_wrapper = body_wrapper.child(
-                        div()
-                            .absolute()
-                            .bottom(px(80.0))
-                            .left(px(16.0))
-                            .right(px(16.0))
-                            .child(snack),
-                    );
-                }
-
-                root = root.child(body_wrapper);
-            }
-        }
-
-        // ── Bottom bar ───────────────────────────────────────────────
-        if let Some(bottom_bar) = self.bottom_bar {
-            root = root.child(bottom_bar);
-        }
-
-        // ── Bottom safe area spacer ──────────────────────────────────
-        if self.safe_area_bottom > 0.0 {
-            root = root.child(div().w_full().h(px(self.safe_area_bottom)).bg(rgb(safe_bg)));
-        }
-
-        // ── Drawer overlay ───────────────────────────────────────────
-        if let Some(drawer_el) = self.drawer {
-            root = root.child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .size_full()
-                    // Scrim overlay
-                    .child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .size_full()
-                            .bg(gpui::hsla(0.0, 0.0, 0.0, 0.32)),
-                    )
-                    // Drawer content
-                    .child(drawer_el),
+impl RenderOnce for Scaffold {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let insets = window.insets();
+        #[cfg(test)]
+        let insets = self.insets.unwrap_or(insets);
+        let insets = if self.embedded {
+            WindowInsets::default()
+        } else {
+            insets
+        };
+        let clear = insets.safe_area;
+        let body = div()
+            .id((self.id.clone(), "body"))
+            .debug_selector(|| "scaffold-body".into())
+            .role(Role::Main)
+            .aria_label(self.label)
+            .size_full()
+            .flex()
+            .flex_col()
+            .when(self.scrolls, |body| body.overflow_y_scroll())
+            .children(self.body);
+        let floating = div()
+            .absolute()
+            .left(px(FLOAT))
+            .right(px(FLOAT))
+            .bottom(px(FLOAT))
+            .flex()
+            .flex_col()
+            .gap(px(FLOAT))
+            .children(self.snackbar)
+            .children(
+                self.floating
+                    .map(|floating| div().flex().justify_end().child(floating)),
             );
-        }
+        let selector = self.id.clone();
 
-        root.into_element()
+        div()
+            .id(self.id)
+            .debug_selector(move || selector.to_string())
+            .flex()
+            .flex_col()
+            .size_full()
+            .bg(colors.surface)
+            .text_color(colors.on_surface)
+            .pt(clear.top)
+            .pl(clear.left)
+            .pr(clear.right)
+            .pb(clear.bottom.max(insets.ime.bottom))
+            .children(self.top_bar)
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .child(body)
+                    .child(floating),
+            )
+            .children(self.bottom_bar)
     }
 }
+
+#[cfg(test)]
+mod tests;

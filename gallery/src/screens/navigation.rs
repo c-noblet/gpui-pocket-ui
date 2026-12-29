@@ -99,9 +99,14 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
         .child(section_label("Scaffold", theme))
         .child(
             div().h(px(240.0)).child(
-                Scaffold::new(theme)
+                Scaffold::new("scaffold", "Example screen")
+                    .embedded()
                     .top_bar(TopAppBar::new("scaffold-bar", "Scaffold"))
-                    .body(div().p_4().child("Body")),
+                    .body(div().p_4().child("Body"))
+                    .floating(
+                        Button::icon("scaffold-add", Icon::new(CHECK, "Add"))
+                            .variant(Variant::Tonal),
+                    ),
             ),
         )
 }
