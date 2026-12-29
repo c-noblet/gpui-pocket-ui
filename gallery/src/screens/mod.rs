@@ -103,7 +103,7 @@ impl Screen {
             Screen::Shared => "Shared",
             Screen::Glass => "Glass",
             Screen::Form => "Form",
-            Screen::Fields => "Text fields",
+            Screen::Fields => "Text fields and search",
         }
     }
 

@@ -60,7 +60,7 @@
 //! | [`radio`] | Radio, RadioGroup |
 //! | [`switch`] | Switch |
 //! | [`slider`] | Slider, RangeSlider |
-//! | [`text_field`] | TextField |
+//! | [`text_field`] | TextField, search bar |
 //!
 //! ### Containers & Content
 //!
@@ -134,7 +134,6 @@ pub mod dialog;
 pub mod full_screen_dialog;
 pub mod menu;
 pub mod progress_indicator;
-pub mod search_bar;
 pub mod search_view;
 pub mod simple_dialog;
 
@@ -213,7 +212,6 @@ pub use dialog::Dialog;
 pub use full_screen_dialog::FullScreenDialog;
 pub use menu::{Menu, MenuAnchor};
 pub use progress_indicator::{CircularProgressIndicator, LinearProgressIndicator};
-pub use search_bar::SearchBar;
 pub use search_view::SearchView;
 pub use simple_dialog::SimpleDialog;
 pub use snackbar::snackbar;

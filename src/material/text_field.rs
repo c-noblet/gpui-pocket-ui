@@ -1,24 +1,28 @@
-//! Material 3 text field: one line, several lines or a secret, filled or outlined. It is an
-//! entity, because the keyboard, the selection and a long press need one.
+//! Material 3 text field: one line, several lines or a secret, filled or outlined, and the
+//! search bar. It is an entity, because the keyboard, the selection and a long press need one.
 //!
 //! ```rust,ignore
 //! let name = cx.new(|cx| TextField::new("name", "Name", cx).supporting("As on your card"));
-//! cx.subscribe(&name, |this, field, event: &TextFieldEvent, cx| match event {
-//!     TextFieldEvent::Changed => this.check(field.read(cx).text(), cx),
+//! let search = cx.new(|cx| TextField::search_bar("search", "Search", cx));
+//! cx.subscribe(&search, |this, field, event: &TextFieldEvent, cx| match event {
+//!     TextFieldEvent::Changed => this.filter(field.read(cx).text(), cx),
 //!     TextFieldEvent::Submitted => {}
 //! })
 //! .detach();
 //! ```
 //!
-//! Give the field a parent with a width: it takes all of it.
+//! Give the search bar or the field a parent with a width: it takes all of it.
 //!
 //! <https://m3.material.io/components/text-fields/specs>
+//! <https://m3.material.io/components/search/specs>
 //!
 //! The numbers come from the source of androidx.compose.material3 (Apache-2.0): the tokens
-//! [`FilledTextFieldTokens`], [`OutlinedTextFieldTokens`] and [`TextFieldDefaults`].
+//! [`FilledTextFieldTokens`], [`OutlinedTextFieldTokens`], [`SearchBarTokens`] and
+//! [`TextFieldDefaults`].
 //!
 //! [`FilledTextFieldTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledTextFieldTokens.kt
 //! [`OutlinedTextFieldTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/OutlinedTextFieldTokens.kt
+//! [`SearchBarTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/SearchBarTokens.kt
 //! [`TextFieldDefaults`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/TextFieldDefaults.kt
 //!
 //! Nothing here logs, and a secret is drawn as marks: it reaches neither the accessibility
@@ -44,7 +48,7 @@ use gpui::{
 };
 pub use gpui_pocket::KeyboardType;
 
-use crate::icon::Icon;
+use crate::icon::{self, Icon};
 use crate::pressable::OnClick;
 
 use gestures::{Drag, Handle};
@@ -73,6 +77,8 @@ pub enum Variant {
     Filled,
     /// An outlined box, the label above.
     Outlined,
+    /// The search bar: a pill that shows the label while empty.
+    Search,
 }
 
 /// What the app hears from a field.
@@ -114,7 +120,7 @@ struct Trailing {
     on_click: OnClick,
 }
 
-/// A text field. Make one with `cx.new`.
+/// A text field or a search bar. Make one with `cx.new`.
 pub struct TextField {
     id: ElementId,
     label: SharedString,
@@ -196,6 +202,17 @@ impl TextField {
         }
     }
 
+    /// The search bar, with a magnifying glass. `label` is shown while it is empty.
+    pub fn search_bar(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::new(id, label, cx)
+            .variant(Variant::Search)
+            .leading_icon(icon::SEARCH)
+    }
+
     /// What it takes; one line by default.
     pub fn kind(mut self, kind: Kind) -> Self {
         let text = self.editor.text().to_owned();
@@ -217,7 +234,7 @@ impl TextField {
         self
     }
 
-    /// Shown while the field is empty.
+    /// Shown while the field is empty. A search bar shows its label instead.
     pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
         self.placeholder = Some(placeholder.into());
         self
@@ -331,9 +348,10 @@ impl TextField {
     }
 
     fn configure_keyboard(&mut self) {
-        let action = match self.kind {
-            Kind::Line | Kind::Secret => TextInputAction::Done,
-            Kind::Multiline => TextInputAction::Enter,
+        let action = match (self.variant, self.kind) {
+            (Variant::Search, _) => TextInputAction::Search,
+            (_, Kind::Line | Kind::Secret) => TextInputAction::Done,
+            (_, Kind::Multiline) => TextInputAction::Enter,
         };
         keyboard::configure(self.keyboard, self.is_secret(), action);
         self.configured = true;

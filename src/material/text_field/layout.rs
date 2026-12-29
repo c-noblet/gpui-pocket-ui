@@ -11,7 +11,7 @@ use gpui::{
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::gestures::listen;
-use super::{Kind, TextField};
+use super::{Kind, TextField, Variant};
 
 /// Visible lines of a multi-line field before it scrolls.
 const MAX_LINES: u16 = 5;
@@ -189,6 +189,15 @@ impl TextField {
         self.scroll.y = self.scroll.y.clamp(px(0.0), limit.y);
     }
 
+    /// What shows while the field is empty.
+    fn hint(&self) -> SharedString {
+        if self.variant == Variant::Search {
+            self.label.clone()
+        } else {
+            self.placeholder.clone().unwrap_or_default()
+        }
+    }
+
     /// One run for the text, three when the keyboard underlines a composition.
     fn runs(&self, text: &str, font: Font, ink: Ink) -> Vec<TextRun> {
         let empty = self.editor.text().is_empty();
@@ -228,7 +237,7 @@ impl TextField {
     fn shape(&self, width: Pixels, font: Font, ink: Ink, window: &mut Window) -> Shaped {
         let empty = self.editor.text().is_empty();
         let text: SharedString = if empty {
-            self.placeholder.clone().unwrap_or_default()
+            self.hint()
         } else {
             self.drawn().into()
         };

@@ -15,12 +15,14 @@ use crate::material::button::Button;
 use crate::pressable::TARGET;
 use crate::theme::{Colors, Theme};
 
-/// Smallest height of the box (`TextFieldDefaults.MinHeight`).
+/// Smallest height of the box (`TextFieldDefaults.MinHeight`, `SearchBarTokens.ContainerHeight`).
 const HEIGHT: f32 = 56.0;
 /// Room beside and above the text (`TextFieldPadding`).
 const PADDING: f32 = 16.0;
 /// Room between an icon's 48 dp box and the text: 16 dp less the 12 dp around a 24 dp icon.
 const ICON_GAP: f32 = 4.0;
+/// Room before an icon in the search bar, whose icons sit 16 dp from the edge.
+const SEARCH_INSET: f32 = 4.0;
 /// Corner of the filled and outlined boxes (`CornerExtraSmall`).
 const RADIUS: f32 = 4.0;
 /// Room between the box and the label above it or the line below it.
@@ -52,6 +54,8 @@ impl Paint {
     fn new(variant: Variant, focused: bool, error: bool, c: &Colors) -> Self {
         let line = match variant {
             _ if error => c.error,
+            Variant::Search if focused => c.secondary,
+            Variant::Search => gpui::transparent_black(),
             _ if focused => c.primary,
             Variant::Filled => c.on_surface_variant,
             Variant::Outlined => c.outline,
@@ -61,16 +65,21 @@ impl Paint {
             fill: match variant {
                 Variant::Filled => Some(c.surface_container_highest),
                 Variant::Outlined => None,
+                Variant::Search => Some(c.surface_container_high),
             },
             line,
-            thick: focused,
+            thick: focused || variant == Variant::Search,
             label: if focused || error {
                 accent
             } else {
                 c.on_surface_variant
             },
             supporting: if error { c.error } else { c.on_surface_variant },
-            icon: c.on_surface_variant,
+            icon: if variant == Variant::Search {
+                c.on_surface
+            } else {
+                c.on_surface_variant
+            },
             ink: Ink {
                 text: c.on_surface,
                 placeholder: c.on_surface_variant,
@@ -86,6 +95,7 @@ impl Paint {
             line: match variant {
                 Variant::Filled => content,
                 Variant::Outlined => c.on_surface.opacity(DISABLED_OUTLINE),
+                Variant::Search => gpui::transparent_black(),
             },
             thick: false,
             label: content,
@@ -131,6 +141,7 @@ fn edge(variant: Variant, paint: Paint) -> Div {
                 edge.border_1()
             }
         }
+        Variant::Search => edge.inset_0().rounded_full().border_2(),
     }
 }
 
@@ -139,10 +150,11 @@ impl TextField {
     fn input(&self, ink: Ink, cx: &mut Context<Self>) -> Stateful<Div> {
         let entity = cx.entity();
         let selector = self.id.clone();
-        let role = match self.kind {
-            Kind::Line => Role::TextInput,
-            Kind::Multiline => Role::MultilineTextInput,
-            Kind::Secret => Role::PasswordInput,
+        let role = match (self.variant, self.kind) {
+            (Variant::Search, Kind::Line) => Role::SearchInput,
+            (_, Kind::Line) => Role::TextInput,
+            (_, Kind::Multiline) => Role::MultilineTextInput,
+            (_, Kind::Secret) => Role::PasswordInput,
         };
         let name = match &self.error {
             Some(error) => format!("{}, {error}", self.label).into(),
@@ -180,6 +192,8 @@ impl TextField {
 
     /// The box, with its icons; a touch anywhere in it but on the button reaches the text.
     fn boxed(&self, paint: Paint, input: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        let search = self.variant == Variant::Search;
+        let inset = if search { SEARCH_INSET } else { 0.0 };
         let boxed = div()
             .id("box")
             .relative()
@@ -193,9 +207,10 @@ impl TextField {
         let boxed = match self.variant {
             Variant::Filled => boxed.rounded_t(px(RADIUS)),
             Variant::Outlined => boxed.rounded(px(RADIUS)),
+            Variant::Search => boxed.rounded_full(),
         };
         let boxed = match &self.leading {
-            Some(path) => boxed.child(
+            Some(path) => boxed.pl(px(inset)).child(
                 div()
                     .flex_none()
                     .size(px(TARGET))
@@ -208,7 +223,7 @@ impl TextField {
         };
         let boxed = boxed.child(input);
         let boxed = match self.trailing_button() {
-            Some(button) => boxed.child(button),
+            Some(button) => boxed.pr(px(inset)).child(button),
             None => boxed.pr(px(PADDING)),
         };
         if self.disabled {
@@ -300,6 +315,8 @@ impl Render for TextField {
             paint = paint.disabled(self.variant, &colors);
         }
         let input = self.input(paint.ink, cx);
+        let label =
+            (self.variant != Variant::Search).then(|| small(self.label.clone(), paint.label));
         div()
             .id(self.id.clone())
             .w_full()
@@ -308,7 +325,7 @@ impl Render for TextField {
             .flex()
             .flex_col()
             .gap(px(OUTSIDE_GAP))
-            .child(small(self.label.clone(), paint.label))
+            .children(label)
             .child(self.boxed(paint, input, cx))
             .children(self.below(paint.supporting))
             .children(self.overlay(cx.entity()))

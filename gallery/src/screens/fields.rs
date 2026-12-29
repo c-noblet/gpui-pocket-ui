@@ -1,4 +1,4 @@
-//! Text fields.
+//! Text fields and the search bar.
 
 use gpui::{Context, Div, Entity, SharedString, div, prelude::*};
 use gpui_pocket_ui::icon::{self, Icon};
@@ -14,6 +14,7 @@ const USER_NAME_MIN: usize = 3;
 
 /// The fields of the page.
 pub(crate) struct State {
+    search: Entity<TextField>,
     plain: Vec<Entity<TextField>>,
     states: Vec<Entity<TextField>>,
     /// What was last submitted, never a secret.
@@ -23,11 +24,24 @@ pub(crate) struct State {
 impl State {
     pub(crate) fn new(cx: &mut Context<Router>) -> Self {
         Self {
+            search: search(cx),
             plain: plain(cx),
             states: states(cx),
             submitted: None,
         }
     }
+}
+
+fn search(cx: &mut Context<Router>) -> Entity<TextField> {
+    let search = cx.new(|cx| TextField::search_bar("field-search", "Search mail", cx));
+    cx.subscribe(&search, |router, field, event, cx| {
+        if *event == TextFieldEvent::Submitted {
+            router.fields.submitted = Some(field.read(cx).text().to_owned().into());
+            cx.notify();
+        }
+    })
+    .detach();
+    search
 }
 
 /// The kinds and looks of a field.
@@ -105,6 +119,8 @@ pub(crate) fn render(state: &State, theme: MaterialTheme) -> Div {
         .as_ref()
         .map(|name| div().child(SharedString::from(format!("Submitted: {name}"))));
     column()
+        .child(section_label("Search bar", theme))
+        .child(state.search.clone())
         .child(section_label("Kinds and looks", theme))
         .children(state.plain.clone())
         .children(submitted)

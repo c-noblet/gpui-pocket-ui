@@ -906,6 +906,34 @@ fn an_error_is_part_of_the_name_and_shown_under_the_field(cx: &mut TestAppContex
     assert_eq!(node(&nodes, "Too short")["role"], "Label");
 }
 
+#[gpui::test]
+fn a_search_bar_is_searched_from_the_keyboard(cx: &mut TestAppContext) {
+    let submits = Count::default();
+    let seen = submits.clone();
+    let (_, cx) = open(cx, |_, cx| {
+        let field = cx.new(|cx| TextField::search_bar("search", "Search mail", cx));
+        cx.subscribe(&field, move |_: &mut Scrolled, _, event, _| {
+            if *event == TextFieldEvent::Submitted {
+                submits.add();
+            }
+        })
+        .detach();
+        Scrolled(field)
+    });
+
+    tap(cx, "search");
+    cx.simulate_input("cap");
+    press(cx, "enter");
+
+    assert_eq!(seen.get(), 1);
+    assert_eq!(probe::asked(), asked(false, TextInputAction::Search));
+    let bar = node(&tree(cx), "Search mail");
+    assert_eq!(
+        (bar["role"].as_str(), bar["value"].as_str()),
+        (Some("SearchInput"), Some("cap"))
+    );
+}
+
 /// One field in a narrow box.
 struct Narrow(Entity<TextField>);
 
@@ -943,6 +971,11 @@ fn a_filled_field_grows_with_the_text_size(cx: &mut TestAppContext) {
 #[gpui::test]
 fn an_outlined_field_grows_with_the_text_size(cx: &mut TestAppContext) {
     grows(cx, Variant::Outlined);
+}
+
+#[gpui::test]
+fn a_search_bar_grows_with_the_text_size(cx: &mut TestAppContext) {
+    grows(cx, Variant::Search);
 }
 
 /// A field in a dialog.
