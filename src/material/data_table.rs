@@ -24,10 +24,10 @@
 
 use std::rc::Rc;
 
-use gpui::accesskit::{Action, Role};
+use gpui::accesskit::Role;
 use gpui::{
-    App, Div, ElementId, FontWeight, KeyDownEvent, ScrollHandle, SharedString, Stateful, Window,
-    div, point, prelude::*, px, rems, transparent_black,
+    App, Div, ElementId, FontWeight, ScrollHandle, SharedString, Stateful, Window, div, prelude::*,
+    px, rems, transparent_black,
 };
 
 use super::pan;
@@ -289,35 +289,6 @@ fn body_row(
         .children(cells)
 }
 
-/// Scroll sideways by a part of the width: -1 to the start, 1 to the end.
-fn scroll(handle: &ScrollHandle, towards: f32, window: &mut Window) {
-    let step = handle.bounds().size.width * (PAGE * towards);
-    let offset = handle.offset();
-    let x = (offset.x - step).max(-handle.max_offset().x).min(px(0.0));
-    handle.set_offset(point(x, offset.y));
-    window.refresh();
-}
-
-fn keys(element: Stateful<Div>, handle: &ScrollHandle) -> Stateful<Div> {
-    let (key, left, right) = (handle.clone(), handle.clone(), handle.clone());
-    element
-        .on_key_down(move |event: &KeyDownEvent, window, cx| {
-            let towards = match event.keystroke.key.as_str() {
-                "left" => -1.0,
-                "right" => 1.0,
-                _ => return,
-            };
-            cx.stop_propagation();
-            scroll(&key, towards, window);
-        })
-        .on_a11y_action(Action::ScrollLeft, move |_, window, _| {
-            scroll(&left, -1.0, window);
-        })
-        .on_a11y_action(Action::ScrollRight, move |_, window, _| {
-            scroll(&right, 1.0, window);
-        })
-}
-
 impl RenderOnce for DataTable {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
@@ -366,7 +337,8 @@ impl RenderOnce for DataTable {
             .w_full()
             .min_w_0()
             .child(scrolled);
-        pan::hold(keys(table, &handle))
+        let step = handle.bounds().size.width * PAGE;
+        pan::hold(pan::scroll_keys(table, &handle, step))
     }
 }
 

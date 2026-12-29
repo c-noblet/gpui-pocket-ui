@@ -9,8 +9,10 @@
 
 use std::rc::Rc;
 
+use gpui::accesskit::Action;
 use gpui::{
-    App, Entity, Pixels, Point, ScrollEvent, ScrollSource, TouchPhase, Window, prelude::*, px,
+    App, Div, Entity, KeyDownEvent, Pixels, Point, ScrollEvent, ScrollHandle, ScrollSource,
+    Stateful, TouchPhase, Window, point, prelude::*, px,
 };
 
 /// What a sideways pan is doing: how far it is from where it started.
@@ -85,6 +87,40 @@ pub(crate) fn hold<E: InteractiveElement>(element: E) -> E {
             cx.stop_propagation();
         }
     })
+}
+
+/// Scroll `handle` sideways by `by`: less than zero goes towards the start.
+fn scroll(handle: &ScrollHandle, by: Pixels, window: &mut Window) {
+    let offset = handle.offset();
+    let x = (offset.x - by).max(-handle.max_offset().x).min(px(0.0));
+    handle.set_offset(point(x, offset.y));
+    window.refresh();
+}
+
+/// The left and right arrows, and the scroll actions of a screen reader, move what `handle`
+/// scrolls by `step`. `element` is to take the focus.
+pub(crate) fn scroll_keys(
+    element: Stateful<Div>,
+    handle: &ScrollHandle,
+    step: Pixels,
+) -> Stateful<Div> {
+    let (key, left, right) = (handle.clone(), handle.clone(), handle.clone());
+    element
+        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+            let by = match event.keystroke.key.as_str() {
+                "left" => -step,
+                "right" => step,
+                _ => return,
+            };
+            cx.stop_propagation();
+            scroll(&key, by, window);
+        })
+        .on_a11y_action(Action::ScrollLeft, move |_, window, _| {
+            scroll(&left, -step, window);
+        })
+        .on_a11y_action(Action::ScrollRight, move |_, window, _| {
+            scroll(&right, step, window);
+        })
 }
 
 /// Follow sideways pans of a finger that starts on `element`. `track` keeps the pan
