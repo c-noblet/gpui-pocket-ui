@@ -117,6 +117,18 @@ fn a_tap_on_the_track_jumps_and_a_swipe_scrolls(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_vertical_swipe_from_the_handle_scrolls(cx: &mut TestAppContext) {
+    let (page, cx) = page(cx);
+    let handle = cx.debug_bounds("volume").unwrap().center();
+
+    swipe(cx, handle, px(-100.0));
+
+    assert_eq!(value(&page, cx), 50.0);
+    let scrolled = page.read_with(cx, |page, _| page.scroll.offset().y);
+    assert!(scrolled < px(0.0), "{scrolled:?}");
+}
+
+#[gpui::test]
 fn the_ends_of_a_range_do_not_cross(cx: &mut TestAppContext) {
     let (page, cx) = page(cx);
     let start = cx.debug_bounds("price-start").unwrap().center();
@@ -245,10 +257,13 @@ fn the_value_is_labelled_while_it_is_dragged_or_moved_by_keys(cx: &mut TestAppCo
     assert!(cx.debug_bounds("slider-value").is_none());
     let handle = cx.debug_bounds("volume").unwrap().center();
 
+    // A finger that rests on the handle may still scroll the page.
+    let along = handle + point(px(40.0), px(0.0));
     touch(cx, TouchPhase::Started, handle);
+    touch(cx, TouchPhase::Moved, along);
     cx.run_until_parked();
     assert!(cx.debug_bounds("slider-value").is_some());
-    touch(cx, TouchPhase::Ended, handle);
+    touch(cx, TouchPhase::Ended, along);
     cx.run_until_parked();
     assert!(cx.debug_bounds("slider-value").is_none());
 

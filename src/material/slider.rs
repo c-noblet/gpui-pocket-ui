@@ -11,10 +11,9 @@
 //! RangeSlider::new("price", "Lowest price", "Highest price").values(self.low, self.high);
 //! ```
 //!
-//! A tap on the track moves the handle there. A handle is dragged by its own
-//! 48 dp in any direction. Elsewhere on the track, a finger that sets off sideways
-//! takes the nearest handle with it, and one that sets off up or down scrolls the
-//! page: gpui locks a swipe to the axis it starts along. Arrows, home and end move a
+//! A tap on the track moves the handle there. A finger that sets
+//! off sideways, from a handle or elsewhere on the track, takes the nearest handle with
+//! it, and one that sets off up or down scrolls the page: gpui locks a swipe to the axis it starts along. Arrows, home and end move a
 //! focused handle, and a screen reader moves it with its scroll gestures.
 //!
 //! `ticks` marks each step, and `value_label` shows the value in the app's words over
@@ -30,8 +29,8 @@ use gpui::accesskit::{Action, Orientation, Role};
 use gpui::{
     App, Bounds, DispatchPhase, Div, ElementId, Entity, FocusHandle, FontWeight, Hitbox,
     HitboxBehavior, Hsla, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    Pixels, Point, ScrollEvent, SharedString, Stateful, TouchDragEvent, TouchPhase, Window, canvas,
-    div, fill, point, prelude::*, px, rems, size, transparent_black,
+    Pixels, Point, ScrollEvent, SharedString, Stateful, Window, canvas, div, fill, point,
+    prelude::*, px, rems, size, transparent_black,
 };
 
 use crate::a11y::{Flag, flag};
@@ -267,12 +266,12 @@ impl Gesture {
     }
 
     fn listen(self, hitbox: Hitbox, window: &mut Window) {
-        self.clone().on_finger(hitbox.clone(), window);
         self.clone().on_swipe(hitbox.clone(), window);
         self.on_mouse(hitbox, window);
     }
 
-    /// A finger that set off sideways away from the handles.
+    /// A finger that set off sideways, from a handle or anywhere on the track. One that
+    /// sets off up or down scrolls the page.
     #[expect(clippy::arithmetic_side_effects, reason = "lengths in floats")]
     fn on_swipe(self, area: Hitbox, window: &mut Window) {
         window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
@@ -289,35 +288,18 @@ impl Gesture {
             };
             cx.stop_propagation();
             if step.first {
-                let (handle, _) = self.nearest(area.bounds, step.from);
-                let middle = self.scale.middle(area.bounds, self.values, handle);
-                self.start(handle, px(middle), self.values.get(handle), cx);
+                let (handle, on_handle) = self.nearest(area.bounds, step.from);
+                // Away from the handle, it comes under the finger.
+                let grabbed = if on_handle {
+                    step.from.x
+                } else {
+                    px(self.scale.middle(area.bounds, self.values, handle))
+                };
+                self.start(handle, grabbed, self.values.get(handle), cx);
             }
             self.move_to(step.from.x + step.by, area.bounds, window, cx);
             if step.last {
                 self.end(cx);
-            }
-        });
-    }
-
-    fn on_finger(self, area: Hitbox, window: &mut Window) {
-        window.on_mouse_event(move |event: &TouchDragEvent, phase, window, cx| {
-            if phase != DispatchPhase::Bubble {
-                return;
-            }
-            match event.phase {
-                // Only a finger on a handle keeps the page from scrolling.
-                TouchPhase::Started if area.is_hovered(window) => {
-                    let (handle, on_handle) = self.nearest(area.bounds, event.start_position);
-                    if on_handle {
-                        window.prevent_default();
-                        let from = self.values.get(handle);
-                        self.start(handle, event.start_position.x, from, cx);
-                    }
-                }
-                TouchPhase::Started => {}
-                TouchPhase::Moved => self.move_to(event.position.x, area.bounds, window, cx),
-                TouchPhase::Ended | TouchPhase::Cancelled => self.end(cx),
             }
         });
     }
