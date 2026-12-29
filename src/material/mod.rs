@@ -51,6 +51,7 @@
 //! | [`reorder_list`] | ReorderList |
 //! | [`data_table`] | DataTable |
 //! | [`carousel`] | Carousel |
+//! | [`pager`] | Pager with dots |
 //! | [`empty_state`], [`picture`] | EmptyState; Picture, an image and its states |
 //! | [`long_list`] | LongList, built on demand, with pull to refresh |
 //! | [`expansion_tile`] | ExpansionTile |
@@ -80,6 +81,7 @@ mod destination;
 pub mod navigation_bar;
 pub mod navigation_drawer;
 pub mod navigation_rail;
+pub mod pager;
 mod pan;
 pub mod tab_bar;
 
@@ -156,6 +158,7 @@ pub use destination::Destination;
 pub use navigation_bar::NavigationBar;
 pub use navigation_drawer::{DrawerItem, NavigationDrawer};
 pub use navigation_rail::NavigationRail;
+pub use pager::Pager;
 pub use tab_bar::{Tab, TabBar, TabBarVariant};
 
 // ═══════════════════════════════════════════════════════════════════════════════

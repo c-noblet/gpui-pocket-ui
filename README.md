@@ -36,6 +36,7 @@ missing roles and labels, fixed colours and API changes.
 | Empty and error state | `material` | Draft |
 | Image with loading and error states | `material` | Draft |
 | Carousel | `material` | Draft |
+| Pager with dots | `material` | Draft |
 | Divider, tooltip, badge, avatar, skeleton, stat card | `material` | Draft |
 | Scaffold | `material` | Draft |
 | Dialogs: basic, full screen, simple | `material` | Draft |

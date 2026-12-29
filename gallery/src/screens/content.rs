@@ -5,7 +5,7 @@ use std::sync::Arc;
 use gpui::{App, Context, Div, Image, ImageFormat, ImageSource, Window, div, prelude::*};
 use gpui_pocket_ui::icon::{CLOSE, SEARCH};
 use gpui_pocket_ui::material::{
-    Button, Card, Carousel, CarouselItem, Column, DataTable, EmptyState, Picture, SortOrder,
+    Button, Card, Carousel, CarouselItem, Column, DataTable, EmptyState, Pager, Picture, SortOrder,
     Variant,
 };
 
@@ -15,6 +15,8 @@ use crate::common::{column, section_label};
 /// What the page changes.
 #[derive(Default)]
 pub(crate) struct State {
+    /// The page of the pager.
+    page: usize,
     /// Whether the banner was dismissed.
     dismissed: bool,
     /// The column the table is sorted by, and whether from the largest.
@@ -122,6 +124,26 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
         .child(images(column().p_0()))
         .child(section_label("Carousel"))
         .child(carousel())
+        .child(section_label("Pager"))
+        .child(pager(router, cx))
+}
+
+fn pager(router: &Router, cx: &mut Context<Router>) -> Pager {
+    ["Plan a trip", "Share it", "Keep it offline"]
+        .into_iter()
+        .fold(
+            Pager::new("welcome", "Welcome").current(router.content.page),
+            |pager, title| {
+                pager.page(
+                    title,
+                    EmptyState::new(title, title).body("Swipe, or press a dot."),
+                )
+            },
+        )
+        .on_change(cx.listener(|this, &page, _, cx| {
+            this.content.page = page;
+            cx.notify();
+        }))
 }
 
 fn carousel() -> Carousel {
