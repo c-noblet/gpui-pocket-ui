@@ -181,11 +181,7 @@ fn places<'a>(state: &'a State, cx: &mut Context<Router>) -> BottomSheet<'a> {
             }),
         );
     (1..=12).fold(sheet, |sheet, place| {
-        sheet.child(
-            gpui::div()
-                .py_3()
-                .child(format!("Place number {place}")),
-        )
+        sheet.child(gpui::div().py_3().child(format!("Place number {place}")))
     })
 }
 
