@@ -47,6 +47,7 @@
 //! |--------|-------------|
 //! | [`card`] | Card: filled, elevated, outlined |
 //! | [`list_tile`] | ListTile |
+//! | [`swipe_row`] | SwipeRow: actions behind a row |
 //! | [`long_list`] | LongList, built on demand, with pull to refresh |
 //! | [`expansion_tile`] | ExpansionTile |
 //! | [`chip`] | Chip variants |
@@ -75,6 +76,7 @@ mod destination;
 pub mod navigation_bar;
 pub mod navigation_drawer;
 pub mod navigation_rail;
+mod pan;
 pub mod tab_bar;
 
 // ── Buttons & actions ────────────────────────────────────────────────────────
@@ -123,6 +125,7 @@ pub mod markdown;
 pub mod ruby;
 pub mod segmented;
 pub mod skeleton;
+pub mod swipe_row;
 pub mod tooltip;
 
 pub mod bottom_sheet;
@@ -179,6 +182,7 @@ pub use markdown::Markdown;
 pub use ruby::Ruby;
 pub use segmented::SegmentedButton;
 pub use skeleton::{Bone, Skeleton};
+pub use swipe_row::{SwipeAction, SwipeRow};
 pub use tooltip::{RichTooltip, Tooltip};
 
 // ═══════════════════════════════════════════════════════════════════════════════

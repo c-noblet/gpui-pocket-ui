@@ -23,6 +23,7 @@ pub mod menus;
 pub mod navigation;
 pub mod overlays;
 pub mod readings;
+pub mod rows;
 pub mod selection;
 pub mod shared;
 pub mod tooltips;
@@ -89,10 +90,11 @@ pub enum Screen {
     Formulas,
     Diagrams,
     LongList,
+    Rows,
 }
 
 impl Screen {
-    const PAGES: [Screen; 19] = [
+    const PAGES: [Screen; 20] = [
         Screen::Buttons,
         Screen::Chips,
         Screen::Selection,
@@ -112,6 +114,7 @@ impl Screen {
         Screen::Formulas,
         Screen::Diagrams,
         Screen::LongList,
+        Screen::Rows,
     ];
 
     /// Title shown in the app bar and on the index.
@@ -137,6 +140,7 @@ impl Screen {
             Screen::Formulas => "Formulas",
             Screen::Diagrams => "Diagrams",
             Screen::LongList => "Long list",
+            Screen::Rows => "Rows",
         }
     }
 
@@ -163,6 +167,7 @@ impl Screen {
             Screen::Formulas => "formulas",
             Screen::Diagrams => "diagrams",
             Screen::LongList => "long-list",
+            Screen::Rows => "rows",
         }
     }
 
@@ -206,6 +211,7 @@ pub struct Router {
     pub(crate) lists: lists::State,
     pub(crate) navigation: navigation::State,
     long_list: long_list::State,
+    rows: rows::State,
     lesson: Entity<Markdown>,
     readings: Entity<Markdown>,
     formulas: Entity<Markdown>,
@@ -234,6 +240,7 @@ impl Router {
             lists: lists::State::default(),
             navigation: navigation::State::default(),
             long_list: long_list::State::new(),
+            rows: rows::State::default(),
             lesson: cx.new(|cx| Markdown::new("lesson", cx).with_text(markdown::LESSON)),
             readings: cx.new(|cx| Markdown::new("readings", cx).with_text(readings::LESSON)),
             formulas: cx.new(|cx| Markdown::new("formulas", cx).with_text(formulas::LESSON)),
@@ -335,6 +342,7 @@ impl Router {
             Screen::Formulas => formulas::render(&self.formulas).into_any_element(),
             Screen::Diagrams => diagrams::render(&self.diagrams).into_any_element(),
             Screen::LongList => long_list::render(self, cx).into_any_element(),
+            Screen::Rows => rows::render(self, cx).into_any_element(),
         }
     }
 
