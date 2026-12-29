@@ -80,6 +80,12 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
                 .disabled(true),
         )
         .child(Checkbox::new("cb-hidden", "Label for screen readers only").label_hidden())
+        .child(Checkbox::new("cb-error", "I accept the terms").error("required"))
+        .child(
+            Checkbox::new("cb-error-on", "Checked, too late")
+                .checked(true)
+                .error("the offer has ended"),
+        )
         .child(section_label("Radio"))
         .child(
             RadioGroup::new("plan", "Plan")

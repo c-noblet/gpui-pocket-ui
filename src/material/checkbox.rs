@@ -69,6 +69,13 @@ impl Checkbox {
         self
     }
 
+    /// Draw it in the error colours. `message` says what is wrong: a screen reader hears
+    /// it after the label, and the app shows it where it shows its other errors.
+    pub fn error(mut self, message: impl Into<SharedString>) -> Self {
+        self.toggle.error = Some(message.into());
+        self
+    }
+
     toggle_methods!();
 }
 
@@ -77,15 +84,23 @@ impl RenderOnce for Checkbox {
         let colors = Theme::colors(window, cx);
         let disabled = self.toggle.disabled;
         let off = self.state == CheckState::Unchecked;
+        let failed = self.toggle.error.is_some();
         let (fill, mark) = if disabled {
             (colors.on_surface.opacity(DISABLED_CONTENT), colors.surface)
+        } else if failed {
+            (colors.error, colors.on_error)
         } else {
             (colors.primary, colors.on_primary)
         };
-        let outline = if disabled {
+        let outline = if disabled || failed {
             fill
         } else {
             colors.on_surface_variant
+        };
+        let layer = if failed {
+            colors.error
+        } else {
+            colors.on_surface
         };
         let square = div()
             .flex()
@@ -110,7 +125,7 @@ impl RenderOnce for Checkbox {
             .items_center()
             .justify_center()
             .size(px(CONTAINER))
-            .when(!disabled, |area| area.child(state_layer(colors.on_surface)))
+            .when(!disabled, |area| area.child(state_layer(layer)))
             .child(square);
         let state = match self.state {
             CheckState::Unchecked => Toggled::False,
@@ -127,6 +142,7 @@ mod tests {
 
     use super::*;
     use crate::material::conformance::check;
+    use crate::test_support::{open, tree};
 
     #[gpui::test]
     fn follows_the_press_rules(cx: &mut TestAppContext) {
@@ -143,5 +159,19 @@ mod tests {
             },
         );
         assert_eq!(node["toggled"], "Mixed");
+    }
+
+    #[gpui::test]
+    fn an_error_is_spoken_after_the_label(cx: &mut TestAppContext) {
+        let (_, cx) = open(cx, |_, _| Refused);
+        crate::material::conformance::node(&tree(cx), "I agree, required");
+    }
+
+    struct Refused;
+
+    impl gpui::Render for Refused {
+        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            Checkbox::new("terms", "I agree").error("required")
+        }
     }
 }

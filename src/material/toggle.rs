@@ -21,6 +21,8 @@ pub(super) struct Toggle {
     pub(super) id: ElementId,
     pub(super) label: SharedString,
     pub(super) label_hidden: bool,
+    /// What is wrong with it, added to what a screen reader is given.
+    pub(super) error: Option<SharedString>,
     pub(super) disabled: bool,
     pub(super) on_click: Option<OnClick>,
 }
@@ -31,6 +33,7 @@ impl Toggle {
             id,
             label,
             label_hidden: false,
+            error: None,
             disabled: false,
             on_click: None,
         }
@@ -56,10 +59,14 @@ impl Toggle {
                 .line_height(rems(LABEL_LINE))
                 .child(self.label.clone())
         });
+        let spoken = match &self.error {
+            Some(error) => format!("{}, {error}", self.label).into(),
+            None => self.label,
+        };
         pressable(
             self.id,
             role,
-            self.label,
+            spoken,
             self.disabled,
             colors.primary,
             self.on_click,
