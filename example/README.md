@@ -1,3 +1,4 @@
+<!-- Modified by gpui-pocket (c-noblet/gpui-pocket). -->
 # iOS Swift container example
 
 The Swift-owned UIKit window embeds a GPUI chat view. `Message`, `Bubble`,
@@ -29,7 +30,7 @@ yet provide an independently destroyable, multi-instance embedding API.
 
 ---
 
-# Android Example App — GPUI Mobile
+# Android Example App — GPUI Pocket
 
 A multi-screen GPUI application with navigation, interactive touch input, and
 theming — rendered via `gpui_wgpu` (wgpu/Vulkan) and hosted inside a
@@ -53,10 +54,10 @@ cd gradle
 
 # 4. Install and run on a connected device
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n dev.gpui.mobile.example/android.app.NativeActivity
+adb shell am start -n io.github.c_noblet.gpui_pocket.example/android.app.NativeActivity
 
 # 5. Watch logs
-adb logcat -s gpui-mobile-example:V
+adb logcat -s gpui-pocket-example:V
 ```
 
 ## Architecture
@@ -69,7 +70,7 @@ The crate exports `ANativeActivity_onCreate` automatically and calls the
 user-defined `android_main(app: AndroidApp)` function on a dedicated native thread.
 
 ```
-Android OS loads libgpui_mobile_example.so via NativeActivity
+Android OS loads libgpui_pocket_example.so via NativeActivity
   │
   └─ ANativeActivity_onCreate()           (android-activity crate)
        └─ android_main(app)               (main.rs — YOUR CODE)
@@ -175,7 +176,7 @@ Touch events are translated to `MouseDown`/`MouseUp`/`MouseMove` events by
 
 ```
 example/android_app/
-├── Cargo.toml                       # crate-type = ["cdylib"], depends on gpui-mobile + gpui
+├── Cargo.toml                       # crate-type = ["cdylib"], depends on gpui-pocket + gpui
 ├── .cargo/
 │   └── config.toml                  # RUST_FONTCONFIG_DLOPEN=on
 ├── README.md                        # This file
@@ -254,7 +255,7 @@ Output: `gradle/app/build/outputs/apk/debug/app-debug.apk`
 
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n dev.gpui.mobile.example/android.app.NativeActivity
+adb shell am start -n io.github.c_noblet.gpui_pocket.example/android.app.NativeActivity
 ```
 
 ### One-liner (build + package + install)
@@ -265,22 +266,22 @@ cd example/android_app \
   && cd gradle \
   && ./gradlew assembleDebug \
   && adb install -r app/build/outputs/apk/debug/app-debug.apk \
-  && adb shell am start -n dev.gpui.mobile.example/android.app.NativeActivity
+  && adb shell am start -n io.github.c_noblet.gpui_pocket.example/android.app.NativeActivity
 ```
 
 ## Key Files Reference
 
 | File | Purpose |
 |---|---|
-| `Cargo.toml` | cdylib + staticlib output; depends on `gpui-mobile`, `gpui`, `android-activity` |
-| `src/lib.rs` | `android_main` entry point; links `gpui-mobile` via `extern crate`, opens window with `Router` |
+| `Cargo.toml` | cdylib + staticlib output; depends on `gpui-pocket`, `gpui`, `android-activity` |
+| `src/lib.rs` | `android_main` entry point; links `gpui-pocket` via `extern crate`, opens window with `Router` |
 | `src/screens/mod.rs` | `Screen` enum, `Router` view (nav bar, tab bar, screen dispatch) |
 | `src/screens/home.rs` | Home screen layout (welcome, swatches, stats, nav cards) |
 | `src/screens/counter.rs` | Counter screen with interactive buttons and milestones |
 | `src/screens/settings.rs` | Settings screen with toggles and actions |
 | `src/screens/about.rs` | About screen with tech stack and credits |
 | `.cargo/config.toml` | `RUST_FONTCONFIG_DLOPEN=on` (required for cross-compile) |
-| `gradle/app/build.gradle.kts` | `nativeLibraryName = "gpui_mobile_example"` |
+| `gradle/app/build.gradle.kts` | `nativeLibraryName = "gpui_pocket_example"` |
 | `gradle/app/src/main/AndroidManifest.xml` | NativeActivity, `lib_name` placeholder |
 
 ## Configuration Gotchas
@@ -301,8 +302,8 @@ fontconfig at build time, which fails on Android.  Configured in
 
 The chain of names must be consistent:
 
-1. `Cargo.toml` → `[lib] name = "gpui_mobile_example"` → produces `libgpui_mobile_example.so`
-2. `build.gradle.kts` → `manifestPlaceholders["nativeLibraryName"] = "gpui_mobile_example"`
+1. `Cargo.toml` → `[lib] name = "gpui_pocket_example"` → produces `libgpui_pocket_example.so`
+2. `build.gradle.kts` → `manifestPlaceholders["nativeLibraryName"] = "gpui_pocket_example"`
 3. `AndroidManifest.xml` → `android:value="${nativeLibraryName}"` (resolved at build time)
 
 If any of these mismatch, the app crashes with "ANativeActivity_onCreate not found".
@@ -334,7 +335,7 @@ provides it automatically.  Make sure you're building the cdylib target:
 cargo ndk -t arm64-v8a build   # from example/android_app/
 ```
 
-Verify: `nm -D target/aarch64-linux-android/debug/libgpui_mobile_example.so | grep ANativeActivity`
+Verify: `nm -D target/aarch64-linux-android/debug/libgpui_pocket_example.so | grep ANativeActivity`
 
 ### Font panic (`.SystemUIFont` not found)
 
