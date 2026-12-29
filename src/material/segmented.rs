@@ -1,235 +1,290 @@
-// Modified by the shared fork (c-noblet/gpui-mobile).
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
 
-//! Material Design 3 Segmented Button.
-use gpui::{Hsla, MouseButton, MouseDownEvent, Stateful, Window, div, prelude::*, px, rgb};
+//! The Material 3 segmented button: one choice, or several, in a row.
+//!
+//! ```rust,ignore
+//! SegmentedButton::new("period", "Period")
+//!     .segment("Day")
+//!     .segment("Week")
+//!     .selected([self.period])
+//!     .on_select(cx.listener(|this, index, _, cx| this.set_period(*index, cx)));
+//! ```
+//!
+//! <https://m3.material.io/components/segmented-buttons/specs>
+//! Numbers from `OutlinedSegmentedButtonTokens` of androidx.compose.material3 (Apache-2.0):
+//! <https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/OutlinedSegmentedButtonTokens.kt>
 
-use super::list_tile::{ClickHandler, ListTileDensity};
-use super::theme::{MaterialTheme, TRANSPARENT, color};
+use std::rc::Rc;
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  SegmentedButton
-// ═══════════════════════════════════════════════════════════════════════════════
+use gpui::accesskit::{Role, Toggled};
+use gpui::{
+    App, Div, ElementId, FontWeight, SharedString, Window, div, prelude::*, px, rems,
+    transparent_black,
+};
 
-/// The selection mode for a segmented button group.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SegmentedButtonMode {
-    /// Single-select mode — exactly one segment is selected at a time.
-    #[default]
-    Single,
-    /// Multi-select mode — any number of segments can be toggled.
-    Multi,
-}
+use crate::icon::{CHECK, glyph};
+use crate::pressable::{CONTAINER, OnClick, pressable, state_layer};
+use crate::theme::{Colors, Theme};
 
-/// Internal descriptor for a single segment.
-struct SegmentEntry {
-    /// Icon text (empty = no icon).
-    icon: String,
-    /// Label text.
-    label: String,
-    /// Whether this segment is currently selected.
-    selected: bool,
-    /// Click handler.
-    on_click: ClickHandler,
-    /// Whether this segment is disabled.
-    disabled: bool,
-}
+/// Width of the focus ring of a pressable, which neighbours share.
+const RING: f32 = 2.0;
+const ICON: f32 = 18.0;
+const PADDING: f32 = 12.0;
+const PADDING_Y: f32 = 8.0;
+const GAP: f32 = 8.0;
+const RADIUS: f32 = CONTAINER / 2.0;
+const LABEL_SIZE: f32 = 0.875;
+const LABEL_LINE: f32 = 1.25;
+const DISABLED_OUTLINE: f32 = 0.12;
+const DISABLED_CONTENT: f32 = 0.38;
 
-/// A Material Design 3 **Segmented Button** group.
-///
-/// Segmented buttons help people select options, switch views, or sort
-/// elements. They can be single-select (like radio buttons) or
-/// multi-select (like checkboxes).
-///
-/// # Layout
-///
-/// ```text
-/// ┌─────────┬─────────┬─────────┐
-/// │ ✓ Day   │  Week   │  Month  │
-/// └─────────┴─────────┴─────────┘
-/// ```
-///
-/// Selected segments have a filled background with a check icon prefix.
-/// The segments share equal width and are visually connected with shared
-/// borders.
-///
-/// # Examples
-///
-/// ```rust,ignore
-/// use gpui_pocket_ui::material::segmented::SegmentedButton;
-/// use gpui_pocket_ui::material::theme::MaterialTheme;
-///
-/// let theme = MaterialTheme::dark();
-///
-/// // Single-select
-/// let segments = SegmentedButton::new(theme)
-///     .segment("", "Day", current == 0, cx.listener(|this, _, _, cx| { this.view = 0; cx.notify(); }))
-///     .segment("", "Week", current == 1, cx.listener(|this, _, _, cx| { this.view = 1; cx.notify(); }))
-///     .segment("", "Month", current == 2, cx.listener(|this, _, _, cx| { this.view = 2; cx.notify(); }));
-///
-/// // Multi-select with icons
-/// let filters = SegmentedButton::new(theme)
-///     .multi()
-///     .segment("$", "Budget", has_budget, |_, _, _| {})
-///     .segment("⭐", "Favorites", has_fav, |_, _, _| {})
-///     .segment("📍", "Nearby", has_nearby, |_, _, _| {});
-/// ```
+/// Runs with the index of the segment that was chosen. `cx.listener` makes one.
+type OnSelect = Rc<dyn Fn(&usize, &mut Window, &mut App)>;
+
+/// Two to five choices joined in a row.
+#[derive(IntoElement)]
 pub struct SegmentedButton {
-    theme: MaterialTheme,
-    mode: SegmentedButtonMode,
-    segments: Vec<SegmentEntry>,
-    density: ListTileDensity,
+    id: SharedString,
+    label: SharedString,
+    segments: Vec<SharedString>,
+    selected: Vec<usize>,
+    multiple: bool,
+    disabled: bool,
+    on_select: Option<OnSelect>,
 }
 
 impl SegmentedButton {
-    /// Create a new single-select segmented button group.
-    pub fn new(theme: MaterialTheme) -> Self {
+    /// `label` names the group for screen readers. The segment at index `i` has
+    /// the id `{id}-{i}`.
+    pub fn new(id: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
         Self {
-            theme,
-            mode: SegmentedButtonMode::Single,
+            id: id.into(),
+            label: label.into(),
             segments: Vec::new(),
-            density: ListTileDensity::Standard,
+            selected: Vec::new(),
+            multiple: false,
+            disabled: false,
+            on_select: None,
         }
     }
 
-    /// Switch to multi-select mode.
-    pub fn multi(mut self) -> Self {
-        self.mode = SegmentedButtonMode::Multi;
+    /// Add a choice.
+    pub fn segment(mut self, label: impl Into<SharedString>) -> Self {
+        self.segments.push(label.into());
         self
     }
 
-    /// Set the density mode (affects segment height).
-    pub fn density(mut self, density: ListTileDensity) -> Self {
-        self.density = density;
+    /// The indices that are on.
+    pub fn selected(mut self, selected: impl IntoIterator<Item = usize>) -> Self {
+        self.selected = selected.into_iter().collect();
         self
     }
 
-    /// Add a segment with an optional icon, label, selection state, and handler.
-    ///
-    /// Pass an empty string for `icon` to omit the icon.
-    pub fn segment(
+    /// Several may be on at once; they read as check boxes.
+    pub fn multiple(mut self, multiple: bool) -> Self {
+        self.multiple = multiple;
+        self
+    }
+
+    /// Shown greyed, and neither pressed nor focused.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Runs on release with the index. The app changes what is selected.
+    pub fn on_select(
         mut self,
-        icon: impl Into<String>,
-        label: impl Into<String>,
-        selected: bool,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
+        on_select: impl Fn(&usize, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.segments.push(SegmentEntry {
-            icon: icon.into(),
-            label: label.into(),
-            selected,
-            on_click: Box::new(on_click),
-            disabled: false,
-        });
+        self.on_select = Some(Rc::new(on_select));
         self
     }
 
-    /// Add a disabled segment.
-    pub fn disabled_segment(mut self, icon: impl Into<String>, label: impl Into<String>) -> Self {
-        self.segments.push(SegmentEntry {
-            icon: icon.into(),
-            label: label.into(),
-            selected: false,
-            on_click: Box::new(|_, _, _| {}),
-            disabled: true,
-        });
-        self
+    fn one(&self, index: usize, label: SharedString, colors: &Colors) -> impl IntoElement {
+        let on = self.selected.contains(&index);
+        let ends = (index == 0, index.saturating_add(1) == self.segments.len());
+        let drawn = drawn(label.clone(), on, self.disabled, ends, colors);
+
+        let on_click: Option<OnClick> = self
+            .on_select
+            .clone()
+            .map(|f| Rc::new(move |_: &_, w: &mut Window, cx: &mut App| f(&index, w, cx)) as _);
+        let role = if self.multiple {
+            Role::CheckBox
+        } else {
+            Role::RadioButton
+        };
+        pressable(
+            ElementId::Name(format!("{}-{index}", self.id).into()),
+            role,
+            label,
+            self.disabled,
+            colors.primary,
+            on_click,
+        )
+        .flex_1()
+        .items_stretch()
+        .min_w_0()
+        .px_0()
+        .mx(px(-RING))
+        .rounded_none()
+        .aria_toggled(if on { Toggled::True } else { Toggled::False })
+        .child(drawn)
     }
 }
 
-impl IntoElement for SegmentedButton {
-    type Element = <Stateful<gpui::Div> as IntoElement>::Element;
+/// What one segment shows; `(first, last)` rounds the ends of the row.
+fn drawn(
+    label: SharedString,
+    on: bool,
+    disabled: bool,
+    (first, last): (bool, bool),
+    colors: &Colors,
+) -> Div {
+    let (content, outline) = if disabled {
+        (
+            colors.on_surface.opacity(DISABLED_CONTENT),
+            colors.on_surface.opacity(DISABLED_OUTLINE),
+        )
+    } else if on {
+        (colors.on_secondary_container, colors.outline)
+    } else {
+        (colors.on_surface, colors.outline)
+    };
+    let layer = state_layer(content)
+        .rounded_none()
+        .when(first, |layer| layer.rounded_l(px(RADIUS)))
+        .when(last, |layer| layer.rounded_r(px(RADIUS)));
+    div()
+        .relative()
+        .flex()
+        .flex_1()
+        .items_center()
+        .justify_center()
+        .gap(px(GAP))
+        .min_w_0()
+        .min_h(px(CONTAINER))
+        .px(px(PADDING))
+        .py(px(PADDING_Y))
+        .border_1()
+        .border_color(outline)
+        // Neighbours share one line.
+        .when(!first, |element| element.border_l_0())
+        .when(first, |element| element.rounded_l(px(RADIUS)))
+        .when(last, |element| element.rounded_r(px(RADIUS)))
+        .bg(if on && !disabled {
+            colors.secondary_container
+        } else {
+            transparent_black()
+        })
+        .when(!disabled, |element| element.child(layer))
+        .when(on, |element| {
+            element.child(glyph(CHECK.into(), content, Some(ICON)))
+        })
+        .child(
+            div()
+                .min_w_0()
+                .text_color(content)
+                .text_size(rems(LABEL_SIZE))
+                .line_height(rems(LABEL_LINE))
+                .font_weight(FontWeight::MEDIUM)
+                .child(label),
+        )
+}
 
-    #[expect(
-        clippy::arithmetic_side_effects,
-        clippy::too_many_lines,
-        reason = "baseline"
-    )]
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
-        let count = self.segments.len();
-        let seg_height = match self.density {
-            ListTileDensity::Standard => 40.0,
-            ListTileDensity::Compact => 32.0,
-        };
-
-        let mut row = div()
-            .id("segmented-button")
+impl RenderOnce for SegmentedButton {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let segments: Vec<_> = self
+            .segments
+            .iter()
+            .enumerate()
+            .map(|(i, label)| self.one(i, label.clone(), &colors))
+            .collect();
+        div()
+            .id(ElementId::Name(self.id.clone()))
+            .role(if self.multiple {
+                Role::Group
+            } else {
+                Role::RadioGroup
+            })
+            .aria_label(self.label)
             .flex()
-            .flex_row()
-            .items_center()
-            .h(px(seg_height))
-            .rounded(px(20.0))
-            .border_1()
-            .border_color(rgb(t.outline))
-            .overflow_hidden();
+            .w_full()
+            .px(px(RING))
+            .children(segments)
+    }
+}
 
-        for (i, entry) in self.segments.into_iter().enumerate() {
-            let is_first = i == 0;
-            let _is_last = i == count - 1;
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Render, TestAppContext};
 
-            let bg: Hsla = if entry.selected {
-                color(t.secondary_container)
-            } else {
-                TRANSPARENT
-            };
+    use super::*;
+    use crate::material::conformance::node;
+    use crate::test_support::{open, press, swipe, touch_tap, tree};
 
-            let fg: Hsla = if entry.disabled {
-                gpui::hsla(0.0, 0.0, 0.5, 0.38)
-            } else if entry.selected {
-                color(t.on_secondary_container)
-            } else {
-                color(t.on_surface)
-            };
+    struct Page {
+        chosen: usize,
+        narrow: bool,
+    }
 
-            let mut seg = div()
-                .id(gpui::ElementId::Name(format!("seg-{i}").into()))
-                .flex()
-                .flex_1()
-                .flex_row()
-                .items_center()
-                .justify_center()
-                .gap(px(8.0))
-                .h_full()
-                .bg(bg)
-                .text_sm()
-                .text_color(fg)
-                .cursor_pointer();
-
-            // Minimum width per segment
-            seg = seg.min_w(px(48.0)).px(px(12.0));
-
-            // Inner border between segments (not on first)
-            if !is_first {
-                seg = seg.border_l_1().border_color(rgb(t.outline));
-            }
-
-            // Disabled state
-            if entry.disabled {
-                seg = seg.opacity(0.38);
-            }
-
-            // Check icon for selected segments
-            if entry.selected {
-                seg = seg.child(div().text_size(px(14.0)).child("✓"));
-            }
-
-            // Optional icon (only if not empty and not already showing check)
-            if !entry.icon.is_empty() && !entry.selected {
-                seg = seg.child(div().text_size(px(14.0)).child(entry.icon));
-            }
-
-            // Label
-            seg = seg.child(entry.label);
-
-            // Click handler
-            if !entry.disabled {
-                seg = seg.on_mouse_down(MouseButton::Left, entry.on_click);
-            }
-
-            row = row.child(seg);
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div().w(px(if self.narrow { 240.0 } else { 400.0 })).child(
+                SegmentedButton::new("period", "Period")
+                    .segment("Day")
+                    .segment("Semaine entière")
+                    .selected([self.chosen])
+                    .on_select(cx.listener(|this, index, _, cx| {
+                        this.chosen = *index;
+                        cx.notify();
+                    })),
+            )
         }
+    }
 
-        row.into_element()
+    #[gpui::test]
+    fn chooses_by_touch_and_keyboard(cx: &mut TestAppContext) {
+        let (page, cx) = open(cx, |_, _| Page {
+            chosen: 0,
+            narrow: false,
+        });
+        for id in ["period-0", "period-1"] {
+            let size = cx.debug_bounds(id).unwrap().size;
+            assert!(size.width >= px(48.0) && size.height >= px(48.0), "{id}");
+        }
+        touch_tap(cx, "period-1");
+        page.read_with(cx, |page, _| assert_eq!(page.chosen, 1));
+        let first = cx.debug_bounds("period-0").unwrap().center();
+        swipe(cx, first, px(100.0));
+        page.read_with(cx, |page, _| assert_eq!(page.chosen, 1));
+        press(cx, "tab");
+        press(cx, "enter");
+        page.read_with(cx, |page, _| assert_eq!(page.chosen, 0));
+
+        let nodes = tree(cx);
+        assert_eq!(node(&nodes, "Period")["role"], "RadioGroup");
+        assert_eq!(node(&nodes, "Day")["role"], "RadioButton");
+        assert_eq!(node(&nodes, "Day")["toggled"], "True");
+        assert_eq!(node(&nodes, "Semaine entière")["toggled"], "False");
+    }
+
+    #[gpui::test]
+    fn stays_inside_240_dp_at_200_percent(cx: &mut TestAppContext) {
+        let (_, cx) = open(cx, |_, _| Page {
+            chosen: 0,
+            narrow: true,
+        });
+        let small = cx.debug_bounds("period-1").unwrap();
+        cx.update(|window, _| {
+            window.set_rem_size(px(32.0));
+            window.refresh();
+        });
+        cx.run_until_parked();
+        let large = cx.debug_bounds("period-1").unwrap();
+        assert!(large.right() <= px(240.0), "{large:?}");
+        assert!(large.size.height > small.size.height);
     }
 }

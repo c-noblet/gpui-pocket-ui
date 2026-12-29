@@ -12,6 +12,8 @@ use crate::common::{column, section_label};
 pub(crate) struct State {
     near: bool,
     ada: bool,
+    period: usize,
+    days: [bool; 3],
 }
 
 impl Default for State {
@@ -19,6 +21,8 @@ impl Default for State {
         Self {
             near: true,
             ada: true,
+            period: 0,
+            days: [true, false, false],
         }
     }
 }
@@ -69,16 +73,46 @@ fn chips(state: &State, cx: &mut Context<Router>) -> Div {
     })
 }
 
+fn period(state: &State, cx: &mut Context<Router>) -> SegmentedButton {
+    SegmentedButton::new("period", "Period")
+        .segment("Day")
+        .segment("Week")
+        .segment("Month")
+        .selected([state.period])
+        .on_select(cx.listener(|this, index, _, cx| {
+            this.chips.period = *index;
+            cx.notify();
+        }))
+}
+
+fn days(state: &State, cx: &mut Context<Router>) -> SegmentedButton {
+    SegmentedButton::new("days", "Days")
+        .segment("Sat")
+        .segment("Sun")
+        .segment("Holidays")
+        .multiple(true)
+        .selected((0..3).filter(|i| state.days[*i]))
+        .on_select(cx.listener(|this, index, _, cx| {
+            if let Some(day) = this.chips.days.get_mut(*index) {
+                *day = !*day;
+                cx.notify();
+            }
+        }))
+}
+
 /// The page.
 pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -> Div {
     column()
         .child(section_label("Chips", theme))
         .child(chips(&router.chips, cx))
         .child(section_label("Segmented button", theme))
+        .child(period(&router.chips, cx))
+        .child(days(&router.chips, cx))
         .child(
-            SegmentedButton::new(theme)
-                .segment("", "Day", true, |_, _, _| {})
-                .segment("", "Week", false, |_, _, _| {})
-                .segment("", "Month", false, |_, _, _| {}),
+            SegmentedButton::new("off", "Unavailable")
+                .segment("On off")
+                .segment("Other off")
+                .selected([0])
+                .disabled(true),
         )
 }

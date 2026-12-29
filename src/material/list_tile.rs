@@ -12,7 +12,6 @@ use super::badge::Badge;
 use super::bottom_app_bar::BottomAppBar;
 use super::divider::Divider;
 use super::expansion_tile::ExpansionTile;
-use super::segmented::SegmentedButton;
 use super::theme::{MaterialTheme, ShapeScale, TRANSPARENT, color};
 use super::tooltip::Tooltip;
 

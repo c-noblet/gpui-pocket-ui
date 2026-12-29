@@ -200,7 +200,7 @@ pub use chip::{Chip, ChipKind};
 pub use divider::Divider;
 pub use expansion_tile::ExpansionTile;
 pub use list_tile::{ListTile, ListTileDensity};
-pub use segmented::{SegmentedButton, SegmentedButtonMode};
+pub use segmented::SegmentedButton;
 pub use tooltip::{Tooltip, TooltipVariant};
 
 // ═══════════════════════════════════════════════════════════════════════════════
