@@ -73,6 +73,39 @@ fn chips(state: &State, cx: &mut Context<Router>) -> Div {
     })
 }
 
+fn elevated(state: &State, cx: &mut Context<Router>) -> Div {
+    div()
+        .flex()
+        .flex_row()
+        .flex_wrap()
+        .gap_2()
+        .child(
+            Chip::new("raised-assist", "Directions")
+                .leading_icon(icon::SEARCH)
+                .elevated(true),
+        )
+        .child(
+            Chip::new("raised-filter", "Open now")
+                .kind(ChipKind::Filter)
+                .elevated(true)
+                .selected(state.near)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.chips.near = !this.chips.near;
+                    cx.notify();
+                })),
+        )
+        .child(
+            Chip::new("raised-suggestion", "Thanks")
+                .kind(ChipKind::Suggestion)
+                .elevated(true),
+        )
+        .child(
+            Chip::new("raised-off", "Elevated off")
+                .elevated(true)
+                .disabled(true),
+        )
+}
+
 fn period(state: &State, cx: &mut Context<Router>) -> SegmentedButton {
     SegmentedButton::new("period", "Period")
         .segment("Day")
@@ -105,6 +138,8 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
     column()
         .child(section_label("Chips"))
         .child(chips(&router.chips, cx))
+        .child(section_label("Elevated chips"))
+        .child(elevated(&router.chips, cx))
         .child(section_label("Segmented button"))
         .child(period(&router.chips, cx))
         .child(days(&router.chips, cx))

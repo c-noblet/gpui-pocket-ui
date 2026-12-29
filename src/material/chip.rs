@@ -5,6 +5,7 @@
 //!
 //! ```rust,ignore
 //! Chip::new("near", "Nearby").kind(ChipKind::Filter).selected(self.near).on_click(toggle);
+//! Chip::new("route", "Directions").elevated(true);
 //! Chip::new("ada", "Ada").kind(ChipKind::Input).on_remove("Remove Ada", remove);
 //! ```
 //!
@@ -61,6 +62,7 @@ pub struct Chip {
     kind: ChipKind,
     selected: Option<bool>,
     icon: Option<SharedString>,
+    elevated: bool,
     disabled: bool,
     on_click: Option<OnClick>,
     remove: Option<(SharedString, OnClick)>,
@@ -73,6 +75,7 @@ struct Paint {
     text: Hsla,
     icon: Hsla,
     outline: Option<Hsla>,
+    raised: bool,
 }
 
 impl Chip {
@@ -84,6 +87,7 @@ impl Chip {
             kind: ChipKind::Assist,
             selected: None,
             icon: None,
+            elevated: false,
             disabled: false,
             on_click: None,
             remove: None,
@@ -105,6 +109,13 @@ impl Chip {
     /// An SVG drawn before the label. The label alone is spoken.
     pub fn leading_icon(mut self, path: impl Into<SharedString>) -> Self {
         self.icon = Some(path.into());
+        self
+    }
+
+    /// Filled and raised instead of outlined, for a chip over a picture or a map. An
+    /// input chip has no elevated form and ignores it.
+    pub fn elevated(mut self, elevated: bool) -> Self {
+        self.elevated = elevated;
         self
     }
 
@@ -142,11 +153,17 @@ impl Chip {
             ChipKind::Filter | ChipKind::Suggestion => (c.on_surface_variant, c.primary),
             ChipKind::Input => (c.on_surface_variant, c.on_surface_variant),
         };
+        let raised = self.elevated && self.kind != ChipKind::Input;
         let paint = Paint {
-            fill: on.then_some(c.secondary_container),
+            fill: if on {
+                Some(c.secondary_container)
+            } else {
+                raised.then_some(c.surface_container_low)
+            },
             text,
             icon,
-            outline: (!on).then_some(c.outline_variant),
+            outline: (!on && !raised).then_some(c.outline_variant),
+            raised,
         };
         if !self.disabled {
             return paint;
@@ -156,6 +173,7 @@ impl Chip {
             text: c.on_surface.opacity(DISABLED_CONTENT),
             icon: c.on_surface.opacity(DISABLED_CONTENT),
             outline: paint.outline.map(|_| c.on_surface.opacity(DISABLED_FILL)),
+            raised: false,
         }
     }
 }
@@ -164,6 +182,7 @@ fn surface(element: Div, paint: Paint) -> Div {
     element
         .rounded(px(RADIUS))
         .when_some(paint.fill, |element, fill| element.bg(fill))
+        .when(paint.raised, |element| element.shadow_sm())
         .when_some(paint.outline, |element, outline| {
             element.border_1().border_color(outline)
         })
@@ -299,6 +318,17 @@ mod tests {
     use super::*;
     use crate::material::conformance::{check, node};
     use crate::test_support::{Count, open, press, tap, tree};
+
+    #[test]
+    fn an_elevated_chip_is_filled_and_has_no_outline() {
+        let c = Colors::light();
+        let chip = Chip::new("c", "C").elevated(true);
+        let paint = chip.paint(&c);
+        assert_eq!(paint.fill, Some(c.surface_container_low));
+        assert!(paint.outline.is_none() && paint.raised);
+        let input = Chip::new("i", "I").kind(ChipKind::Input).elevated(true);
+        assert!(!input.paint(&c).raised);
+    }
 
     #[gpui::test]
     fn follows_the_press_rules(cx: &mut TestAppContext) {
