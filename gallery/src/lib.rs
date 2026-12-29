@@ -20,11 +20,14 @@ pub mod screens;
 #[cfg(any(target_os = "ios", target_os = "android"))]
 use gpui::{App, WindowOptions, prelude::*};
 
+#[cfg(any(target_os = "ios", target_os = "android"))]
+use gpui_pocket_ui::{icon::Assets, theme::Theme};
+
 #[cfg(target_os = "android")]
 use gpui::Application;
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use screens::Router;
+use screens::{Router, Screen};
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Android entry point
@@ -77,10 +80,12 @@ fn android_main(app: android_activity::AndroidApp) {
     // `Rc<RefCell<AppContext>>` (which GPUI callbacks hold via `Weak`) remains
     // valid — solving the lifetime mismatch that previously caused
     // `default_prevented=false` on touch events and potential crashes.
-    Application::with_platform(shared.into_rc()).run(|cx: &mut App| {
-        log::info!("Application::run callback — opening window with Router");
-        open_main_window(cx);
-    });
+    Application::with_platform(shared.into_rc())
+        .with_assets(Assets::new(()))
+        .run(|cx: &mut App| {
+            log::info!("Application::run callback — opening window with Router");
+            open_main_window(cx);
+        });
 
     // `Application::run` returns here only after the event loop exits
     // (i.e. the activity was destroyed or quit() was called).
@@ -146,7 +151,10 @@ pub extern "C" fn gpui_ios_register_app() {
         nslog(&msg);
     }));
 
-    gpui_pocket::ios::ffi::set_app_callback(Box::new(open_main_window));
+    gpui_pocket::ios::ffi::set_app_callback_with_assets(
+        Assets::new(()),
+        Box::new(open_main_window),
+    );
 }
 
 /// Convenience entry point for the binary target (`main.rs`).
@@ -163,8 +171,12 @@ pub fn ios_main() {
 /// Open the gallery window. On both platforms it is fullscreen.
 #[cfg(any(target_os = "ios", target_os = "android"))]
 fn open_main_window(cx: &mut App) {
-    cx.open_window(WindowOptions::default(), |_window, cx| {
-        cx.new(|_| Router::new())
+    gpui_pocket_ui::init(Theme::default(), cx);
+    screens::bind_keys(cx);
+
+    let screen = Screen::default();
+    cx.open_window(WindowOptions::default(), move |window, cx| {
+        cx.new(|cx| Router::new(screen, window, cx))
     })
     // Dropping a pending window task cancels the request.
     .detach_and_log_err(cx);

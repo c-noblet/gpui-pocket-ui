@@ -1,6 +1,10 @@
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
 //! The gallery's router: an index and one screen per group of Components.
+//!
+//! Back returns to the index. Every page also opens from a link, so that a script
+//! can go straight to it:
+//! `am start -S -a android.intent.action.VIEW -d pocketui://buttons <package>/io.github.c_noblet.gpui_pocket.GpuiActivity`
 
 pub mod buttons;
 pub mod chips;
@@ -14,10 +18,39 @@ pub mod navigation;
 pub mod selection;
 pub mod shared;
 
-use gpui::accesskit::Role;
-use gpui::{Context, MouseButton, MouseDownEvent, SharedString, Window, div, prelude::*, px, rgb};
+use crate::common;
+
+use gpui::{
+    App, Context, Edges, FocusHandle, KeyBinding, MouseButton, MouseDownEvent, Pixels, Window,
+    actions, div, prelude::*, px,
+};
 use gpui_pocket::{StatusBarContentStyle, SystemChromeStyle, set_system_chrome};
-use gpui_pocket_ui::material::{MaterialTheme, TopAppBar};
+use gpui_pocket_ui::material::{Button, Dialog, MaterialTheme, TopAppBar, Variant};
+use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
+use gpui_pocket_ui::theme::{Appearance, Theme};
+
+actions!(
+    gallery,
+    [
+        /// Return to the index.
+        Back
+    ]
+);
+
+/// The key context of the page under any overlay.
+const CONTEXT: &str = "Gallery";
+/// The scheme of the links that open a page.
+const SCHEME: &str = "pocketui://";
+/// The size of one rem at 100 % text.
+const REM: f32 = 16.0;
+
+/// Back and escape return to the index; on the index the system handles Back.
+pub fn bind_keys(cx: &mut App) {
+    cx.bind_keys([
+        KeyBinding::new("back", Back, Some(CONTEXT)),
+        KeyBinding::new("escape", Back, Some(CONTEXT)),
+    ]);
+}
 
 /// All screens of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -70,6 +103,30 @@ impl Screen {
             Screen::Form => "Form",
         }
     }
+
+    /// The name of the page in its link.
+    pub fn slug(self) -> &'static str {
+        match self {
+            Screen::Index => "index",
+            Screen::Buttons => "buttons",
+            Screen::Chips => "chips",
+            Screen::Selection => "selection",
+            Screen::Menus => "menus",
+            Screen::Navigation => "navigation",
+            Screen::Lists => "lists",
+            Screen::Dialogs => "dialogs",
+            Screen::Feedback => "feedback",
+            Screen::Shared => "shared",
+            Screen::Glass => "glass",
+            Screen::Form => "form",
+        }
+    }
+
+    /// The page a `pocketui://` link names.
+    pub fn from_link(link: &str) -> Option<Self> {
+        let name = link.strip_prefix(SCHEME)?.trim_end_matches('/');
+        Self::PAGES.into_iter().find(|page| page.slug() == name)
+    }
 }
 
 // ── Colour palette ───────────────────────────────────────────────────────────
@@ -79,105 +136,67 @@ pub const SUBTEXT: u32 = 0xC4C6D0;
 #[expect(missing_docs, reason = "baseline")]
 pub const LIGHT_SUBTEXT: u32 = 0x44474F;
 
-// ── Safe area ────────────────────────────────────────────────────────────────
-
-/// Safe area insets in logical pixels.
-///
-/// These represent the areas occupied by system UI (status bar, navigation
-/// bar, camera notch) that the app content should pad around.
-#[derive(Debug, Clone, Copy, Default)]
-#[expect(missing_docs, reason = "baseline")]
-pub struct SafeArea {
-    pub top: f32,
-    pub bottom: f32,
-    pub left: f32,
-    pub right: f32,
-}
-
 // ── Router ───────────────────────────────────────────────────────────────────
 
-/// Top-level view: it owns the current screen and the theme.
+/// Top-level view: it owns the current screen and what the pages change.
 pub struct Router {
     current_screen: Screen,
-    /// Light or dark, toggled on the index.
+    /// Whether the window is dark, as last drawn.
     pub dark_mode: bool,
-    safe_area: SafeArea,
+    large_text: bool,
+    focus: FocusHandle,
+    /// The dialog of the dialogs page, drawn at the root of the window.
+    pub(crate) dialog: OverlayState,
+    /// How the dialog was last closed.
+    pub(crate) answer: Option<&'static str>,
+    /// The toggle of the buttons page.
+    pub(crate) favourite: bool,
 }
 
 impl Router {
-    #[expect(clippy::new_without_default, missing_docs, reason = "baseline")]
-    pub fn new() -> Self {
+    /// Start on `screen`, with the focus on the page so that Back reaches it.
+    pub fn new(screen: Screen, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
         Self {
-            current_screen: Screen::Index,
-            dark_mode: true,
-            safe_area: Self::query_safe_area(),
+            current_screen: screen,
+            dark_mode: Theme::get(cx).is_dark(window),
+            large_text: false,
+            focus,
+            dialog: OverlayState::new(cx),
+            answer: None,
+            favourite: false,
         }
     }
 
-    /// Query the safe area insets from the platform.
-    ///
-    /// On Android, reads insets from the global `AndroidPlatform` via
-    /// `jni`.  On iOS, safe area insets are managed by UIKit and
-    /// will be queried once the iOS platform integration exposes them.
-    ///
-    /// Returns logical-pixel insets if available, otherwise zeros (no padding).
-    fn query_safe_area() -> SafeArea {
-        #[cfg(target_os = "android")]
-        {
-            use gpui_pocket::android::jni;
-            if let Some(platform) = jni::platform() {
-                if let Some(win) = platform.primary_window() {
-                    let insets = win.safe_area_insets_logical();
-                    log::info!(
-                        "Router: safe area insets (logical px): top={:.1} bottom={:.1} left={:.1} right={:.1}",
-                        insets.top,
-                        insets.bottom,
-                        insets.left,
-                        insets.right,
-                    );
-                    return SafeArea {
-                        top: insets.top,
-                        bottom: insets.bottom,
-                        left: insets.left,
-                        right: insets.right,
-                    };
-                }
-            }
-        }
-
-        #[cfg(target_os = "ios")]
-        {
-            let (top, bottom, left, right) = gpui_pocket::safe_area_insets();
-            if top > 0.0 || bottom > 0.0 {
-                return SafeArea {
-                    top,
-                    bottom,
-                    left,
-                    right,
-                };
-            }
-            // Fallback for before the window is ready
-            return SafeArea {
-                top: 59.0,
-                bottom: 34.0,
-                left: 0.0,
-                right: 0.0,
-            };
-        }
-
-        #[allow(unreachable_code, reason = "baseline")]
-        SafeArea::default()
-    }
-
-    fn show(&mut self, screen: Screen, cx: &mut Context<Self>) {
+    fn show(&mut self, screen: Screen, window: &mut Window, cx: &mut Context<Self>) {
         form::dismiss_form_keyboard();
         self.current_screen = screen;
+        // The control that had the focus may be gone with its page.
+        window.focus(&self.focus, cx);
         cx.notify();
     }
 
-    fn render_app_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    /// Switch between light and dark, whatever the system says.
+    pub(crate) fn toggle_dark(&mut self, cx: &mut Context<Self>) {
+        let mut theme = Theme::get(cx);
+        theme.appearance = if self.dark_mode {
+            Appearance::Light
+        } else {
+            Appearance::Dark
+        };
+        cx.set_global(theme);
+        cx.notify();
+    }
+
+    fn close_dialog(&mut self, answer: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        self.dialog.close(window, cx);
+        self.answer = Some(answer);
+        cx.notify();
+    }
+
+    fn render_app_bar(&self, theme: MaterialTheme, cx: &mut Context<Self>) -> impl IntoElement {
         let title = self.current_screen.title();
-        let theme = MaterialTheme::from_appearance(self.dark_mode);
 
         if self.current_screen == Screen::Index {
             return TopAppBar::center_aligned(title, theme);
@@ -185,7 +204,7 @@ impl Router {
 
         TopAppBar::small(title, theme).leading_icon(
             "←",
-            cx.listener(|this, _, _, cx| this.show(Screen::Index, cx)),
+            cx.listener(|this, _, window, cx| this.show(Screen::Index, window, cx)),
         )
     }
 
@@ -195,63 +214,114 @@ impl Router {
         } else {
             "Dark theme"
         };
+        let text_label = if self.large_text {
+            "Text 100 %"
+        } else {
+            "Text 200 %"
+        };
 
-        div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .p_4()
+        common::column()
             .children(Screen::PAGES.map(|screen| {
-                index_row(screen.title())
-                    .on_click(cx.listener(move |this, _, _, cx| this.show(screen, cx)))
+                Button::new(screen.slug(), screen.title())
+                    .variant(Variant::Outlined)
+                    .on_click(cx.listener(move |this, _, window, cx| this.show(screen, window, cx)))
             }))
             .child(
-                index_row(theme_label).on_click(cx.listener(|this, _, _, cx| {
-                    this.dark_mode = !this.dark_mode;
-                    cx.notify();
-                })),
+                Button::new("theme", theme_label)
+                    .variant(Variant::Tonal)
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_dark(cx))),
+            )
+            .child(
+                Button::new("text-size", text_label)
+                    .variant(Variant::Tonal)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.large_text = !this.large_text;
+                        cx.notify();
+                    })),
             )
     }
-}
 
-fn index_row(label: &'static str) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(SharedString::from(label))
-        .role(Role::Button)
-        .aria_label(label)
-        .flex()
-        .items_center()
-        .min_h(px(48.0))
-        .px_4()
-        .rounded_lg()
-        .border_1()
-        .child(label)
-}
-
-impl Router {
     fn render_page(&self, theme: MaterialTheme, cx: &mut Context<Self>) -> gpui::AnyElement {
         let dark = self.dark_mode;
         match self.current_screen {
             Screen::Index => self.render_index(cx).into_any_element(),
-            Screen::Buttons => buttons::render(theme).into_any_element(),
+            Screen::Buttons => buttons::render(self, theme, cx).into_any_element(),
             Screen::Chips => chips::render(theme).into_any_element(),
             Screen::Selection => selection::render(theme).into_any_element(),
             Screen::Menus => menus::render(theme).into_any_element(),
             Screen::Navigation => navigation::render(theme, dark).into_any_element(),
             Screen::Lists => lists::render(theme).into_any_element(),
-            Screen::Dialogs => dialogs::render(theme, dark).into_any_element(),
+            Screen::Dialogs => dialogs::render(self, theme, cx).into_any_element(),
             Screen::Feedback => feedback::render(theme, dark).into_any_element(),
             Screen::Shared => shared::render(theme, dark).into_any_element(),
             Screen::Glass => glass::render(theme, dark).into_any_element(),
             Screen::Form => form::render(self, cx).into_any_element(),
         }
     }
+
+    fn render_scroll(&self, content: gpui::AnyElement, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .id(("screen", self.current_screen as usize))
+            .flex_1()
+            .overflow_y_scroll()
+            // Dismiss the keyboard on a tap outside the text fields.
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|_, _: &MouseDownEvent, _, cx| {
+                    if form::has_focused_field() {
+                        form::dismiss_form_keyboard();
+                        cx.notify();
+                    }
+                }),
+            )
+            .child(content)
+    }
+
+    fn dialog(&self, cx: &mut Context<Self>) -> Dialog<'_> {
+        Dialog::new(
+            &self.dialog,
+            "Discard draft?",
+            cx.listener(|this, _, window, cx| this.close_dialog("Dismissed", window, cx)),
+        )
+        .body("The text will be lost. This cannot be undone.")
+        .dismiss(
+            "Cancel",
+            cx.listener(|this, _, window, cx| this.close_dialog("Cancelled", window, cx)),
+        )
+        .confirm(
+            "Discard",
+            cx.listener(|this, _, window, cx| this.close_dialog("Discarded", window, cx)),
+        )
+    }
+}
+
+/// What the system bars and cutouts cover.
+fn safe_area(window: &Window) -> Edges<Pixels> {
+    // gpui-pocket gives gpui no insets on iOS.
+    #[cfg(target_os = "ios")]
+    {
+        let _ = window;
+        let (top, bottom, left, right) = gpui_pocket::safe_area_insets();
+        Edges {
+            top: px(top),
+            bottom: px(bottom),
+            left: px(left),
+            right: px(right),
+        }
+    }
+    #[cfg(not(target_os = "ios"))]
+    window.insets().safe_area
 }
 
 impl Render for Router {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.dark_mode = Theme::get(cx).is_dark(window);
+        let scale = if self.large_text { 2.0 } else { 1.0 };
+        window.set_rem_size(px(REM * scale));
+
+        let colors = Theme::colors(window, cx);
         let theme = MaterialTheme::from_appearance(self.dark_mode);
-        let chrome = SystemChromeStyle {
+        set_system_chrome(&SystemChromeStyle {
             status_bar_color: Some(theme.surface),
             status_bar_style: if self.dark_mode {
                 StatusBarContentStyle::Light
@@ -259,36 +329,79 @@ impl Render for Router {
                 StatusBarContentStyle::Dark
             },
             navigation_bar_color: Some(theme.surface),
-        };
-        set_system_chrome(&chrome);
+        });
 
         let content = self.render_page(theme, cx);
-
-        div()
+        let insets = safe_area(window);
+        let page = div()
+            .key_context(CONTEXT)
+            .track_focus(&self.focus)
+            .when(self.current_screen != Screen::Index, |page| {
+                page.on_action(cx.listener(|this, _: &Back, focused, app| {
+                    this.show(Screen::Index, focused, app);
+                }))
+            })
             .flex()
             .flex_col()
             .size_full()
-            .bg(rgb(theme.surface))
-            .text_color(rgb(theme.on_surface))
-            .child(div().w_full().h(px(self.safe_area.top)))
-            .child(self.render_app_bar(cx))
-            .child(
-                div()
-                    .id(("screen", self.current_screen as usize))
-                    .flex_1()
-                    .overflow_y_scroll()
-                    // Dismiss the keyboard on a tap outside the text fields.
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|_, _: &MouseDownEvent, _, cx| {
-                            if form::has_focused_field() {
-                                form::dismiss_form_keyboard();
-                                cx.notify();
-                            }
-                        }),
-                    )
-                    .child(content),
-            )
-            .child(div().w_full().h(px(self.safe_area.bottom)))
+            .bg(colors.surface)
+            .text_color(colors.on_surface)
+            .pt(insets.top)
+            .pb(insets.bottom)
+            .child(self.render_app_bar(theme, cx))
+            .child(self.render_scroll(content, cx));
+
+        OverlayHost::new(page).overlay(self.dialog(cx))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{Keystroke, TestAppContext};
+
+    #[gpui::test]
+    fn back_closes_the_dialog_then_returns_to_the_index(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_pocket_ui::init(Theme::default(), cx);
+            bind_keys(cx);
+        });
+        let (router, cx) =
+            cx.add_window_view(|window, cx| Router::new(Screen::Dialogs, window, cx));
+        cx.update(|window, cx| {
+            window.activate_window();
+            router.update(cx, |this, cx| {
+                this.dialog.open(window, cx);
+                cx.notify();
+            });
+        });
+        cx.run_until_parked();
+        let back = |visual: &mut gpui::VisualTestContext| {
+            visual.update(|window, app| {
+                window.dispatch_keystroke(Keystroke::parse("back").unwrap(), app)
+            })
+        };
+
+        assert!(back(cx));
+        router.read_with(cx, |this, _| {
+            assert!(!this.dialog.is_open());
+            assert_eq!(this.current_screen, Screen::Dialogs);
+        });
+        assert!(back(cx));
+        router.read_with(cx, |this, _| assert_eq!(this.current_screen, Screen::Index));
+        // Nothing takes it on the index: the system leaves the app.
+        cx.run_until_parked();
+        back(cx);
+        assert!(!cx.update(|window, app| window.is_action_available(&Back, app)));
+    }
+
+    #[test]
+    fn every_page_has_a_link() {
+        for page in Screen::PAGES {
+            let link = format!("{SCHEME}{}", page.slug());
+            assert_eq!(Screen::from_link(&link), Some(page));
+        }
+        assert_eq!(Screen::from_link("pocketui://nothing"), None);
+        assert_eq!(Screen::from_link("https://buttons"), None);
     }
 }

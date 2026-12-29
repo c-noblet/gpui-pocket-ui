@@ -1,0 +1,40 @@
+//! Keyboard focus: tab moves it, and overlays are dismissed by Back and escape.
+
+use gpui::{App, KeyBinding, Window, actions};
+
+actions!(
+    pocket_ui,
+    [
+        /// Move the focus to the next control.
+        FocusNext,
+        /// Move the focus to the previous control.
+        FocusPrev,
+        /// Close the overlay that holds the focus.
+        Dismiss
+    ]
+);
+
+/// The key context of an overlay, where Back and escape mean [`Dismiss`].
+pub(crate) const OVERLAY_CONTEXT: &str = "Overlay";
+
+pub(crate) fn bind(cx: &mut App) {
+    cx.bind_keys([
+        KeyBinding::new("tab", FocusNext, None),
+        KeyBinding::new("shift-tab", FocusPrev, None),
+        // Android's Back is the key `back`.
+        KeyBinding::new("back", Dismiss, Some(OVERLAY_CONTEXT)),
+        KeyBinding::new("escape", Dismiss, Some(OVERLAY_CONTEXT)),
+    ]);
+    cx.on_action(|_: &FocusNext, cx| in_active_window(cx, Window::focus_next));
+    cx.on_action(|_: &FocusPrev, cx| in_active_window(cx, Window::focus_prev));
+}
+
+fn in_active_window(cx: &mut App, step: fn(&mut Window, &mut App)) {
+    let Some(handle) = cx.active_window() else {
+        return;
+    };
+    cx.defer(move |cx| {
+        // A window closed meanwhile has no focus to move.
+        handle.update(cx, |_, window, cx| step(window, cx)).ok();
+    });
+}

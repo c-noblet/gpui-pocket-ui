@@ -19,3 +19,7 @@ A file taken from the Origin Project and changed says so at its top.
 
 The gallery bundles Noto Color Emoji, Copyright Google Inc., under the SIL Open
 Font License 1.1. The notice and the licence are in the font's own metadata.
+
+The icons in `assets/icons/` are Material Symbols (Outlined, 24 px), Copyright
+Google LLC, under the Apache License, Version 2.0, unchanged, from
+google/material-design-icons.

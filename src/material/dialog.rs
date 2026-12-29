@@ -1,391 +1,163 @@
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Material Design 3 Dialog components.
-//!
-//! Dialogs inform users about a task and can contain critical information,
-//! require decisions, or involve multiple tasks. MD3 defines three dialog
-//! types:
-//!
-//! - **Basic dialog** — title, content, and action buttons
-//! - **Full-screen dialog** — edge-to-edge with a top app bar
-//! - **Simple dialog** — a list of choices (no explicit action buttons)
-//!
-//! ## Architecture
-//!
-//! All dialog structs use a **builder pattern** and implement `IntoElement`,
-//! making them composable with GPUI's standard `.child(...)` API. Click
-//! handlers use GPUI's `on_mouse_down` signature, so `cx.listener(...)`
-//! works directly.
-//!
-//! ## Quick Start
+//! The Material 3 basic dialog: a title, supporting text and up to two actions.
 //!
 //! ```rust,ignore
-//! use gpui_pocket_ui::material::dialog::{BasicDialog, FullScreenDialog, SimpleDialog};
-//! use gpui_pocket_ui::material::MaterialTheme;
-//!
-//! let theme = MaterialTheme::dark();
-//!
-//! // Basic confirmation dialog
-//! let dialog = BasicDialog::new(theme)
-//!     .title("Discard draft?")
-//!     .content("Your unsaved changes will be lost.")
-//!     .dismiss_button("Cancel", cx.listener(|this, _, _, cx| { /* ... */ }))
-//!     .confirm_button("Discard", cx.listener(|this, _, _, cx| { /* ... */ }));
-//!
-//! // Full-screen dialog
-//! let fs_dialog = FullScreenDialog::new(theme)
-//!     .title("New Event")
-//!     .close_button(cx.listener(|this, _, _, cx| { /* ... */ }))
-//!     .save_button("Save", cx.listener(|this, _, _, cx| { /* ... */ }))
-//!     .child(some_form_content);
-//!
-//! // Simple dialog with choices
-//! let simple = SimpleDialog::new(theme)
-//!     .title("Choose ringtone")
-//!     .item("None", cx.listener(|this, _, _, cx| { /* ... */ }))
-//!     .item("Callisto", cx.listener(|this, _, _, cx| { /* ... */ }))
-//!     .item("Luna", cx.listener(|this, _, _, cx| { /* ... */ }));
+//! OverlayHost::new(page).overlay(
+//!     Dialog::new(&self.discard, "Discard draft?", cx.listener(Self::keep))
+//!         .body("The text will be lost.")
+//!         .dismiss("Cancel", cancel)
+//!         .confirm("Discard", discard),
+//! )
 //! ```
+//!
+//! <https://m3.material.io/components/dialogs/specs>
 
-use gpui::{AnyElement, Hsla, MouseButton, MouseDownEvent, Stateful, Window, div, prelude::*, px};
+use std::rc::Rc;
 
-use super::theme::{MaterialTheme, ShapeScale, color};
+use gpui::{App, ClickEvent, DismissEvent, SharedString, Window, div, prelude::*, px, rems};
 
-// ── Constants ────────────────────────────────────────────────────────────────
+use crate::material::button::{Button, Variant};
+use crate::overlay::{OnDismiss, Overlay, OverlayState};
+use crate::pressable::OnClick;
+use crate::theme::Theme;
 
-/// Dialog container corner radius (MD3: extra-large = 28dp).
-const DIALOG_RADIUS: f32 = ShapeScale::EXTRA_LARGE;
-
-/// Padding inside the dialog container.
-const DIALOG_PADDING: f32 = 24.0;
-
-/// Gap between the title and the content.
-const TITLE_CONTENT_GAP: f32 = 16.0;
-
-/// Gap between the content and the action buttons.
-const CONTENT_ACTIONS_GAP: f32 = 24.0;
-
-/// Gap between individual action buttons.
+/// Corner radius of the container.
+const RADIUS: f32 = 28.0;
+/// Padding inside the container.
+const PADDING: f32 = 24.0;
+/// Room between the title and the text.
+const GAP: f32 = 16.0;
+/// Room between two actions.
 const ACTION_GAP: f32 = 8.0;
+/// Title size and line, in rems so that they follow the text size.
+const TITLE_SIZE: f32 = 1.5;
+const TITLE_LINE: f32 = 2.0;
+/// Text size and line.
+const BODY_SIZE: f32 = 0.875;
+const BODY_LINE: f32 = 1.25;
 
-/// Minimum dialog width.
-const MIN_DIALOG_WIDTH: f32 = 280.0;
-
-/// Maximum dialog width.
-const MAX_DIALOG_WIDTH: f32 = 560.0;
-
-/// Scrim (overlay backdrop) opacity.
-const SCRIM_OPACITY: f32 = 0.32;
-
-// ── Click handler alias ──────────────────────────────────────────────────────
-
-type ClickHandler = Box<dyn Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static>;
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Basic Dialog
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// Descriptor for a dialog action button.
-struct DialogAction {
-    label: String,
-    on_click: ClickHandler,
-    filled: bool,
+/// A question or a message that interrupts. Give it to an `OverlayHost`.
+pub struct Dialog<'a> {
+    state: &'a OverlayState,
+    content: Content,
+    on_dismiss: OnDismiss,
+    scrim_dismisses: bool,
 }
 
-/// A Material Design 3 **basic dialog**.
-///
-/// Basic dialogs present a title, supporting text, and 1–2 action buttons.
-/// They interrupt the user flow and should be used for critical confirmations.
-///
-/// # MD3 Specification
-///
-/// - Container: surface-container-high, extra-large shape (28dp radius)
-/// - Title: headline-small, on-surface
-/// - Supporting text: body-medium, on-surface-variant
-/// - Actions: aligned to the trailing edge (right in LTR)
-/// - Scrim: scrim colour at 32% opacity behind the dialog
-///
-/// # Example
-///
-/// ```rust,ignore
-/// BasicDialog::new(theme)
-///     .title("Delete item?")
-///     .content("This action cannot be undone.")
-///     .dismiss_button("Cancel", cx.listener(|this, _, _, cx| { ... }))
-///     .confirm_button("Delete", cx.listener(|this, _, _, cx| { ... }))
-/// ```
-pub struct BasicDialog {
-    theme: MaterialTheme,
-    icon: Option<String>,
-    title: Option<String>,
-    content: Option<String>,
-    content_element: Option<AnyElement>,
-    actions: Vec<DialogAction>,
-    on_scrim_tap: Option<ClickHandler>,
-    show_scrim: bool,
-    id: Option<gpui::ElementId>,
+#[derive(IntoElement)]
+struct Content {
+    title: SharedString,
+    body: Option<SharedString>,
+    dismiss: Option<(SharedString, OnClick)>,
+    confirm: Option<(SharedString, OnClick)>,
 }
 
-impl BasicDialog {
-    /// Create a new basic dialog builder with the given theme.
-    pub fn new(theme: MaterialTheme) -> Self {
+impl<'a> Dialog<'a> {
+    /// `on_dismiss` runs for Back, escape and the scrim, and closes `state`.
+    pub fn new(
+        state: &'a OverlayState,
+        title: impl Into<SharedString>,
+        on_dismiss: impl Fn(&DismissEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
         Self {
-            theme,
-            icon: None,
-            title: None,
-            content: None,
-            content_element: None,
-            actions: Vec::new(),
-            on_scrim_tap: None,
-            show_scrim: true,
-            id: None,
+            state,
+            content: Content {
+                title: title.into(),
+                body: None,
+                dismiss: None,
+                confirm: None,
+            },
+            on_dismiss: Rc::new(on_dismiss),
+            scrim_dismisses: true,
         }
     }
 
-    /// Set an optional hero icon displayed above the title (emoji or short text).
-    pub fn icon(mut self, icon: impl Into<String>) -> Self {
-        self.icon = Some(icon.into());
+    /// The text under the title.
+    pub fn body(mut self, body: impl Into<SharedString>) -> Self {
+        self.content.body = Some(body.into());
         self
     }
 
-    /// Set the dialog title.
-    pub fn title(mut self, title: impl Into<String>) -> Self {
-        self.title = Some(title.into());
-        self
-    }
-
-    /// Set the supporting text content.
-    pub fn content(mut self, content: impl Into<String>) -> Self {
-        self.content = Some(content.into());
-        self
-    }
-
-    /// Set a custom element as the dialog body (replaces text content).
-    pub fn content_element(mut self, element: impl IntoElement) -> Self {
-        self.content_element = Some(element.into_any_element());
-        self
-    }
-
-    /// Add a text-style dismiss button (e.g. "Cancel").
-    pub fn dismiss_button(
+    /// The action that leaves things as they are.
+    pub fn dismiss(
         mut self,
-        label: impl Into<String>,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
+        label: impl Into<SharedString>,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.actions.push(DialogAction {
-            label: label.into(),
-            on_click: Box::new(on_click),
-            filled: false,
-        });
+        self.content.dismiss = Some((label.into(), Rc::new(on_click)));
         self
     }
 
-    /// Add a filled-tonal confirm button (e.g. "Delete", "Accept").
-    pub fn confirm_button(
+    /// The action that does it.
+    pub fn confirm(
         mut self,
-        label: impl Into<String>,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
+        label: impl Into<SharedString>,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.actions.push(DialogAction {
-            label: label.into(),
-            on_click: Box::new(on_click),
-            filled: true,
-        });
+        self.content.confirm = Some((label.into(), Rc::new(on_click)));
         self
     }
 
-    /// Add a custom action button.
-    pub fn action(
-        mut self,
-        label: impl Into<String>,
-        filled: bool,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.actions.push(DialogAction {
-            label: label.into(),
-            on_click: Box::new(on_click),
-            filled,
-        });
-        self
-    }
-
-    /// Set a handler for tapping the scrim (backdrop) to dismiss.
-    pub fn on_scrim_tap(
-        mut self,
-        handler: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.on_scrim_tap = Some(Box::new(handler));
-        self
-    }
-
-    /// Whether to show the scrim backdrop. Default: `true`.
-    pub fn show_scrim(mut self, show: bool) -> Self {
-        self.show_scrim = show;
-        self
-    }
-
-    /// Set a custom element ID for the dialog container.
-    pub fn id(mut self, id: impl Into<gpui::ElementId>) -> Self {
-        self.id = Some(id.into());
+    /// Whether a tap on the scrim dismisses it; it does by default.
+    pub fn scrim_dismisses(mut self, dismisses: bool) -> Self {
+        self.scrim_dismisses = dismisses;
         self
     }
 }
 
-impl IntoElement for BasicDialog {
-    type Element = <Stateful<gpui::Div> as IntoElement>::Element;
+impl From<Dialog<'_>> for Overlay {
+    fn from(dialog: Dialog<'_>) -> Self {
+        let title = dialog.content.title.clone();
+        Overlay::new(dialog.state, title, dialog.content, dialog.on_dismiss)
+            .scrim_dismisses(dialog.scrim_dismisses)
+    }
+}
 
-    #[expect(clippy::too_many_lines, reason = "baseline")]
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
-
-        let scrim_color: Hsla = {
-            let base = color(t.scrim);
-            gpui::hsla(base.h, base.s, base.l, SCRIM_OPACITY)
+impl RenderOnce for Content {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let action = |id: &'static str, action: Option<(SharedString, OnClick)>| {
+            action.map(|(label, on_click)| {
+                let mut button = Button::new(id, label).variant(Variant::Text);
+                button.set_on_click(on_click);
+                button
+            })
         };
 
-        let container_bg = color(t.surface_container_high);
-        let title_color = color(t.on_surface);
-        let content_color = color(t.on_surface_variant);
-        let primary_color = color(t.primary);
-        let on_primary = color(t.on_primary);
-
-        let elem_id = self
-            .id
-            .unwrap_or_else(|| gpui::ElementId::Name("basic-dialog".into()));
-
-        // ── Scrim layer ──────────────────────────────────────────────────
-
-        let mut scrim = div()
-            .id(elem_id)
-            .size_full()
-            .absolute()
-            .top_0()
-            .left_0()
-            .flex()
-            .items_center()
-            .justify_center();
-
-        if self.show_scrim {
-            scrim = scrim.bg(scrim_color);
-
-            if let Some(handler) = self.on_scrim_tap {
-                scrim = scrim.on_mouse_down(MouseButton::Left, handler);
-            }
-        }
-
-        // ── Dialog container ─────────────────────────────────────────────
-
-        let mut dialog = div()
+        div()
             .flex()
             .flex_col()
-            .min_w(px(MIN_DIALOG_WIDTH))
-            .max_w(px(MAX_DIALOG_WIDTH))
-            .p(px(DIALOG_PADDING))
-            .rounded(px(DIALOG_RADIUS))
-            .bg(container_bg)
-            .mx_6(); // horizontal margin from screen edges
-
-        // Icon (centered above title)
-        let has_icon = self.icon.is_some();
-        if let Some(icon_text) = self.icon {
-            dialog = dialog.child(
+            .gap(px(GAP))
+            .p(px(PADDING))
+            .rounded(px(RADIUS))
+            .bg(colors.surface_container_high)
+            .child(
+                div()
+                    .text_size(rems(TITLE_SIZE))
+                    .line_height(rems(TITLE_LINE))
+                    .text_color(colors.on_surface)
+                    .child(self.title),
+            )
+            .children(self.body.map(|body| {
+                div()
+                    .text_size(rems(BODY_SIZE))
+                    .line_height(rems(BODY_LINE))
+                    .text_color(colors.on_surface_variant)
+                    .child(body)
+            }))
+            .child(
                 div()
                     .flex()
-                    .items_center()
-                    .justify_center()
-                    .w_full()
-                    .pb(px(TITLE_CONTENT_GAP))
-                    .text_2xl()
-                    .text_color(primary_color)
-                    .child(icon_text),
-            );
-        }
-
-        // Title
-        if let Some(title_text) = self.title {
-            dialog = dialog.child(
-                div()
-                    .w_full()
-                    .text_color(title_color)
-                    .text_xl() // headline-small
-                    .line_height(px(32.0))
-                    .when(has_icon, |d| d.text_center())
-                    .child(title_text),
-            );
-        }
-
-        // Content
-        if let Some(custom_element) = self.content_element {
-            dialog = dialog.child(
-                div()
-                    .w_full()
-                    .pt(px(TITLE_CONTENT_GAP))
-                    .child(custom_element),
-            );
-        } else if let Some(content_text) = self.content {
-            dialog = dialog.child(
-                div()
-                    .w_full()
-                    .pt(px(TITLE_CONTENT_GAP))
-                    .text_sm() // body-medium
-                    .line_height(px(20.0))
-                    .text_color(content_color)
-                    .child(content_text),
-            );
-        }
-
-        // Actions row
-        if !self.actions.is_empty() {
-            let mut actions_row = div()
-                .flex()
-                .flex_row()
-                .justify_end()
-                .gap(px(ACTION_GAP))
-                .pt(px(CONTENT_ACTIONS_GAP))
-                .w_full();
-
-            for (i, action) in self.actions.into_iter().enumerate() {
-                let btn = if action.filled {
-                    div()
-                        .id(gpui::ElementId::Name(format!("dialog-action-{i}").into()))
-                        .px(px(24.0))
-                        .py(px(10.0))
-                        .rounded(px(ShapeScale::FULL))
-                        .bg(primary_color)
-                        .text_color(on_primary)
-                        .text_sm()
-                        .line_height(px(20.0))
-                        .cursor_pointer()
-                        .child(action.label)
-                        .on_mouse_down(MouseButton::Left, action.on_click)
-                } else {
-                    div()
-                        .id(gpui::ElementId::Name(format!("dialog-action-{i}").into()))
-                        .px(px(12.0))
-                        .py(px(10.0))
-                        .rounded(px(ShapeScale::FULL))
-                        .text_color(primary_color)
-                        .text_sm()
-                        .line_height(px(20.0))
-                        .cursor_pointer()
-                        .child(action.label)
-                        .on_mouse_down(MouseButton::Left, action.on_click)
-                };
-
-                actions_row = actions_row.child(btn);
-            }
-
-            dialog = dialog.child(actions_row);
-        }
-
-        // Stop propagation on the dialog container itself so that tapping
-        // inside the dialog doesn't trigger the scrim handler.
-        dialog = dialog.on_mouse_down(MouseButton::Left, |_, _, _| {
-            // Intentionally empty — just captures the event.
-        });
-
-        scrim = scrim.child(dialog);
-        scrim.into_element()
+                    .flex_wrap()
+                    .justify_end()
+                    .gap(px(ACTION_GAP))
+                    .children(action("dialog-dismiss", self.dismiss))
+                    .children(action("dialog-confirm", self.confirm)),
+            )
     }
 }
+
+#[cfg(test)]
+mod tests;

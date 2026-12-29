@@ -1,0 +1,358 @@
+//! The colours of the app, given once as a gpui global.
+
+use gpui::{App, Global, Hsla, Window, WindowAppearance, rgb};
+
+/// Every Material 3 colour role, for one appearance.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Colors {
+    /// The `primary` role.
+    pub primary: Hsla,
+    /// The `on primary` role.
+    pub on_primary: Hsla,
+    /// The `primary container` role.
+    pub primary_container: Hsla,
+    /// The `on primary container` role.
+    pub on_primary_container: Hsla,
+    /// The `inverse primary` role.
+    pub inverse_primary: Hsla,
+    /// The `primary fixed` role.
+    pub primary_fixed: Hsla,
+    /// The `primary fixed dim` role.
+    pub primary_fixed_dim: Hsla,
+    /// The `on primary fixed` role.
+    pub on_primary_fixed: Hsla,
+    /// The `on primary fixed variant` role.
+    pub on_primary_fixed_variant: Hsla,
+    /// The `secondary` role.
+    pub secondary: Hsla,
+    /// The `on secondary` role.
+    pub on_secondary: Hsla,
+    /// The `secondary container` role.
+    pub secondary_container: Hsla,
+    /// The `on secondary container` role.
+    pub on_secondary_container: Hsla,
+    /// The `secondary fixed` role.
+    pub secondary_fixed: Hsla,
+    /// The `secondary fixed dim` role.
+    pub secondary_fixed_dim: Hsla,
+    /// The `on secondary fixed` role.
+    pub on_secondary_fixed: Hsla,
+    /// The `on secondary fixed variant` role.
+    pub on_secondary_fixed_variant: Hsla,
+    /// The `tertiary` role.
+    pub tertiary: Hsla,
+    /// The `on tertiary` role.
+    pub on_tertiary: Hsla,
+    /// The `tertiary container` role.
+    pub tertiary_container: Hsla,
+    /// The `on tertiary container` role.
+    pub on_tertiary_container: Hsla,
+    /// The `tertiary fixed` role.
+    pub tertiary_fixed: Hsla,
+    /// The `tertiary fixed dim` role.
+    pub tertiary_fixed_dim: Hsla,
+    /// The `on tertiary fixed` role.
+    pub on_tertiary_fixed: Hsla,
+    /// The `on tertiary fixed variant` role.
+    pub on_tertiary_fixed_variant: Hsla,
+    /// The `error` role.
+    pub error: Hsla,
+    /// The `on error` role.
+    pub on_error: Hsla,
+    /// The `error container` role.
+    pub error_container: Hsla,
+    /// The `on error container` role.
+    pub on_error_container: Hsla,
+    /// The `surface` role.
+    pub surface: Hsla,
+    /// The `surface dim` role.
+    pub surface_dim: Hsla,
+    /// The `surface bright` role.
+    pub surface_bright: Hsla,
+    /// The `surface container lowest` role.
+    pub surface_container_lowest: Hsla,
+    /// The `surface container low` role.
+    pub surface_container_low: Hsla,
+    /// The `surface container` role.
+    pub surface_container: Hsla,
+    /// The `surface container high` role.
+    pub surface_container_high: Hsla,
+    /// The `surface container highest` role.
+    pub surface_container_highest: Hsla,
+    /// The `on surface` role.
+    pub on_surface: Hsla,
+    /// The `on surface variant` role.
+    pub on_surface_variant: Hsla,
+    /// The `outline` role.
+    pub outline: Hsla,
+    /// The `outline variant` role.
+    pub outline_variant: Hsla,
+    /// The `inverse surface` role.
+    pub inverse_surface: Hsla,
+    /// The `inverse on surface` role.
+    pub inverse_on_surface: Hsla,
+    /// The `scrim` role.
+    pub scrim: Hsla,
+    /// The `shadow` role.
+    pub shadow: Hsla,
+}
+
+impl Colors {
+    /// The Material 3 baseline light scheme.
+    pub fn light() -> Self {
+        Self {
+            primary: rgb(0x6750A4).into(),
+            on_primary: rgb(0xFFFFFF).into(),
+            primary_container: rgb(0xEADDFF).into(),
+            on_primary_container: rgb(0x4F378B).into(),
+            inverse_primary: rgb(0xD0BCFF).into(),
+            primary_fixed: rgb(0xEADDFF).into(),
+            primary_fixed_dim: rgb(0xD0BCFF).into(),
+            on_primary_fixed: rgb(0x21005D).into(),
+            on_primary_fixed_variant: rgb(0x4F378B).into(),
+            secondary: rgb(0x625B71).into(),
+            on_secondary: rgb(0xFFFFFF).into(),
+            secondary_container: rgb(0xE8DEF8).into(),
+            on_secondary_container: rgb(0x4A4458).into(),
+            secondary_fixed: rgb(0xE8DEF8).into(),
+            secondary_fixed_dim: rgb(0xCCC2DC).into(),
+            on_secondary_fixed: rgb(0x1D192B).into(),
+            on_secondary_fixed_variant: rgb(0x4A4458).into(),
+            tertiary: rgb(0x7D5260).into(),
+            on_tertiary: rgb(0xFFFFFF).into(),
+            tertiary_container: rgb(0xFFD8E4).into(),
+            on_tertiary_container: rgb(0x633B48).into(),
+            tertiary_fixed: rgb(0xFFD8E4).into(),
+            tertiary_fixed_dim: rgb(0xEFB8C8).into(),
+            on_tertiary_fixed: rgb(0x31111D).into(),
+            on_tertiary_fixed_variant: rgb(0x633B48).into(),
+            error: rgb(0xB3261E).into(),
+            on_error: rgb(0xFFFFFF).into(),
+            error_container: rgb(0xF9DEDC).into(),
+            on_error_container: rgb(0x8C1D18).into(),
+            surface: rgb(0xFEF7FF).into(),
+            surface_dim: rgb(0xDED8E1).into(),
+            surface_bright: rgb(0xFEF7FF).into(),
+            surface_container_lowest: rgb(0xFFFFFF).into(),
+            surface_container_low: rgb(0xF7F2FA).into(),
+            surface_container: rgb(0xF3EDF7).into(),
+            surface_container_high: rgb(0xECE6F0).into(),
+            surface_container_highest: rgb(0xE6E0E9).into(),
+            on_surface: rgb(0x1D1B20).into(),
+            on_surface_variant: rgb(0x49454F).into(),
+            outline: rgb(0x79747E).into(),
+            outline_variant: rgb(0xCAC4D0).into(),
+            inverse_surface: rgb(0x322F35).into(),
+            inverse_on_surface: rgb(0xF5EFF7).into(),
+            scrim: rgb(0x000000).into(),
+            shadow: rgb(0x000000).into(),
+        }
+    }
+
+    /// The Material 3 baseline dark scheme.
+    pub fn dark() -> Self {
+        Self {
+            primary: rgb(0xD0BCFF).into(),
+            on_primary: rgb(0x381E72).into(),
+            primary_container: rgb(0x4F378B).into(),
+            on_primary_container: rgb(0xEADDFF).into(),
+            inverse_primary: rgb(0x6750A4).into(),
+            primary_fixed: rgb(0xEADDFF).into(),
+            primary_fixed_dim: rgb(0xD0BCFF).into(),
+            on_primary_fixed: rgb(0x21005D).into(),
+            on_primary_fixed_variant: rgb(0x4F378B).into(),
+            secondary: rgb(0xCCC2DC).into(),
+            on_secondary: rgb(0x332D41).into(),
+            secondary_container: rgb(0x4A4458).into(),
+            on_secondary_container: rgb(0xE8DEF8).into(),
+            secondary_fixed: rgb(0xE8DEF8).into(),
+            secondary_fixed_dim: rgb(0xCCC2DC).into(),
+            on_secondary_fixed: rgb(0x1D192B).into(),
+            on_secondary_fixed_variant: rgb(0x4A4458).into(),
+            tertiary: rgb(0xEFB8C8).into(),
+            on_tertiary: rgb(0x492532).into(),
+            tertiary_container: rgb(0x633B48).into(),
+            on_tertiary_container: rgb(0xFFD8E4).into(),
+            tertiary_fixed: rgb(0xFFD8E4).into(),
+            tertiary_fixed_dim: rgb(0xEFB8C8).into(),
+            on_tertiary_fixed: rgb(0x31111D).into(),
+            on_tertiary_fixed_variant: rgb(0x633B48).into(),
+            error: rgb(0xF2B8B5).into(),
+            on_error: rgb(0x601410).into(),
+            error_container: rgb(0x8C1D18).into(),
+            on_error_container: rgb(0xF9DEDC).into(),
+            surface: rgb(0x141218).into(),
+            surface_dim: rgb(0x141218).into(),
+            surface_bright: rgb(0x3B383E).into(),
+            surface_container_lowest: rgb(0x0F0D13).into(),
+            surface_container_low: rgb(0x1D1B20).into(),
+            surface_container: rgb(0x211F26).into(),
+            surface_container_high: rgb(0x2B2930).into(),
+            surface_container_highest: rgb(0x36343B).into(),
+            on_surface: rgb(0xE6E0E9).into(),
+            on_surface_variant: rgb(0xCAC4D0).into(),
+            outline: rgb(0x938F99).into(),
+            outline_variant: rgb(0x49454F).into(),
+            inverse_surface: rgb(0xE6E0E9).into(),
+            inverse_on_surface: rgb(0x322F35).into(),
+            scrim: rgb(0x000000).into(),
+            shadow: rgb(0x000000).into(),
+        }
+    }
+}
+
+/// Which of the two schemes is shown.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Appearance {
+    /// What the system says.
+    #[default]
+    System,
+    /// Always light.
+    Light,
+    /// Always dark.
+    Dark,
+}
+
+/// The colours of the app. Give it to [`crate::init`]; the default is the baseline.
+///
+/// Change it later with `cx.set_global`, then `cx.refresh_windows()`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Theme {
+    /// Used when the appearance is light.
+    pub light: Colors,
+    /// Used when the appearance is dark.
+    pub dark: Colors,
+    /// Which scheme is shown.
+    pub appearance: Appearance,
+}
+
+impl Global for Theme {}
+
+impl Default for Theme {
+    fn default() -> Self {
+        Self {
+            light: Colors::light(),
+            dark: Colors::dark(),
+            appearance: Appearance::System,
+        }
+    }
+}
+
+impl Theme {
+    /// The theme of the app, or the baseline when it gave none.
+    pub fn get(cx: &App) -> Self {
+        cx.try_global::<Self>().copied().unwrap_or_default()
+    }
+
+    /// Whether this window shows the dark scheme.
+    pub fn is_dark(&self, window: &Window) -> bool {
+        match self.appearance {
+            Appearance::Light => false,
+            Appearance::Dark => true,
+            Appearance::System => match window.appearance() {
+                WindowAppearance::Dark | WindowAppearance::VibrantDark => true,
+                WindowAppearance::Light | WindowAppearance::VibrantLight => false,
+            },
+        }
+    }
+
+    /// The colours a Component draws with, in this window.
+    pub fn colors(window: &Window, cx: &App) -> Colors {
+        let theme = Self::get(cx);
+        if theme.is_dark(window) {
+            theme.dark
+        } else {
+            theme.light
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::Rgba;
+
+    fn luminance(color: Hsla) -> f32 {
+        let Rgba { r, g, b, .. } = color.to_rgb();
+        let linear = |c: f32| {
+            if c <= 0.040_45 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+    }
+
+    fn contrast(a: Hsla, b: Hsla) -> f32 {
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    fn surfaces(c: &Colors) -> [Hsla; 6] {
+        [
+            c.surface,
+            c.surface_container_lowest,
+            c.surface_container_low,
+            c.surface_container,
+            c.surface_container_high,
+            c.surface_container_highest,
+        ]
+    }
+
+    /// Text on its background: 4.5:1.
+    fn text_pairs(c: &Colors) -> Vec<(Hsla, Hsla)> {
+        let mut pairs = vec![
+            (c.on_primary, c.primary),
+            (c.on_primary_container, c.primary_container),
+            (c.on_primary_fixed, c.primary_fixed),
+            (c.on_primary_fixed_variant, c.primary_fixed_dim),
+            (c.on_secondary, c.secondary),
+            (c.on_secondary_container, c.secondary_container),
+            (c.on_secondary_fixed, c.secondary_fixed),
+            (c.on_secondary_fixed_variant, c.secondary_fixed_dim),
+            (c.on_tertiary, c.tertiary),
+            (c.on_tertiary_container, c.tertiary_container),
+            (c.on_tertiary_fixed, c.tertiary_fixed),
+            (c.on_tertiary_fixed_variant, c.tertiary_fixed_dim),
+            (c.on_error, c.error),
+            (c.on_error_container, c.error_container),
+            (c.inverse_on_surface, c.inverse_surface),
+            (c.inverse_primary, c.inverse_surface),
+        ];
+        for surface in surfaces(c) {
+            pairs.extend([
+                (c.on_surface, surface),
+                (c.on_surface_variant, surface),
+                (c.primary, surface),
+                (c.error, surface),
+            ]);
+        }
+        pairs
+    }
+
+    #[test]
+    fn baseline_text_reaches_4_5_to_1() {
+        for colors in [Colors::light(), Colors::dark()] {
+            for (i, (text, back)) in text_pairs(&colors).into_iter().enumerate() {
+                let ratio = contrast(text, back);
+                assert!(ratio >= 4.5, "text pair {i}: {ratio}");
+            }
+        }
+    }
+
+    #[test]
+    fn baseline_outlines_and_focus_ring_reach_3_to_1() {
+        for colors in [Colors::light(), Colors::dark()] {
+            // The surfaces a control sits on: page, elevated button, dialog.
+            for surface in [
+                colors.surface,
+                colors.surface_container_low,
+                colors.surface_container_high,
+            ] {
+                assert!(contrast(colors.outline, surface) >= 3.0);
+                assert!(contrast(colors.primary, surface) >= 3.0);
+            }
+        }
+    }
+}

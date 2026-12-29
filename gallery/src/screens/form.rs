@@ -6,8 +6,8 @@
 use gpui::{Context, MouseDownEvent, div, prelude::*, px, rgb};
 use gpui_pocket::KeyboardType;
 use gpui_pocket_ui::material::{
-    Card, Checkbox, CircularProgressIndicator, FilledButton, MaterialTheme, OutlinedButton, Radio,
-    RadioGroup, Slider, Switch, TextButton, TextField, TextInput,
+    Button, Card, Checkbox, CircularProgressIndicator, MaterialTheme, Radio, RadioGroup, Slider,
+    Switch, TextField, TextInput, Variant,
 };
 use std::cell::RefCell;
 
@@ -403,8 +403,7 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
                             .on(router.dark_mode)
                             .label("Dark mode")
                             .on_toggle(cx.listener(|this, _, _, cx| {
-                                this.dark_mode = !this.dark_mode;
-                                cx.notify();
+                                this.toggle_dark(cx);
                             }))
                             .id("dark-switch"),
                     )
@@ -598,9 +597,9 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
                 .flex_row()
                 .gap_3()
                 .justify_end()
-                .child(TextButton::new("Cancel", theme).id("btn-cancel"))
-                .child(OutlinedButton::new("Save Draft", theme).id("btn-draft"))
-                .child(FilledButton::new("Submit", theme).id("btn-submit")),
+                .child(Button::new("btn-cancel", "Cancel").variant(Variant::Text))
+                .child(Button::new("btn-draft", "Save Draft").variant(Variant::Outlined))
+                .child(Button::new("btn-submit", "Submit")),
         )
         // ── Disabled state examples ──────────────────────────────────────
         .child(section_header("Disabled States", sub_text))

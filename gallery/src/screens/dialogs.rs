@@ -1,24 +1,27 @@
 //! Dialogs and bottom sheet.
 
-use gpui::{Div, div, prelude::*, px};
+use gpui::{Context, Div, div, prelude::*, px};
 use gpui_pocket_ui::material::{
-    BasicDialog, FullScreenDialog, MaterialTheme, SimpleDialog, bottom_sheet,
+    Button, FullScreenDialog, MaterialTheme, SimpleDialog, bottom_sheet,
 };
 
+use super::Router;
 use crate::common::{column, section_label};
 
 /// The page.
-pub fn render(theme: MaterialTheme, dark: bool) -> Div {
+pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -> Div {
+    let answer = router.answer.unwrap_or("Not asked yet");
     column()
         .child(section_label("Basic dialog", theme))
-        .child(
-            BasicDialog::new(theme)
-                .show_scrim(false)
-                .title("Discard draft?")
-                .content("The text will be lost.")
-                .dismiss_button("Cancel", |_, _, _| {})
-                .confirm_button("Discard", |_, _, _| {}),
-        )
+        .child(div().flex().child(
+            Button::new("open-dialog", "Open dialog").on_click(cx.listener(
+                |this, _, window, cx| {
+                    this.dialog.open(window, cx);
+                    cx.notify();
+                },
+            )),
+        ))
+        .child(answer)
         .child(section_label("Simple dialog", theme))
         .child(
             SimpleDialog::new(theme)
@@ -37,5 +40,5 @@ pub fn render(theme: MaterialTheme, dark: bool) -> Div {
             ),
         )
         .child(section_label("Bottom sheet", theme))
-        .child(bottom_sheet(dark))
+        .child(bottom_sheet(router.dark_mode))
 }

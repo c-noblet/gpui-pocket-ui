@@ -7,10 +7,10 @@
 //!
 //! ## Architecture
 //!
-//! All components use a **builder pattern** and implement `IntoElement`,
-//! making them composable with GPUI's standard `.child(...)` API. Click
-//! handlers use GPUI's `on_mouse_down` signature, so `cx.listener(...)`
-//! works directly.
+//! All components use a **builder pattern** and compose with GPUI's
+//! `.child(...)`. `button` and `dialog` follow `docs/component-model.md`: they
+//! read [`crate::theme::Theme`] and act on release. The others are Drafts that
+//! take a [`theme::MaterialTheme`] and act on `on_mouse_down`.
 //!
 //! ## Theme System
 //!
@@ -47,7 +47,7 @@
 //!
 //! | Module | Description |
 //! |--------|-------------|
-//! | [`button`] | ElevatedButton, FilledButton, FilledTonalButton, OutlinedButton, TextButton, IconButton |
+//! | [`button`] | Button: filled, tonal, elevated, outlined, text, icon |
 //! | [`fab`] | FloatingActionButton (small, regular, large) and ExtendedFab |
 //! | [`segmented`] | SegmentedButton |
 //! | [`bottom_app_bar`] | BottomAppBar |
@@ -82,13 +82,13 @@
 //!
 //! ```rust,ignore
 //! use gpui_pocket_ui::material::theme::MaterialTheme;
-//! use gpui_pocket_ui::material::button::FilledButton;
+//! use gpui_pocket_ui::material::button::Button;
 //! use gpui_pocket_ui::material::card::CardBuilder;
 //! use gpui_pocket_ui::material::scaffold::Scaffold;
 //!
 //! let theme = MaterialTheme::dark();
 //!
-//! let my_button = FilledButton::new("Accept", theme)
+//! let my_button = Button::new("accept", "Accept")
 //!     .on_click(cx.listener(|this, _, _, cx| { /* ... */ }));
 //!
 //! let my_card = CardBuilder::new(theme)
@@ -175,10 +175,7 @@ pub use tab_bar::TabBar;
 //  Convenience re-exports — Buttons & Actions
 // ═══════════════════════════════════════════════════════════════════════════════
 
-pub use button::{
-    ElevatedButton, FilledButton, FilledTonalButton, IconButton, IconButtonStyle, OutlinedButton,
-    TextButton,
-};
+pub use button::{Button, Variant};
 pub use fab::{ExtendedFab, FabColor, FabSize, FloatingActionButton};
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -209,7 +206,7 @@ pub use tooltip::{Tooltip, TooltipVariant};
 // ═══════════════════════════════════════════════════════════════════════════════
 
 pub use bottom_sheet::{bottom_sheet, sheet_item};
-pub use dialog::BasicDialog;
+pub use dialog::Dialog;
 pub use full_screen_dialog::FullScreenDialog;
 pub use menu::{Menu, MenuAnchor};
 pub use progress_indicator::{CircularProgressIndicator, LinearProgressIndicator};

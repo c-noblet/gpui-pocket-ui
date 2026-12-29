@@ -1,0 +1,98 @@
+//! What the host tests of the Components share.
+
+#![expect(clippy::arithmetic_side_effects, reason = "test positions and counts")]
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use gpui::{
+    Context, Entity, KeyDownEvent, KeyUpEvent, Keystroke, Pixels, Point, Render, TestAppContext,
+    TouchEvent, TouchId, TouchPhase, VisualTestContext, Window, point, px,
+};
+use serde_json::Value;
+
+use crate::theme::Theme;
+
+/// How many times something happened.
+#[derive(Clone, Default)]
+pub(crate) struct Count(Rc<Cell<usize>>);
+
+impl Count {
+    pub(crate) fn add(&self) {
+        self.0.set(self.0.get() + 1);
+    }
+
+    pub(crate) fn get(&self) -> usize {
+        self.0.get()
+    }
+}
+
+/// An active window showing `build`, with Pocket UI set up.
+pub(crate) fn open<V: Render + 'static>(
+    cx: &mut TestAppContext,
+    build: impl FnOnce(&mut Window, &mut Context<V>) -> V,
+) -> (Entity<V>, &mut VisualTestContext) {
+    cx.update(|cx| crate::init(Theme::default(), cx));
+    let (view, cx) = cx.add_window_view(build);
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    (view, cx)
+}
+
+/// A mouse click in the middle of the control with this id.
+pub(crate) fn tap(cx: &mut VisualTestContext, id: &'static str) {
+    let center = cx.debug_bounds(id).expect("no such control").center();
+    cx.simulate_click(center, gpui::Modifiers::none());
+}
+
+/// One event of a finger, as Android sends them.
+pub(crate) fn touch(cx: &mut VisualTestContext, phase: TouchPhase, position: Point<Pixels>) {
+    cx.simulate_event(TouchEvent {
+        id: TouchId(1),
+        phase,
+        position,
+        ..Default::default()
+    });
+}
+
+/// A finger tap in the middle of the control with this id.
+pub(crate) fn touch_tap(cx: &mut VisualTestContext, id: &'static str) {
+    let center = cx.debug_bounds(id).expect("no such control").center();
+    touch(cx, TouchPhase::Started, center);
+    touch(cx, TouchPhase::Ended, center);
+}
+
+/// A finger that goes down at `from`, moves vertically by `by` and lifts.
+pub(crate) fn swipe(cx: &mut VisualTestContext, from: Point<Pixels>, by: Pixels) {
+    touch(cx, TouchPhase::Started, from);
+    for step in 1..=4u8 {
+        let moved = point(px(0.0), by * (f32::from(step) / 4.0));
+        touch(cx, TouchPhase::Moved, from + moved);
+    }
+    touch(cx, TouchPhase::Ended, from + point(px(0.0), by));
+}
+
+/// A key pressed and released. `simulate_keystrokes` does not release, and a
+/// control clicks on release.
+pub(crate) fn press(cx: &mut VisualTestContext, key: &'static str) {
+    let keystroke = Keystroke::parse(key).expect("not a key");
+    cx.simulate_event(KeyDownEvent {
+        keystroke: keystroke.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
+    cx.simulate_event(KeyUpEvent { keystroke });
+}
+
+/// The nodes a screen reader is given: role, label, state and actions.
+pub(crate) fn tree(cx: &mut VisualTestContext) -> Vec<Value> {
+    cx.simulate_accessibility_activation();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let json = cx
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("no accessibility tree");
+    let tree: Value = serde_json::from_str(&json).expect("not JSON");
+    let nodes = tree["nodes"].as_object().expect("no nodes");
+    nodes.values().map(|node| node["aria"].clone()).collect()
+}

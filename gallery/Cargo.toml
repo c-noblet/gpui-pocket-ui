@@ -23,6 +23,9 @@ gpui-pocket = { git = "https://github.com/c-noblet/gpui-pocket", branch = "main"
 gpui-pocket-ui = { path = ".." }
 log = "0.4"
 
+[dev-dependencies]
+gpui = { version = "=0.3.0", default-features = false, features = ["test-support"] }
+
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "0.6"
 
