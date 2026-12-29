@@ -25,6 +25,9 @@ gpui-pocket = { git = "https://github.com/c-noblet/gpui-pocket", branch = "main"
 gpui-pocket-ui = { path = ".." }
 log = "0.4"
 
+[features]
+math = ["gpui-pocket-ui/math"]
+
 [dev-dependencies]
 gpui = { version = "=0.3.0", default-features = false, features = ["test-support"] }
 

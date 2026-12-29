@@ -1,5 +1,5 @@
-//! Lines of text that also hold what a run of text cannot: a reading above a group (ruby).
-//! Breaks are the Unicode ones, never inside such a group.
+//! Lines of text that also hold what a run of text cannot: a reading above a group (ruby) and a
+//! drawing on the baseline (a formula). Breaks are the Unicode ones, never inside such a group.
 // Geometry in floats and byte offsets inside one bounded text.
 #![allow(
     clippy::arithmetic_side_effects,
@@ -18,6 +18,11 @@ use gpui::{
 use icu_segmenter::LineSegmenter;
 use unicode_segmentation::UnicodeSegmentation;
 
+#[cfg(feature = "math")]
+use super::drawing::Drawing;
+#[cfg(feature = "math")]
+use gpui::fill;
+
 /// The size of a reading against its base.
 pub(crate) const READING_SIZE: f32 = 0.5;
 /// The line of a reading, against the size of the reading.
@@ -35,6 +40,9 @@ pub(crate) struct Atom {
 pub(crate) enum AtomKind {
     /// The reading above it.
     Ruby(SharedString),
+    /// What is drawn in place of it.
+    #[cfg(feature = "math")]
+    Drawing(Rc<Drawing>),
 }
 
 /// What is laid out: the text, its styles and its whole groups, in order.
@@ -54,6 +62,9 @@ pub(crate) struct Content {
 enum Shape {
     Text(Box<ShapedLine>),
     Ruby(Box<(ShapedLine, ShapedLine)>),
+    /// And how much it was shrunk to fit a line.
+    #[cfg(feature = "math")]
+    Drawing(Rc<Drawing>, f32),
 }
 
 struct Part {
@@ -92,6 +103,12 @@ pub(crate) struct FlowLayout(Rc<RefCell<Placed>>);
 
 struct Shaper<'a> {
     content: &'a Content,
+    /// The width of a line.
+    #[cfg_attr(
+        not(feature = "math"),
+        expect(dead_code, reason = "only drawings shrink")
+    )]
+    room: Pixels,
     window: &'a Window,
 }
 
@@ -130,9 +147,23 @@ impl Shaper<'_> {
         }
     }
 
+    #[cfg(feature = "math")]
+    fn drawing(&self, drawing: &Rc<Drawing>) -> (Shape, Pixels) {
+        let width = drawing.extent().0;
+        // Too wide for a line by itself: made smaller, but for the smallest widths asked.
+        let shrunk = if width > self.room && self.room > px(0.0) {
+            self.room / width
+        } else {
+            1.0
+        };
+        (Shape::Drawing(drawing.clone(), shrunk), width * shrunk)
+    }
+
     fn atom(&self, atom: &Atom) -> Part {
         let range = atom.range.clone();
         let (shape, width) = match &atom.kind {
+            #[cfg(feature = "math")]
+            AtomKind::Drawing(drawing) => self.drawing(drawing),
             AtomKind::Ruby(reading) => {
                 let runs = self.runs(&range);
                 let base = self.line(
@@ -178,6 +209,22 @@ impl Shaper<'_> {
             parts.push(self.text(at..range.end));
         }
         parts
+    }
+
+    /// Shrink the drawing of a stretch wider than a line, so that what touches it (a full stop)
+    /// stays with it.
+    #[cfg(feature = "math")]
+    fn tighten(&self, parts: Vec<Part>, range: Range<usize>) -> Vec<Part> {
+        let wide = inked(&parts, &self.content.text);
+        let drawn = parts
+            .iter()
+            .filter(|part| matches!(part.shape, Shape::Drawing(..)))
+            .fold(px(0.0), |sum, part| sum + part.width);
+        let room = self.room - (wide - drawn);
+        if wide <= self.room || room <= self.room / 2.0 {
+            return parts;
+        }
+        Shaper { room, ..*self }.segment(range)
     }
 
     /// A stretch wider than a line, cut between characters; groups stay whole.
@@ -243,13 +290,19 @@ fn inked(parts: &[Part], text: &str) -> Pixels {
 
 /// Fills lines no wider than `room`.
 fn flow(content: &Content, room: Pixels, window: &Window) -> (Vec<Line>, Pixels) {
-    let shaper = Shaper { content, window };
+    let shaper = Shaper {
+        content,
+        room,
+        window,
+    };
     let mut rows: Vec<Vec<Part>> = vec![Vec::new()];
     let mut used = px(0.0);
     let mut widest = px(0.0);
     let mut from = 0;
     for (to, forced) in breaks(content) {
         let parts = shaper.segment(from..to);
+        #[cfg(feature = "math")]
+        let parts = shaper.tighten(parts, from..to);
         from = to;
         let wide = inked(&parts, &content.text);
         let pieces = if wide > room {
@@ -282,9 +335,28 @@ fn flow(content: &Content, room: Pixels, window: &Window) -> (Vec<Line>, Pixels)
     (stack(content, rows, room, window), widest)
 }
 
+/// The height and depth of a line of text, or more for what it draws.
+fn heights(parts: &[Part], above: Pixels, below: Pixels) -> (Pixels, Pixels) {
+    #[cfg(feature = "math")]
+    let (above, below) = parts.iter().fold((above, below), |(above, below), part| {
+        let Shape::Drawing(drawing, shrunk) = &part.shape else {
+            return (above, below);
+        };
+        let (_, high, low) = drawing.extent();
+        (above.max(high * *shrunk), below.max(low * *shrunk))
+    });
+    #[cfg(not(feature = "math"))]
+    let _ = parts;
+    (above, below)
+}
+
 /// Gives each line its height, its baseline and its place.
 fn stack(content: &Content, rows: Vec<Vec<Part>>, room: Pixels, window: &Window) -> Vec<Line> {
-    let shaper = Shaper { content, window };
+    let shaper = Shaper {
+        content,
+        room,
+        window,
+    };
     // The ascent and descent of the font, which an empty or drawn line still needs.
     let probe = shaper.line("x", &shaper.runs(&(0..1)), content.font_size);
     let half = (content.line_height - probe.ascent - probe.descent) / 2.0;
@@ -304,7 +376,7 @@ fn stack(content: &Content, rows: Vec<Vec<Part>>, room: Pixels, window: &Window)
     let mut end = 0;
     let mut lines = Vec::with_capacity(rows.len());
     for parts in rows {
-        let (ascent, descent) = (above + ruby, below);
+        let (ascent, descent) = heights(&parts, above + ruby, below);
         let start = parts.first().map_or(end, |p| p.range.start);
         end = parts.last().map_or(start, |p| p.range.end);
         let width = inked(&parts, &content.text);
@@ -370,6 +442,10 @@ impl FlowLayout {
                 Shape::Text(shaped) => part.range.start + shaped.closest_index_for_x(within),
                 Shape::Ruby(_) if within * 2.0 < part.width => part.range.start,
                 Shape::Ruby(_) => part.range.end,
+                #[cfg(feature = "math")]
+                Shape::Drawing(..) if within * 2.0 < part.width => part.range.start,
+                #[cfg(feature = "math")]
+                Shape::Drawing(..) => part.range.end,
             });
         }
         Err(line.range.end)
@@ -422,6 +498,8 @@ impl Line {
                         shaped.x_for_index(index.saturating_sub(part.range.start))
                     }
                     Shape::Ruby(_) => px(0.0),
+                    #[cfg(feature = "math")]
+                    Shape::Drawing(..) => px(0.0),
                 };
         }
         self.width
@@ -452,6 +530,14 @@ impl Line {
                     let above = point(x + (part.width - reading.width) / 2.0, box_top - small);
                     paint_line(reading, above, small, window, cx);
                 }
+                #[cfg(feature = "math")]
+                Shape::Drawing(drawing, shrunk) => {
+                    if let Some(color) = content.background_at(part.range.start) {
+                        let area = size(part.width, content.line_height);
+                        window.paint_quad(fill(Bounds::new(point(x, box_top), area), color));
+                    }
+                    drawing.paint(point(x, baseline), *shrunk, window);
+                }
             }
         }
     }
@@ -469,6 +555,18 @@ fn paint_line(
         .and_then(|()| line.paint(origin, height, TextAlign::Left, None, window, cx));
     if let Err(error) = painted {
         log::warn!("text not drawn: {error}");
+    }
+}
+
+#[cfg(feature = "math")]
+impl Content {
+    fn background_at(&self, index: usize) -> Option<Hsla> {
+        let mut at = 0;
+        let run = self.runs.iter().find(|run| {
+            at += run.len;
+            index < at
+        });
+        run.and_then(|run| run.background_color)
     }
 }
 

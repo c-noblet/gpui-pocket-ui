@@ -6,9 +6,9 @@ use std::ops::Range;
 
 use gpui::accesskit::{Action, Role};
 use gpui::{
-    AnyElement, Context, Div, Font, FontStyle, FontWeight, HighlightStyle, KeyDownEvent, Pixels,
-    ScrollHandle, SharedString, Stateful, StrikethroughStyle, StyledText, TextRun, TextStyle,
-    Window, div, point, prelude::*, px, relative, rems, svg, transparent_black,
+    AnyElement, App, Context, Div, Font, FontStyle, FontWeight, HighlightStyle, KeyDownEvent,
+    Pixels, ScrollHandle, SharedString, Stateful, StrikethroughStyle, StyledText, TextRun,
+    TextStyle, Window, div, point, prelude::*, px, relative, rems, svg, transparent_black,
 };
 use pulldown_cmark::Alignment;
 
@@ -17,7 +17,8 @@ use super::leaf::{Body, Leaf, LinkBox};
 use super::parse::{Group, GroupKind, Item, Mark, Node, Rich};
 use crate::icon;
 use crate::material::flow::{Atom, AtomKind, Content, Flow, READING_SIZE};
-use crate::material::ruby::spoken;
+#[cfg(feature = "math")]
+use crate::material::{drawing::State, formula};
 use crate::theme::{Colors, Theme};
 
 /// The longest line that stays easy to read, in rems (about 80 characters).
@@ -132,7 +133,7 @@ impl Markdown {
     }
 }
 
-fn pen_color(cx: &gpui::App, window: &Window) -> gpui::Hsla {
+fn pen_color(cx: &App, window: &Window) -> gpui::Hsla {
     Theme::colors(window, cx).on_surface
 }
 
@@ -151,6 +152,8 @@ impl Pen<'_> {
             Node::Paragraph(text) => self.paragraph(text, String::new(), window, cx),
             Node::Heading(level, text) => self.heading(*level, text, window, cx),
             Node::Code(text) => self.code(text, cx),
+            #[cfg(feature = "math")]
+            Node::Math(text) => self.math(text, window, cx),
             Node::Quote(nodes) => self.quote(nodes, window, cx),
             Node::List { start, items } => self.list(*start, items, window, cx),
             Node::Table { align, rows } => self.table(align, rows, window, cx),
@@ -207,13 +210,16 @@ impl Pen<'_> {
     ) -> Flow {
         let shown = SharedString::from(text.text.clone());
         let reading = self.colors.on_surface_variant;
-        let atoms: Vec<Atom> = text.groups.iter().map(atom).collect();
-        Flow::new(move |shaping, _| {
+        let groups = text.groups.clone();
+        Flow::new(move |shaping, _app| {
             let style = shaping.text_style();
             let rem = shaping.rem_size();
+            let runs = runs(&style, shown.len(), &highlights, &code);
+            let font_size = style.font_size.to_pixels(rem);
+            let atoms = atoms(&groups, &runs, font_size, shaping, _app);
             Content {
-                runs: runs(&style, shown.len(), &highlights, &code),
-                font_size: style.font_size.to_pixels(rem),
+                runs,
+                font_size,
                 line_height: style.line_height_in_pixels(rem),
                 align: style.text_align,
                 text: shown,
@@ -331,6 +337,40 @@ impl Pen<'_> {
             .font_weight(weight)
             .child(self.leaf(text, cx))
             .into_any_element()
+    }
+
+    /// A formula on its own line, centered, that scrolls sideways when it is wide.
+    #[cfg(feature = "math")]
+    fn math(&mut self, text: &Rich, window: &mut Window, cx: &mut Context<Markdown>) -> AnyElement {
+        let label: SharedString = spoken_run(text).into();
+        let rem = window.rem_size();
+        let font_size = rems(BODY.0).to_pixels(rem);
+        // Its width is asked here, so that a wide one can scroll rather than shrink.
+        let width = text.groups.iter().find_map(|group| {
+            let GroupKind::Math { tex, block } = &group.kind else {
+                return None;
+            };
+            let color = self.colors.on_surface;
+            let scale = window.scale_factor();
+            match formula::request(tex, *block, font_size, color, scale, cx) {
+                State::Ready(drawing) => Some(drawing.extent().0),
+                State::Pending | State::Failed => None,
+            }
+        });
+        let body = div()
+            .id(("leaf", text.id))
+            .role(Role::Math)
+            .aria_label(label.clone())
+            .flex_grow(1.0)
+            .flex_shrink_0()
+            .map(|sized| match width {
+                Some(width) => sized.min_w(width + px(8.0)),
+                None => sized.w_full().flex_shrink(1.0),
+            })
+            .px(px(4.0))
+            .text_center()
+            .child(self.leaf(text, cx));
+        self.sideways(label, body).into_any_element()
     }
 
     /// A box that scrolls sideways, by finger, arrow keys and screen reader.
@@ -512,6 +552,8 @@ impl Pen<'_> {
                 | Node::List { .. }
                 | Node::Table { .. }
                 | Node::Rule => self.node(node, window, cx),
+                #[cfg(feature = "math")]
+                Node::Math(_) => self.node(node, window, cx),
             });
         }
         div()
@@ -636,20 +678,68 @@ impl Pen<'_> {
     }
 }
 
-fn atom(group: &Group) -> Atom {
-    let kind = match &group.kind {
-        GroupKind::Ruby(reading) => AtomKind::Ruby(reading.clone().into()),
-    };
-    Atom {
-        range: group.range.clone(),
-        kind,
-    }
+/// The groups that are drawn whole now. A formula still being rendered, or that cannot be, is
+/// left as its source.
+fn atoms(
+    groups: &[Group],
+    _runs: &[TextRun],
+    _font_size: Pixels,
+    _window: &Window,
+    _cx: &mut App,
+) -> Vec<Atom> {
+    #[cfg_attr(
+        not(feature = "math"),
+        expect(
+            clippy::unnecessary_filter_map,
+            reason = "formulas are not always drawn"
+        )
+    )]
+    let drawn = groups.iter().filter_map(|group| {
+        let kind = match &group.kind {
+            GroupKind::Ruby(reading) => AtomKind::Ruby(reading.clone().into()),
+            #[cfg(feature = "math")]
+            GroupKind::Math { tex, block } => {
+                let color = color_at(_runs, group.range.start)?;
+                let scale = _window.scale_factor();
+                match formula::request(tex, *block, _font_size, color, scale, _cx) {
+                    State::Ready(drawing) => AtomKind::Drawing(drawing),
+                    State::Pending | State::Failed => return None,
+                }
+            }
+        };
+        Some(Atom {
+            range: group.range.clone(),
+            kind,
+        })
+    });
+    drawn.collect()
 }
 
-/// What a screen reader says for a run.
+#[cfg(feature = "math")]
+fn color_at(runs: &[TextRun], index: usize) -> Option<gpui::Hsla> {
+    let mut at = 0;
+    let run = runs.iter().find(|run| {
+        at += run.len;
+        index < at
+    });
+    run.map(|run| run.color)
+}
+
+/// What a screen reader says for a run: readings in place of their bases, formulas made readable.
 fn spoken_run(text: &Rich) -> String {
-    let atoms: Vec<Atom> = text.groups.iter().map(atom).collect();
-    spoken(&text.text, &atoms)
+    let mut out = String::new();
+    let mut at = 0;
+    for group in &text.groups {
+        out.push_str(&text.text[at..group.range.start]);
+        match &group.kind {
+            GroupKind::Ruby(reading) => out.push_str(reading),
+            #[cfg(feature = "math")]
+            GroupKind::Math { tex, .. } => out.push_str(&formula::readable(tex)),
+        }
+        at = group.range.end;
+    }
+    out.push_str(&text.text[at..]);
+    out
 }
 
 /// The highlights and font families, which do not overlap in part, as the runs that cover a text.
@@ -707,7 +797,19 @@ fn readings_over(text: &Rich, font: &Font, size: Pixels, window: &Window) -> Pix
             .width
     };
     text.groups.iter().take(80).fold(px(0.0), |sum, group| {
-        let GroupKind::Ruby(reading) = &group.kind;
+        #[cfg_attr(
+            not(feature = "math"),
+            expect(
+                clippy::infallible_destructuring_match,
+                reason = "readings are not the only groups"
+            )
+        )]
+        let reading = match &group.kind {
+            GroupKind::Ruby(reading) => reading,
+            // Its source is what was measured.
+            #[cfg(feature = "math")]
+            GroupKind::Math { .. } => return sum,
+        };
         let base = width(&text.text[group.range.clone()], size);
         sum + (width(reading, size * READING_SIZE) - base).max(px(0.0))
     })

@@ -13,6 +13,7 @@ pub mod drawer;
 pub mod feedback;
 pub mod fields;
 pub mod form;
+pub mod formulas;
 pub mod glass;
 pub mod lists;
 pub mod markdown;
@@ -83,10 +84,11 @@ pub enum Screen {
     Tooltips,
     Markdown,
     Readings,
+    Formulas,
 }
 
 impl Screen {
-    const PAGES: [Screen; 16] = [
+    const PAGES: [Screen; 17] = [
         Screen::Buttons,
         Screen::Chips,
         Screen::Selection,
@@ -103,6 +105,7 @@ impl Screen {
         Screen::Tooltips,
         Screen::Markdown,
         Screen::Readings,
+        Screen::Formulas,
     ];
 
     /// Title shown in the app bar and on the index.
@@ -125,6 +128,7 @@ impl Screen {
             Screen::Tooltips => "Tooltips",
             Screen::Markdown => "Markdown",
             Screen::Readings => "Readings",
+            Screen::Formulas => "Formulas",
         }
     }
 
@@ -148,6 +152,7 @@ impl Screen {
             Screen::Tooltips => "tooltips",
             Screen::Markdown => "markdown",
             Screen::Readings => "readings",
+            Screen::Formulas => "formulas",
         }
     }
 
@@ -192,6 +197,7 @@ pub struct Router {
     pub(crate) navigation: navigation::State,
     lesson: Entity<Markdown>,
     readings: Entity<Markdown>,
+    formulas: Entity<Markdown>,
 }
 
 impl Router {
@@ -219,6 +225,7 @@ impl Router {
             navigation: navigation::State::default(),
             lesson: cx.new(|cx| Markdown::new("lesson", cx).with_text(markdown::LESSON)),
             readings: cx.new(|cx| Markdown::new("readings", cx).with_text(readings::LESSON)),
+            formulas: cx.new(|cx| Markdown::new("formulas", cx).with_text(formulas::LESSON)),
         }
     }
 
@@ -313,6 +320,7 @@ impl Router {
             Screen::Tooltips => tooltips::render(self, cx).into_any_element(),
             Screen::Markdown => markdown::render(&self.lesson).into_any_element(),
             Screen::Readings => readings::render(&self.readings).into_any_element(),
+            Screen::Formulas => formulas::render(&self.formulas).into_any_element(),
         }
     }
 

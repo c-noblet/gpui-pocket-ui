@@ -52,6 +52,9 @@ pub(super) struct Group {
 pub(super) enum GroupKind {
     /// The reading above the base, which is the text of the group.
     Ruby(String),
+    /// A formula; the text of the group is its source, dollars included.
+    #[cfg(feature = "math")]
+    Math { tex: String, block: bool },
 }
 
 /// One run of selectable text.
@@ -80,6 +83,9 @@ pub(super) enum Node {
     Paragraph(Rich),
     Heading(u8, Rich),
     Code(Rich),
+    /// A formula on its own; its text is its source.
+    #[cfg(feature = "math")]
+    Math(Rich),
     Quote(Vec<Node>),
     List {
         start: Option<u64>,
@@ -98,6 +104,8 @@ impl Node {
     pub(super) fn leaves<'a>(&'a self, out: &mut Vec<&'a Rich>) {
         match self {
             Node::Paragraph(text) | Node::Heading(_, text) | Node::Code(text) => out.push(text),
+            #[cfg(feature = "math")]
+            Node::Math(text) => out.push(text),
             Node::Quote(nodes) => nodes.iter().for_each(|node| node.leaves(out)),
             Node::List { items, .. } => {
                 for node in items.iter().flat_map(|item| &item.nodes) {
@@ -187,8 +195,11 @@ pub(super) fn is_allowed(url: &str) -> bool {
 
 /// The blocks of `source`, which starts at byte `offset` of the whole text.
 fn parse(source: &str, offset: usize) -> Vec<Block> {
-    let options =
+    let mut options =
         Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
+    if cfg!(feature = "math") {
+        options |= Options::ENABLE_MATH;
+    }
     let mut builder = Builder::default();
     let events = Parser::new_ext(source, options).into_offset_iter();
     for (event, range) in events.take(MAX_EVENTS) {
@@ -251,6 +262,10 @@ impl Builder {
                 let end = self.length();
                 self.mark(start..end, Mark::Code);
             }
+            #[cfg(feature = "math")]
+            Event::InlineMath(tex) => self.math(&tex, false),
+            #[cfg(feature = "math")]
+            Event::DisplayMath(tex) => self.math(&tex, true),
             Event::SoftBreak => self.push(" "),
             Event::HardBreak => self.push("\n"),
             Event::Rule => {
@@ -263,6 +278,24 @@ impl Builder {
                 }
             }
             _ => {}
+        }
+    }
+
+    #[cfg(feature = "math")]
+    fn math(&mut self, tex: &str, block: bool) {
+        let tex = tex.replace('\r', "");
+        let fence = if block { "$$" } else { "$" };
+        let start = self.length();
+        self.push(&format!("{fence}{tex}{fence}"));
+        let end = self.length();
+        if let Some((_, rich)) = &mut self.text {
+            rich.groups.push(Group {
+                range: start..end,
+                kind: GroupKind::Math {
+                    tex: tex.trim().to_owned(),
+                    block,
+                },
+            });
         }
     }
 
@@ -430,7 +463,7 @@ impl Builder {
         }
         match leaf {
             Leaf::Paragraph if rich.text.is_empty() && rich.pictures.is_empty() => {}
-            Leaf::Paragraph => self.add(Node::Paragraph(rich)),
+            Leaf::Paragraph => self.add(paragraph(rich)),
             Leaf::Heading(level) => self.add(Node::Heading(level, rich)),
             Leaf::Code => self.add(Node::Code(rich)),
             Leaf::Cell => {
@@ -474,6 +507,21 @@ impl Builder {
     }
 }
 
+/// A paragraph that is one formula on its own is that formula.
+fn paragraph(rich: Rich) -> Node {
+    #[cfg(feature = "math")]
+    {
+        let alone = |group: &Group| {
+            group.range == (0..rich.text.len())
+                && matches!(group.kind, GroupKind::Math { block: true, .. })
+        };
+        if matches!(rich.groups.as_slice(), [group] if alone(group)) {
+            return Node::Math(rich);
+        }
+    }
+    Node::Paragraph(rich)
+}
+
 /// Keeps only the base of each `{base|reading}` of a run, and remembers its reading. Groups
 /// that touch inline code stay as written.
 #[expect(
@@ -485,11 +533,13 @@ fn annotate(rich: &mut Rich) {
         return;
     }
     let source = std::mem::take(&mut rich.text);
+    // Stretches kept as written: inline code and the sources of formulas.
     let code: Vec<Range<usize>> = rich
         .marks
         .iter()
         .filter(|(_, mark)| *mark == Mark::Code)
         .map(|(range, _)| range.clone())
+        .chain(rich.groups.iter().map(|group| group.range.clone()))
         .collect();
     // What was cut: where it starts in the source, and how much.
     let mut cuts: Vec<(usize, usize)> = Vec::new();
@@ -523,6 +573,15 @@ fn annotate(rich: &mut Rich) {
             }
         }
     }
+    shift(rich, &cuts);
+}
+
+/// Moves the ranges of a run back by what was cut before them.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "offsets inside one bounded text"
+)]
+fn shift(rich: &mut Rich, cuts: &[(usize, usize)]) {
     let moved = |offset: usize| {
         let gone: usize = cuts
             .iter()
@@ -536,6 +595,13 @@ fn annotate(rich: &mut Rich) {
     for link in &mut rich.links {
         link.range = moved(link.range.start)..moved(link.range.end);
     }
+    for group in &mut rich.groups {
+        // The new readings are already in the new offsets.
+        if !matches!(group.kind, GroupKind::Ruby(_)) {
+            group.range = moved(group.range.start)..moved(group.range.end);
+        }
+    }
+    rich.groups.sort_by_key(|group| group.range.start);
 }
 
 /// Gives every run its number in the block and what separates it from the one before.
@@ -544,6 +610,8 @@ fn number(node: &mut Node, next: &mut usize, between: &'static str) {
         Node::Paragraph(text) | Node::Heading(_, text) | Node::Code(text) => {
             take(text, next, between);
         }
+        #[cfg(feature = "math")]
+        Node::Math(text) => take(text, next, between),
         Node::Table { rows, .. } => {
             for row in rows {
                 for (column, cell) in row.iter_mut().enumerate() {

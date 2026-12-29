@@ -158,7 +158,18 @@ pub(crate) fn spoken(text: &str, atoms: &[Atom]) -> String {
     let mut out = String::new();
     let mut at = 0;
     for atom in atoms {
-        let AtomKind::Ruby(reading) = &atom.kind;
+        #[cfg_attr(
+            not(feature = "math"),
+            expect(
+                clippy::infallible_destructuring_match,
+                reason = "readings are not the only groups"
+            )
+        )]
+        let reading = match &atom.kind {
+            AtomKind::Ruby(reading) => reading,
+            #[cfg(feature = "math")]
+            AtomKind::Drawing(_) => continue,
+        };
         out.push_str(&text[at..atom.range.start]);
         out.push_str(reading);
         at = atom.range.end;

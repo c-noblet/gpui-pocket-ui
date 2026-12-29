@@ -108,8 +108,12 @@ pub mod bottom_app_bar;
 pub mod card;
 pub mod chip;
 pub mod divider;
+#[cfg(feature = "math")]
+mod drawing;
 pub mod expansion_tile;
 mod flow;
+#[cfg(feature = "math")]
+mod formula;
 pub mod list_tile;
 pub mod markdown;
 pub mod ruby;

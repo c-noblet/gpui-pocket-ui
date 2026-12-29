@@ -1,5 +1,8 @@
 //! Markdown, read-only: headings, lists, emphasis, links, inline code and code blocks, quotes,
 //! tables, rules and readings written `{base|reading}` (see [`Ruby`](crate::material::Ruby)).
+//! With the `math` feature, `$formulas$` and `$$formulas$$` are typeset as KaTeX would, in the
+//! background; one it cannot draw shows its source, and a screen reader reads the source with its
+//! commands turned into characters.
 //! It is an entity: it keeps the parsed text and the selection.
 //!
 //! ```rust,ignore

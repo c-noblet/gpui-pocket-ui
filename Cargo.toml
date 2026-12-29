@@ -21,6 +21,18 @@ icu_segmenter = "2"
 # The Markdown parser; its HTML writer is not needed.
 pulldown-cmark = { version = "0.13", default-features = false }
 
+# Formulas (`math`): parser and layout of KaTeX in Rust, drawn with the KaTeX fonts (SIL OFL).
+ratex-parser = { version = "=0.1.16", optional = true }
+ratex-layout = { version = "=0.1.16", optional = true }
+ratex-render = { version = "=0.1.16", features = ["embed-fonts"], optional = true }
+ratex-types = { version = "=0.1.16", optional = true }
+# What gpui paints an image from.
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+
+[features]
+# Draw `$formulas$` in Markdown.
+math = ["dep:ratex-parser", "dep:ratex-layout", "dep:ratex-render", "dep:ratex-types", "dep:image"]
+
 [dev-dependencies]
 gpui = { version = "=0.3.0", default-features = false, features = ["test-support"] }
 serde_json = "1"

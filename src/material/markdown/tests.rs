@@ -70,6 +70,8 @@ fn all_text(document: &Document) -> String {
 
 fn depth(node: &Node) -> usize {
     match node {
+        #[cfg(feature = "math")]
+        Node::Math(_) => 0,
         Node::Quote(nodes) => 1 + nodes.iter().map(depth).max().unwrap_or(0),
         Node::List { items, .. } => {
             2 + items
@@ -523,4 +525,40 @@ fn a_text_with_readings_is_selected_and_said_once(cx: &mut TestAppContext) {
         !selected.is_empty() && "日本語を ".starts_with(&selected),
         "{selected:?}"
     );
+}
+
+#[cfg(feature = "math")]
+const FORMULAS: &str = "Pour $x^2 \\leq {a|b}$ on a :\n\n$$\\frac{1}{2}$$\n\nFin $\\frac{1}{$ là.";
+
+#[cfg(feature = "math")]
+#[test]
+fn a_formula_is_copied_as_its_source() {
+    let document = parsed(FORMULAS);
+    assert!(matches!(document.blocks[1].node, Node::Math(_)));
+    let text = all_text(&document);
+    assert_eq!(
+        text,
+        "Pour $x^2 \\leq {a|b}$ on a :\n\n$$\\frac{1}{2}$$\n\nFin $\\frac{1}{$ là."
+    );
+}
+
+#[cfg(feature = "math")]
+#[gpui::test]
+fn formulas_are_drawn_once_rendered_and_said_readably(cx: &mut TestAppContext) {
+    let (markdown, cx) = page(cx, with(FORMULAS));
+    cx.run_until_parked();
+    let said = format!("{:?}", tree(cx));
+    assert!(said.contains("x^2 ≤"), "{said}");
+    assert!(said.contains("(1)/(2)"), "{said}");
+
+    // A drawn formula takes its own width, not that of its source: the text after it moves.
+    let narrow = cx.update(|_, app| {
+        let drawn = &markdown.read(app).drawn;
+        drawn[&(0, 0)].layout.position_for_index(22).unwrap()
+    });
+    let wide = cx.update(|_, app| {
+        let drawn = &markdown.read(app).drawn;
+        drawn[&(0, 0)].layout.position_for_index(5).unwrap()
+    });
+    assert!(narrow.x > wide.x);
 }
