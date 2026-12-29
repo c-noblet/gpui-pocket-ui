@@ -162,7 +162,8 @@ def find(page, name, cls=None, want=True):
     nodes = dump()
     for direction in [True] * 8 + [False] * 16:
         top = top_of(nodes)
-        for n in nodes:
+        # A control first: a page can carry the name of its own dot.
+        for n in sorted(nodes, key=lambda n: not n.focusable):
             if re.fullmatch(name, n.name, re.S) and cls in (None, n.cls):
                 if n.y0 >= top - 16 and n.y1 <= HEIGHT * 0.975 and n.y1 > n.y0:
                     return n
