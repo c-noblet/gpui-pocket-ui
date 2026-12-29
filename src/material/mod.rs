@@ -77,7 +77,7 @@
 //! | Module | Description |
 //! |--------|-------------|
 //! | [`snackbar`] | Single-line and multi-line snackbar banners |
-//! | [`bottom_sheet`] | Modal bottom sheet with drag handle |
+//! | [`bottom_sheet`] | BottomSheet, modal, with a drag handle |
 //!
 //! ## Quick Start
 //!
@@ -210,7 +210,7 @@ pub use tooltip::{Tooltip, TooltipVariant};
 //  Convenience re-exports — Feedback & Overlays
 // ═══════════════════════════════════════════════════════════════════════════════
 
-pub use bottom_sheet::{bottom_sheet, sheet_item};
+pub use bottom_sheet::BottomSheet;
 pub use dialog::Dialog;
 pub use full_screen_dialog::FullScreenDialog;
 pub use menu::{Menu, MenuAnchor, MenuItem};

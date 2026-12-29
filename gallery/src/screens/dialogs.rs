@@ -1,7 +1,7 @@
 //! Dialogs and bottom sheet.
 
 use gpui::{Context, Div, div, prelude::*};
-use gpui_pocket_ui::material::{Button, MaterialTheme, bottom_sheet};
+use gpui_pocket_ui::material::{Button, MaterialTheme};
 
 use super::{Router, overlays};
 use crate::common::{column, section_label};
@@ -33,5 +33,7 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
             Button::new("open-event", "New event").on_click(overlays::opens(cx, |s| &mut s.event)),
         ))
         .child(section_label("Bottom sheet", theme))
-        .child(bottom_sheet(router.dark_mode))
+        .child(div().flex().child(
+            Button::new("open-share", "Share").on_click(overlays::opens(cx, |s| &mut s.share)),
+        ))
 }

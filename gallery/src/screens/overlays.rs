@@ -2,7 +2,8 @@
 
 use gpui::{App, Context, Window, prelude::*};
 use gpui_pocket_ui::material::{
-    DialogOption, FullScreenDialog, Menu, MenuAnchor, MenuItem, SimpleDialog,
+    BottomSheet, Button, DialogOption, FullScreenDialog, Menu, MenuAnchor, MenuItem, SimpleDialog,
+    Variant,
 };
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 
@@ -15,6 +16,7 @@ pub(crate) struct State {
     wrap_lines: bool,
     pub(crate) account: OverlayState,
     pub(crate) event: OverlayState,
+    pub(crate) share: OverlayState,
     pub(crate) chosen: &'static str,
 }
 
@@ -26,6 +28,7 @@ impl State {
             wrap_lines: false,
             account: OverlayState::new(cx),
             event: OverlayState::new(cx),
+            share: OverlayState::new(cx),
             chosen: "Nothing chosen yet",
         }
     }
@@ -113,9 +116,25 @@ fn event<'a>(state: &'a State, cx: &mut Context<Router>) -> FullScreenDialog<'a>
         .child(gpui::div().child("What the event needs goes here. ".repeat(40)))
 }
 
+fn share<'a>(state: &'a State, cx: &mut Context<Router>) -> BottomSheet<'a> {
+    let pick: Pick = |s| &mut s.share;
+    BottomSheet::new(&state.share, "Share", "Close", closes(cx, pick, None))
+        .child(
+            Button::new("share-link", "Copy the link")
+                .variant(Variant::Text)
+                .on_click(closes(cx, pick, Some("Link copied"))),
+        )
+        .child(
+            Button::new("share-mail", "Send by mail")
+                .variant(Variant::Text)
+                .on_click(closes(cx, pick, Some("Mail chosen"))),
+        )
+}
+
 /// Add every overlay of the gallery to `host`.
 pub(crate) fn host(host: OverlayHost, state: &State, cx: &mut Context<Router>) -> OverlayHost {
     host.overlay(menu(state, cx))
         .overlay(account(state, cx))
         .overlay(event(state, cx))
+        .overlay(share(state, cx))
 }
