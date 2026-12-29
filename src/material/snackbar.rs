@@ -1,90 +1,331 @@
+// Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
 // Modified by gpui-pocket (c-noblet/gpui-pocket).
-//! Material snackbar components — single-line and multi-line variants.
-//!
-//! Snackbars provide brief messages about app processes at the bottom of
-//! the screen. Material Design 3 defines two main layouts:
-//!
-//! - **Single-line** — a short message with an optional action button
-//! - **Multi-line** — a longer message that wraps, with action buttons
-//!   aligned to the bottom-right
-//!
-//! The composite [`snackbar`] function renders both variants stacked
-//! vertically for showcase purposes.
 
-use gpui::{div, prelude::*, px, rgb};
+//! The Material 3 snackbar: a short message over the page, one at a time.
+//!
+//! The app keeps one [`SnackbarHost`] and puts it where the messages appear:
+//!
+//! ```rust,ignore
+//! let bars = cx.new(|_| SnackbarHost::new("messages", |text, cx| speak(text, cx)));
+//! Scaffold::new("mails", "Mails").snackbar(bars.clone());
+//! bars.update(cx, |bars, cx| {
+//!     bars.show(Snackbar::new("Mail deleted").action("Undo", undo), cx);
+//! });
+//! ```
+//!
+//! **Speech is the app's.** Neither `gpui` nor `gpui-pocket` can make a screen reader say
+//! something without moving its focus, so the host calls the function it was given with
+//! each message as it appears.
+//!
+//! A snackbar takes no focus. With an action it stays until it is pressed or dismissed;
+//! without one it leaves after four seconds.
+//!
+//! <https://m3.material.io/components/snackbar/specs>
+//!
+//! The numbers come from the source of androidx.compose.material3 (Apache-2.0):
+//! [`SnackbarTokens`], [`Snackbar.kt`] and [`SnackbarHost.kt`].
+//!
+//! [`SnackbarTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/SnackbarTokens.kt
+//! [`Snackbar.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Snackbar.kt
+//! [`SnackbarHost.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/SnackbarHost.kt
 
-/// Renders a complete Material Design snackbar showcase with two variants:
-///
-/// 1. **Single-line** — "File has been deleted" with an UNDO action
-/// 2. **Multi-line** — "Connection lost…" message with RETRY and DISMISS actions
-///
-/// Snackbars use the inverse surface colour scheme (dark bg in light mode,
-/// slightly lighter bg in dark mode) to stand out from the main content.
-///
-/// # Example
-///
-/// ```rust,ignore
-/// use gpui_pocket_ui::material;
-///
-/// let bars = material::snackbar(true); // dark mode
-/// ```
-pub fn snackbar(dark: bool) -> impl IntoElement {
-    let snack_bg = if dark { 0x332d41_u32 } else { 0x322f35 };
-    let snack_text = if dark { 0xe6e1e5_u32 } else { 0xf4eff4 };
-    let action_color = 0xd0bcff_u32;
+use std::collections::VecDeque;
+use std::rc::Rc;
+use std::time::Duration;
 
-    div()
-        .flex()
-        .flex_col()
-        .gap_2()
-        // Single-line snackbar
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .px_4()
-                .py_3()
-                .rounded(px(4.0))
-                .bg(rgb(snack_bg))
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(rgb(snack_text))
-                        .child("File has been deleted"),
-                )
-                .child(div().text_sm().text_color(rgb(action_color)).child("UNDO")),
-        )
-        // Multi-line snackbar
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .px_4()
-                .py_3()
-                .rounded(px(4.0))
-                .bg(rgb(snack_bg))
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(rgb(snack_text))
-                        .child("Connection lost. Changes will be synced when you're back online."),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .justify_end()
-                        .gap_2()
-                        .child(div().text_sm().text_color(rgb(action_color)).child("RETRY"))
-                        .child(
-                            div()
-                                .text_sm()
-                                .text_color(rgb(action_color))
-                                .child("DISMISS"),
-                        ),
-                ),
-        )
+use gpui::accesskit::Role;
+use gpui::{
+    App, ClickEvent, Context, Div, ElementId, Entity, FontWeight, Hsla, SharedString, Stateful,
+    Task, Window, div, prelude::*, px, rems,
+};
+
+use crate::icon::{Icon, glyph};
+use crate::pressable::{CONTAINER, OnClick, pressable, state_layer};
+use crate::theme::{Colors, Theme};
+
+/// Least height.
+const HEIGHT: f32 = 48.0;
+/// Widest snackbar.
+const MAX_WIDTH: f32 = 600.0;
+/// Corner radius.
+const RADIUS: f32 = 4.0;
+/// Padding at the start, and at the end without a button.
+const SIDE: f32 = 16.0;
+/// Padding at the end with a button.
+const BUTTON_SIDE: f32 = 8.0;
+/// Padding above and below the message.
+const PADDING_Y: f32 = 14.0;
+/// Least width of the message before the buttons go under it.
+const MESSAGE_WIDTH: f32 = 160.0;
+/// Padding beside the label of the action.
+const ACTION_PADDING: f32 = 12.0;
+/// Text size and line, in rems so that they follow the text size.
+const TEXT: (f32, f32) = (0.875, 1.25);
+
+/// How long a snackbar stays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SnackbarDuration {
+    /// Four seconds.
+    Short,
+    /// Ten seconds.
+    Long,
+    /// Until it is pressed or dismissed.
+    Indefinite,
 }
+
+impl SnackbarDuration {
+    fn time(self) -> Option<Duration> {
+        match self {
+            SnackbarDuration::Short => Some(Duration::from_secs(4)),
+            SnackbarDuration::Long => Some(Duration::from_secs(10)),
+            SnackbarDuration::Indefinite => None,
+        }
+    }
+}
+
+/// One message, given to [`SnackbarHost::show`].
+pub struct Snackbar {
+    message: SharedString,
+    action: Option<(SharedString, OnClick)>,
+    close: Option<Icon>,
+    duration: Option<SnackbarDuration>,
+}
+
+impl Snackbar {
+    /// A message without a button.
+    pub fn new(message: impl Into<SharedString>) -> Self {
+        Self {
+            message: message.into(),
+            action: None,
+            close: None,
+            duration: None,
+        }
+    }
+
+    /// A button. Pressing it runs `on_click` and dismisses the snackbar.
+    pub fn action(
+        mut self,
+        label: impl Into<SharedString>,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.action = Some((label.into(), Rc::new(on_click)));
+        self
+    }
+
+    /// A button that only dismisses it.
+    pub fn close(mut self, icon: Icon) -> Self {
+        self.close = Some(icon);
+        self
+    }
+
+    /// How long it stays, instead of the default.
+    pub fn duration(mut self, duration: SnackbarDuration) -> Self {
+        self.duration = Some(duration);
+        self
+    }
+
+    fn stays(&self) -> SnackbarDuration {
+        self.duration.unwrap_or(if self.action.is_some() {
+            SnackbarDuration::Indefinite
+        } else {
+            SnackbarDuration::Short
+        })
+    }
+
+    fn spoken(&self) -> String {
+        match &self.action {
+            Some((label, _)) => format!("{}, {label}", self.message),
+            None => self.message.to_string(),
+        }
+    }
+}
+
+type Announce = Rc<dyn Fn(&str, &mut App)>;
+
+/// Shows the snackbars of an app one after the other. An entity: it owns the queue and
+/// the timer.
+pub struct SnackbarHost {
+    id: ElementId,
+    announce: Announce,
+    queue: VecDeque<Rc<Snackbar>>,
+    /// Which message is shown, so that a late press does not dismiss the next one.
+    shown: u64,
+    timer: Option<Task<()>>,
+}
+
+impl SnackbarHost {
+    /// `announce` says a message aloud through the system; it is not to update this host.
+    pub fn new(id: impl Into<ElementId>, announce: impl Fn(&str, &mut App) + 'static) -> Self {
+        Self {
+            id: id.into(),
+            announce: Rc::new(announce),
+            queue: VecDeque::new(),
+            shown: 0,
+            timer: None,
+        }
+    }
+
+    /// Show `snackbar` now, or after those that wait.
+    pub fn show(&mut self, snackbar: Snackbar, cx: &mut Context<Self>) {
+        self.queue.push_back(Rc::new(snackbar));
+        if self.queue.len() == 1 {
+            self.present(cx);
+        }
+    }
+
+    /// Remove the message on screen and show the next.
+    pub fn dismiss(&mut self, cx: &mut Context<Self>) {
+        if self.queue.pop_front().is_some() {
+            self.present(cx);
+        }
+    }
+
+    /// The message on screen.
+    pub fn message(&self) -> Option<&SharedString> {
+        self.queue.front().map(|snackbar| &snackbar.message)
+    }
+
+    fn present(&mut self, cx: &mut Context<Self>) {
+        self.shown = self.shown.wrapping_add(1);
+        self.timer = None;
+        cx.notify();
+        let Some(snackbar) = self.queue.front() else {
+            return;
+        };
+        self.timer = snackbar.stays().time().map(|time| {
+            cx.spawn(async move |host, app| {
+                app.background_executor().timer(time).await;
+                // The host may be gone with its window.
+                host.update(app, Self::dismiss).ok();
+            })
+        });
+        (self.announce.clone())(&snackbar.spoken(), cx);
+    }
+}
+
+/// Dismisses the message numbered `shown`, if it is still the one on screen.
+fn dismiss_shown(host: &Entity<SnackbarHost>, shown: u64, cx: &mut App) {
+    host.update(cx, |this, context| {
+        if this.shown == shown {
+            this.dismiss(context);
+        }
+    });
+}
+
+fn action(label: SharedString, on_click: OnClick, colors: &Colors) -> Stateful<Div> {
+    let content = colors.inverse_primary;
+    let drawn = div()
+        .relative()
+        .flex()
+        .items_center()
+        .justify_center()
+        .min_w_0()
+        .min_h(px(CONTAINER))
+        .px(px(ACTION_PADDING))
+        .rounded_full()
+        .child(state_layer(content))
+        .child(
+            div()
+                .min_w_0()
+                .text_size(rems(TEXT.0))
+                .line_height(rems(TEXT.1))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(content)
+                .child(label.clone()),
+        );
+    pressable(
+        "snackbar-action",
+        Role::Button,
+        label,
+        false,
+        content,
+        Some(on_click),
+    )
+    .child(drawn)
+}
+
+fn close(icon: &Icon, on_click: OnClick, ring: Hsla, content: Hsla) -> Stateful<Div> {
+    let drawn = div()
+        .relative()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(CONTAINER))
+        .rounded_full()
+        .child(state_layer(content))
+        .child(glyph(icon.path().clone(), content, None));
+    pressable(
+        "snackbar-close",
+        Role::Button,
+        icon.label().clone(),
+        false,
+        ring,
+        Some(on_click),
+    )
+    .child(drawn)
+}
+
+impl Render for SnackbarHost {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let Some(snackbar) = self.queue.front().cloned() else {
+            return div().into_any_element();
+        };
+        let colors = Theme::colors(window, cx);
+        let (host, shown) = (cx.entity(), self.shown);
+        let action = snackbar.action.clone().map(|(label, on_click)| {
+            let owner = host.clone();
+            let pressed: OnClick = Rc::new(move |event, pressed_in, app| {
+                on_click(event, pressed_in, app);
+                dismiss_shown(&owner, shown, app);
+            });
+            action(label, pressed, &colors)
+        });
+        let close = snackbar.close.as_ref().map(|icon| {
+            let on_click: OnClick = Rc::new(move |_, _, app| dismiss_shown(&host, shown, app));
+            close(
+                icon,
+                on_click,
+                colors.inverse_primary,
+                colors.inverse_on_surface,
+            )
+        });
+        let buttons = action.is_some() || close.is_some();
+        let selector = self.id.clone();
+
+        div()
+            .id(self.id.clone())
+            .debug_selector(move || selector.to_string())
+            .role(Role::Status)
+            .aria_label(snackbar.message.clone())
+            .occlude()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_end()
+            .w_full()
+            .max_w(px(MAX_WIDTH))
+            .min_h(px(HEIGHT))
+            .pl(px(SIDE))
+            .pr(px(if buttons { BUTTON_SIDE } else { SIDE }))
+            .rounded(px(RADIUS))
+            .bg(colors.inverse_surface)
+            .shadow_md()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(MESSAGE_WIDTH))
+                    .py(px(PADDING_Y))
+                    .text_size(rems(TEXT.0))
+                    .line_height(rems(TEXT.1))
+                    .text_color(colors.inverse_on_surface)
+                    .child(snackbar.message.clone()),
+            )
+            .children(action)
+            .children(close)
+            .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -64,7 +64,7 @@
 //!
 //! | Module | Description |
 //! |--------|-------------|
-//! | [`snackbar`] | Single-line and multi-line snackbar banners |
+//! | [`snackbar`] | SnackbarHost: short messages with an action |
 //! | [`bottom_sheet`] | BottomSheet, modal, with a drag handle |
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -193,6 +193,6 @@ pub use menu::{Menu, MenuAnchor, MenuItem};
 pub use progress_indicator::{CircularProgressIndicator, LinearProgressIndicator};
 pub use search_view::{SearchSuggestion, SearchView};
 pub use simple_dialog::{DialogOption, SimpleDialog};
-pub use snackbar::snackbar;
+pub use snackbar::{Snackbar, SnackbarDuration, SnackbarHost};
 pub use stat_card::{StatCard, Trend};
 pub use text_field::{TextField, TextFieldEvent};

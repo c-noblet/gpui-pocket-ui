@@ -25,12 +25,13 @@ pub mod tooltips;
 use crate::common;
 
 use gpui::{
-    App, Context, Edges, FocusHandle, KeyBinding, Pixels, Window, actions, div, prelude::*, px,
+    App, Context, Edges, Entity, FocusHandle, KeyBinding, Pixels, Window, actions, div, prelude::*,
+    px,
 };
 use gpui_pocket::{StatusBarContentStyle, SystemChromeStyle, set_system_chrome};
 use gpui_pocket_ui::icon::{ARROW_BACK, Icon};
 use gpui_pocket_ui::material::{
-    Button, Dialog, MaterialTheme, TopAppBar, TopAppBarVariant, Variant,
+    Button, Dialog, MaterialTheme, SnackbarHost, TopAppBar, TopAppBarVariant, Variant,
 };
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 use gpui_pocket_ui::theme::{Appearance, Theme};
@@ -169,6 +170,10 @@ pub struct Router {
     pub(crate) answer: Option<&'static str>,
     /// The toggle of the buttons page.
     pub(crate) favourite: bool,
+    /// The snackbars of the app, drawn over the bottom of every page.
+    pub(crate) snackbars: Entity<SnackbarHost>,
+    /// The progress shown on the feedback page.
+    pub(crate) done: f32,
     pub(crate) selection: selection::State,
     pub(crate) chips: chips::State,
     pub(crate) fields: fields::State,
@@ -190,6 +195,10 @@ impl Router {
             dialog: OverlayState::new(cx),
             answer: None,
             favourite: false,
+            // gpui-pocket has no announcement yet: a real app speaks here.
+            snackbars: cx
+                .new(|_| SnackbarHost::new("snackbar", |text, _| log::info!("announce: {text}"))),
+            done: 0.6,
             selection: selection::State::default(),
             chips: chips::State::default(),
             fields: fields::State::new(cx),
@@ -281,7 +290,7 @@ impl Router {
             Screen::Navigation => navigation::render(self, theme, cx).into_any_element(),
             Screen::Lists => lists::render(self, theme, cx).into_any_element(),
             Screen::Dialogs => dialogs::render(self, theme, cx).into_any_element(),
-            Screen::Feedback => feedback::render(theme, dark).into_any_element(),
+            Screen::Feedback => feedback::render(self, theme, cx).into_any_element(),
             Screen::Shared => shared::render(theme).into_any_element(),
             Screen::Glass => glass::render(theme, dark).into_any_element(),
             Screen::Form => form::render(self, cx).into_any_element(),
@@ -364,6 +373,7 @@ impl Render for Router {
                 }))
             })
             .flex()
+            .relative()
             .flex_col()
             .size_full()
             .bg(colors.surface)
@@ -372,7 +382,19 @@ impl Render for Router {
             // Keep clear of the keyboard too.
             .pb(insets.bottom.max(window.insets().ime.bottom))
             .child(self.render_app_bar(cx))
-            .child(self.render_scroll(content));
+            .child(self.render_scroll(content))
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .bottom(insets.bottom.max(window.insets().ime.bottom))
+                    .flex()
+                    .justify_center()
+                    .px_3()
+                    .pb_3()
+                    .child(self.snackbars.clone()),
+            );
 
         let host = OverlayHost::new(page).overlay(self.dialog(cx));
         overlays::host(host, &self.overlays, cx)
