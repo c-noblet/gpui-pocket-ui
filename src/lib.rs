@@ -3,7 +3,6 @@
 //!
 //! - [`material`]: Material Design 3.
 //! - [`glass`]: frosted, translucent panels and iOS-style controls.
-//! - [`shared`]: stat cards.
 //!
 //! Call [`init`] once, give the app's assets through [`icon::Assets`], and build
 //! Components as `docs/component-model.md` says.
@@ -17,7 +16,6 @@ pub mod icon;
 pub mod material;
 pub mod overlay;
 pub mod pressable;
-pub mod shared;
 #[cfg(test)]
 mod test_support;
 pub mod theme;

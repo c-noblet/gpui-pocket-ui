@@ -2,18 +2,19 @@
 
 use gpui::{Div, div, prelude::*, px};
 use gpui_pocket_ui::icon::CHECK;
-use gpui_pocket_ui::material::{Avatar, AvatarStatus, Bone, MaterialTheme, Skeleton};
-use gpui_pocket_ui::shared;
+use gpui_pocket_ui::material::{
+    Avatar, AvatarStatus, Bone, MaterialTheme, Skeleton, StatCard, Trend,
+};
 
 use crate::common::{column, section_label};
 
 /// The page.
-pub fn render(theme: MaterialTheme, dark: bool) -> Div {
+pub fn render(theme: MaterialTheme) -> Div {
     column()
         .child(section_label("Avatars", theme))
         .child(avatars())
         .child(section_label("Stat cards", theme))
-        .child(shared::stat_cards(dark))
+        .child(stat_cards())
         .child(section_label("Skeleton loaders", theme))
         .child(
             Skeleton::new("skeleton", "Loading the messages")
@@ -53,4 +54,23 @@ fn avatars() -> Div {
                 .children(group)
                 .child(Avatar::new("done", "Reviewed").icon(CHECK).size(56.0)),
         )
+}
+
+fn stat_cards() -> Div {
+    let cell = |card: StatCard| div().flex_1().min_w(px(140.0)).child(card);
+    div()
+        .flex()
+        .flex_wrap()
+        .gap_3()
+        .child(cell(
+            StatCard::new("users", "Users", "1,200").trend("Up 12 %", Trend::Up),
+        ))
+        .child(cell(
+            StatCard::new("orders", "Orders", "328").trend("Down 3 %", Trend::Down),
+        ))
+        .child(cell(
+            StatCard::new("rating", "Rating", "4.9")
+                .trend("Unchanged", Trend::Steady)
+                .on_click(|_, _, _| {}),
+        ))
 }

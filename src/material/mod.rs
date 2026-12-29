@@ -125,6 +125,7 @@ pub mod tooltip;
 
 pub mod bottom_sheet;
 pub mod snackbar;
+pub mod stat_card;
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  Convenience re-exports — Theme
@@ -193,4 +194,5 @@ pub use progress_indicator::{CircularProgressIndicator, LinearProgressIndicator}
 pub use search_view::{SearchSuggestion, SearchView};
 pub use simple_dialog::{DialogOption, SimpleDialog};
 pub use snackbar::snackbar;
+pub use stat_card::{StatCard, Trend};
 pub use text_field::{TextField, TextFieldEvent};

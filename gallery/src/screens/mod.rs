@@ -282,7 +282,7 @@ impl Router {
             Screen::Lists => lists::render(self, theme, cx).into_any_element(),
             Screen::Dialogs => dialogs::render(self, theme, cx).into_any_element(),
             Screen::Feedback => feedback::render(theme, dark).into_any_element(),
-            Screen::Shared => shared::render(theme, dark).into_any_element(),
+            Screen::Shared => shared::render(theme).into_any_element(),
             Screen::Glass => glass::render(theme, dark).into_any_element(),
             Screen::Form => form::render(self, cx).into_any_element(),
             Screen::Fields => fields::render(&self.fields, theme).into_any_element(),

@@ -24,14 +24,13 @@ missing roles and labels, fixed colours and API changes.
 | Tab bar | `material` | Draft |
 | List tile, expansion tile | `material` | Draft |
 | Card | `material` | Draft |
-| Divider, tooltip, badge, avatar, skeleton | `material` | Draft |
+| Divider, tooltip, badge, avatar, skeleton, stat card | `material` | Draft |
 | Scaffold | `material` | Draft |
 | Dialogs: basic, full screen, simple | `material` | Draft |
 | Bottom sheet, snackbar | `material` | Draft |
 | Progress indicators: linear, circular | `material` | Draft |
 | Panel, buttons, segmented control, settings list, toggle | `glass` | Draft |
 | Notification banner, search bar, slider, tab bar, hero card | `glass` | Draft |
-| Stat card | `shared` | Draft |
 
 ## Use
 
