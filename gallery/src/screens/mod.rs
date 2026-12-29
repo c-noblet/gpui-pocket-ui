@@ -17,6 +17,7 @@ pub mod form;
 pub mod formulas;
 pub mod glass;
 pub mod lists;
+pub mod long_list;
 pub mod markdown;
 pub mod menus;
 pub mod navigation;
@@ -87,10 +88,11 @@ pub enum Screen {
     Readings,
     Formulas,
     Diagrams,
+    LongList,
 }
 
 impl Screen {
-    const PAGES: [Screen; 18] = [
+    const PAGES: [Screen; 19] = [
         Screen::Buttons,
         Screen::Chips,
         Screen::Selection,
@@ -109,6 +111,7 @@ impl Screen {
         Screen::Readings,
         Screen::Formulas,
         Screen::Diagrams,
+        Screen::LongList,
     ];
 
     /// Title shown in the app bar and on the index.
@@ -133,6 +136,7 @@ impl Screen {
             Screen::Readings => "Readings",
             Screen::Formulas => "Formulas",
             Screen::Diagrams => "Diagrams",
+            Screen::LongList => "Long list",
         }
     }
 
@@ -158,6 +162,7 @@ impl Screen {
             Screen::Readings => "readings",
             Screen::Formulas => "formulas",
             Screen::Diagrams => "diagrams",
+            Screen::LongList => "long-list",
         }
     }
 
@@ -200,6 +205,7 @@ pub struct Router {
     pub(crate) overlays: overlays::State,
     pub(crate) lists: lists::State,
     pub(crate) navigation: navigation::State,
+    long_list: long_list::State,
     lesson: Entity<Markdown>,
     readings: Entity<Markdown>,
     formulas: Entity<Markdown>,
@@ -227,6 +233,7 @@ impl Router {
             overlays: overlays::State::new(cx),
             lists: lists::State::default(),
             navigation: navigation::State::default(),
+            long_list: long_list::State::new(),
             lesson: cx.new(|cx| Markdown::new("lesson", cx).with_text(markdown::LESSON)),
             readings: cx.new(|cx| Markdown::new("readings", cx).with_text(readings::LESSON)),
             formulas: cx.new(|cx| Markdown::new("formulas", cx).with_text(formulas::LESSON)),
@@ -327,15 +334,21 @@ impl Router {
             Screen::Readings => readings::render(&self.readings).into_any_element(),
             Screen::Formulas => formulas::render(&self.formulas).into_any_element(),
             Screen::Diagrams => diagrams::render(&self.diagrams).into_any_element(),
+            Screen::LongList => long_list::render(self, cx).into_any_element(),
         }
     }
 
     fn render_scroll(&self, content: gpui::AnyElement) -> impl IntoElement {
-        div()
+        let page = div()
             .id(("screen", self.current_screen as usize))
             .flex_1()
-            .overflow_y_scroll()
-            .child(content)
+            .min_h_0();
+        // The long list scrolls itself.
+        if self.current_screen == Screen::LongList {
+            page.flex().flex_col().child(content)
+        } else {
+            page.overflow_y_scroll().child(content)
+        }
     }
 
     fn dialog(&self, cx: &mut Context<Self>) -> Dialog<'_> {

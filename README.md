@@ -28,6 +28,7 @@ missing roles and labels, fixed colours and API changes.
 | Tab bar | `material` | Draft |
 | List tile, expansion tile | `material` | Draft |
 | Card | `material` | Draft |
+| Long list with pull to refresh | `material` | Draft |
 | Divider, tooltip, badge, avatar, skeleton, stat card | `material` | Draft |
 | Scaffold | `material` | Draft |
 | Dialogs: basic, full screen, simple | `material` | Draft |
@@ -79,7 +80,7 @@ adb shell am start -S -a android.intent.action.VIEW -d pocketui://buttons \
 ```
 
 The pages are `buttons`, `chips`, `selection`, `menus`, `navigation`, `lists`, `dialogs`,
-`feedback`, `shared`, `glass`, `form`, `drawer`, `tooltips`, `markdown`, `readings`, `formulas` and `diagrams`.
+`feedback`, `long-list`, `shared`, `glass`, `form`, `drawer`, `tooltips`, `markdown`, `readings`, `formulas` and `diagrams`.
 
 ## Gallery
 

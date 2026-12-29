@@ -47,6 +47,7 @@
 //! |--------|-------------|
 //! | [`card`] | Card: filled, elevated, outlined |
 //! | [`list_tile`] | ListTile |
+//! | [`long_list`] | LongList, built on demand, with pull to refresh |
 //! | [`expansion_tile`] | ExpansionTile |
 //! | [`chip`] | Chip variants |
 //! | [`divider`], [`badge`], [`tooltip`] | Divider, Badge, Tooltip |
@@ -117,6 +118,7 @@ mod flow;
 #[cfg(feature = "math")]
 mod formula;
 pub mod list_tile;
+pub mod long_list;
 pub mod markdown;
 pub mod ruby;
 pub mod segmented;
@@ -172,6 +174,7 @@ pub use chip::{Chip, ChipKind};
 pub use divider::Divider;
 pub use expansion_tile::ExpansionTile;
 pub use list_tile::ListTile;
+pub use long_list::{LongList, LongListState};
 pub use markdown::Markdown;
 pub use ruby::Ruby;
 pub use segmented::SegmentedButton;
