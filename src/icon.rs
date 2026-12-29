@@ -50,6 +50,16 @@ shipped! {
     BROKEN_IMAGE = "broken_image.svg";
     /// A magnifying glass.
     SEARCH = "search.svg";
+    /// A plus sign.
+    ADD = "add.svg";
+    /// A minus sign.
+    REMOVE = "remove.svg";
+    /// A chevron pointing left.
+    CHEVRON_LEFT = "chevron_left.svg";
+    /// The outline of a star.
+    STAR = "star.svg";
+    /// A full star.
+    STAR_FILLED = "star_filled.svg";
 }
 
 /// The side of an icon.
