@@ -19,7 +19,9 @@ path = "src/main.rs"
 
 [dependencies]
 gpui = { version = "=0.3.0", default-features = false }
-gpui-pocket = { git = "https://github.com/c-noblet/gpui-pocket", branch = "main", default-features = false }
+gpui-pocket = { git = "https://github.com/c-noblet/gpui-pocket", branch = "main", default-features = false, features = [
+    "deeplink",
+] }
 gpui-pocket-ui = { path = ".." }
 log = "0.4"
 

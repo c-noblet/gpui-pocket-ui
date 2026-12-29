@@ -68,7 +68,7 @@
             <string>io.github.c-noblet.gpui-pocket-ui.gallery</string>
             <key>CFBundleURLSchemes</key>
             <array>
-                <string>gpui</string>
+                <string>pocketui</string>
             </array>
         </dict>
     </array>

@@ -174,11 +174,25 @@ fn open_main_window(cx: &mut App) {
     gpui_pocket_ui::init(Theme::default(), cx);
     screens::bind_keys(cx);
 
-    let screen = Screen::default();
+    let screen = linked_screen();
     cx.open_window(WindowOptions::default(), move |window, cx| {
         cx.new(|cx| Router::new(screen, window, cx))
     })
     // Dropping a pending window task cancels the request.
     .detach_and_log_err(cx);
     cx.activate(true);
+}
+
+/// The page named by the link the app was opened with, else the index.
+#[cfg(any(target_os = "ios", target_os = "android"))]
+fn linked_screen() -> Screen {
+    match gpui_pocket::packages::deeplink::get_initial_link() {
+        Ok(link) => link
+            .and_then(|link| Screen::from_link(&link))
+            .unwrap_or_default(),
+        Err(error) => {
+            log::warn!("no initial link: {error}");
+            Screen::default()
+        }
+    }
 }

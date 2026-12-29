@@ -64,6 +64,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- pocketui://<page> opens a page, for scripted checks. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="pocketui" />
+            </intent-filter>
+
         </activity>
     </application>
 

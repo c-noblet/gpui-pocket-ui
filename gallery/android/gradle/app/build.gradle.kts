@@ -69,12 +69,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_1_8
     }
 
-    // The pre-built .so files, and the Java natives of gpui-pocket. The gallery
-    // turns on no package, so only the core folder is needed.
+    // The pre-built .so files, and the Java natives of gpui-pocket: the core, and
+    // the one package the gallery turns on.
     sourceSets {
         getByName("main") {
             jniLibs.srcDirs("src/main/jniLibs")
             java.srcDir(File(pocketDir, "src/android/java"))
+            java.srcDir(File(pocketDir, "src/packages/deeplink/java"))
         }
     }
 
