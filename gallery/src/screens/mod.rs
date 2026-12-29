@@ -484,11 +484,12 @@ mod tests {
     fn the_overlays_draw(cx: &mut TestAppContext) {
         cx.update(|cx| gpui_pocket_ui::init(Theme::default(), cx));
         let (router, cx) = cx.add_window_view(|window, cx| Router::new(Screen::Menus, window, cx));
-        let picks: [overlays::Pick; 7] = [
+        let picks: [overlays::Pick; 8] = [
             |s| &mut s.menu,
             |s| &mut s.account,
             |s| &mut s.event,
             |s| &mut s.share,
+            |s| &mut s.places,
             |s| &mut s.drawer,
             |s| &mut s.tip,
             |s| &mut s.search,
