@@ -52,9 +52,13 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
         .child(section_label("Navigation rail", theme))
         .child(
             div().h(px(280.0)).child(
-                NavigationRail::new(theme)
-                    .item("🏠", "Home", true, |_, _, _| {})
-                    .item("★", "Saved", false, |_, _, _| {}),
+                NavigationRail::new("rail", "Places, down the side")
+                    .header(Button::icon(
+                        "rail-menu",
+                        Icon::new(MENU, "Menu of the rail"),
+                    ))
+                    .destination(place(router, cx, "rail-home", "Home", MENU, 0))
+                    .destination(place(router, cx, "rail-find", "Find", SEARCH, 1).badge("3")),
             ),
         )
         .child(section_label("Scaffold", theme))
