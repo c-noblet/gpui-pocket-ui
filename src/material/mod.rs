@@ -120,6 +120,7 @@ pub mod divider;
 pub mod expansion_tile;
 pub mod list_tile;
 pub mod segmented;
+pub mod skeleton;
 pub mod tooltip;
 
 pub mod bottom_sheet;
@@ -177,6 +178,7 @@ pub use divider::Divider;
 pub use expansion_tile::ExpansionTile;
 pub use list_tile::ListTile;
 pub use segmented::SegmentedButton;
+pub use skeleton::{Bone, Skeleton};
 pub use tooltip::{RichTooltip, Tooltip};
 
 // ═══════════════════════════════════════════════════════════════════════════════

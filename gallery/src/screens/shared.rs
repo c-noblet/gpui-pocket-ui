@@ -2,7 +2,7 @@
 
 use gpui::{Div, div, prelude::*, px};
 use gpui_pocket_ui::icon::CHECK;
-use gpui_pocket_ui::material::{Avatar, AvatarStatus, MaterialTheme};
+use gpui_pocket_ui::material::{Avatar, AvatarStatus, Bone, MaterialTheme, Skeleton};
 use gpui_pocket_ui::shared;
 
 use crate::common::{column, section_label};
@@ -15,7 +15,13 @@ pub fn render(theme: MaterialTheme, dark: bool) -> Div {
         .child(section_label("Stat cards", theme))
         .child(shared::stat_cards(dark))
         .child(section_label("Skeleton loaders", theme))
-        .child(shared::skeleton_loaders(dark))
+        .child(
+            Skeleton::new("skeleton", "Loading the messages")
+                .row(Bone::Circle(40.0), [0.6, 0.4])
+                .bone(Bone::Line(1.0))
+                .bone(Bone::Line(0.75))
+                .bone(Bone::Block(80.0)),
+        )
 }
 
 fn avatars() -> Div {

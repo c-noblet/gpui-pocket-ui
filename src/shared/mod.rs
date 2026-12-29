@@ -1,6 +1,6 @@
 //! # Shared Components
 //!
-//! Cross-platform UI patterns that work with any design language — stat cards, and skeleton loaders.
+//! Cross-platform UI patterns that work with any design language — stat cards.
 //!
 //! These components use a neutral Catppuccin Mocha colour palette by default
 //! and adapt to dark / light mode. They can be used alongside both the
@@ -11,15 +11,10 @@
 //! | Component | Description |
 //! |-----------|-------------|
 //! | [`stat_cards`] / [`stat_card`] | Metric cards with title, value, and trend |
-//! | [`skeleton_loaders`] | Placeholder loading skeletons for cards, text, and images |
 
-pub mod skeleton;
 pub mod stat_cards;
 
 // ── Convenience re-exports ───────────────────────────────────────────────────
 
 // Stat cards
 pub use stat_cards::{stat_card, stat_cards};
-
-// Skeleton loaders
-pub use skeleton::skeleton_loaders;
