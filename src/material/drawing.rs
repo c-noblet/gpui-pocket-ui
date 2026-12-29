@@ -181,7 +181,8 @@ pub(crate) fn request(
         *used = now;
         return state.clone();
     }
-    cache.put(key.clone(), State::Pending);
+    // Not `put`: an image is only freed outside a frame, so nothing is evicted here.
+    cache.entries.insert(key.clone(), (now, State::Pending));
 
     let rendered = cx.background_executor().spawn(async move { job() });
     let named = key.clone();
@@ -201,7 +202,9 @@ pub(crate) fn request(
         app.update(|app| {
             let late = app.default_global::<Cache>();
             if matches!(late.entries.get(&key), Some((_, State::Pending))) {
-                late.put(key, State::Failed);
+                for image in late.put(key, State::Failed) {
+                    app.drop_image(image, None);
+                }
             }
         });
     })
