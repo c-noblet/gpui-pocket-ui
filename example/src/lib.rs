@@ -236,17 +236,11 @@ fn open_main_window(cx: &mut App) {
     gpui_kit::init(cx);
     gpui_kit::component::Theme::change(gpui_kit::component::ThemeMode::Dark, None, cx);
     // Set up HTTP client so gpui::img() can fetch remote images (e.g. picsum.photos).
-    // We build the reqwest client ourselves so we can skip TLS cert verification.
-    // On iOS, rustls-native-certs fails to load system root certs, causing all
-    // HTTPS requests to fail with "UnknownIssuer". Since this is a demo app,
-    // disabling cert verification is acceptable.
+    // Certificates are checked against the system roots and the bundled ones
+    // (see `reqwest` in Cargo.toml).
     log::info!("Setting up HTTP client for image loading...");
-    let client = reqwest::Client::builder()
-        .danger_accept_invalid_certs(true)
-        .connect_timeout(std::time::Duration::from_secs(10))
-        .build()
+    let http_client = reqwest_client::ReqwestClient::user_agent("gpui-mobile-example")
         .expect("Failed to create reqwest client");
-    let http_client: reqwest_client::ReqwestClient = client.into();
     cx.set_http_client(std::sync::Arc::new(http_client));
     log::info!("HTTP client configured successfully");
     screens::markdown::init(cx);
