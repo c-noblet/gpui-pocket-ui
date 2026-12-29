@@ -49,6 +49,7 @@
 //! | [`list_tile`] | ListTile |
 //! | [`swipe_row`] | SwipeRow: actions behind a row |
 //! | [`reorder_list`] | ReorderList |
+//! | [`data_table`] | DataTable |
 //! | [`long_list`] | LongList, built on demand, with pull to refresh |
 //! | [`expansion_tile`] | ExpansionTile |
 //! | [`chip`] | Chip variants |
@@ -112,6 +113,7 @@ pub mod badge;
 pub mod bottom_app_bar;
 pub mod card;
 pub mod chip;
+pub mod data_table;
 #[cfg(feature = "mermaid")]
 mod diagram;
 pub mod divider;
@@ -177,6 +179,7 @@ pub use badge::{Badge, BadgeVariant};
 pub use bottom_app_bar::BottomAppBar;
 pub use card::{Card, CardVariant};
 pub use chip::{Chip, ChipKind};
+pub use data_table::{Column, DataTable, SortOrder};
 pub use divider::Divider;
 pub use expansion_tile::ExpansionTile;
 pub use list_tile::ListTile;

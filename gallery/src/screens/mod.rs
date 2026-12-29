@@ -8,6 +8,7 @@
 
 pub mod buttons;
 pub mod chips;
+pub mod content;
 pub mod diagrams;
 pub mod dialogs;
 pub mod drawer;
@@ -91,10 +92,11 @@ pub enum Screen {
     Diagrams,
     LongList,
     Rows,
+    Content,
 }
 
 impl Screen {
-    const PAGES: [Screen; 20] = [
+    const PAGES: [Screen; 21] = [
         Screen::Buttons,
         Screen::Chips,
         Screen::Selection,
@@ -115,6 +117,7 @@ impl Screen {
         Screen::Diagrams,
         Screen::LongList,
         Screen::Rows,
+        Screen::Content,
     ];
 
     /// Title shown in the app bar and on the index.
@@ -141,6 +144,7 @@ impl Screen {
             Screen::Diagrams => "Diagrams",
             Screen::LongList => "Long list",
             Screen::Rows => "Rows",
+            Screen::Content => "Content",
         }
     }
 
@@ -168,6 +172,7 @@ impl Screen {
             Screen::Diagrams => "diagrams",
             Screen::LongList => "long-list",
             Screen::Rows => "rows",
+            Screen::Content => "content",
         }
     }
 
@@ -212,6 +217,7 @@ pub struct Router {
     pub(crate) navigation: navigation::State,
     long_list: long_list::State,
     rows: rows::State,
+    content: content::State,
     lesson: Entity<Markdown>,
     readings: Entity<Markdown>,
     formulas: Entity<Markdown>,
@@ -241,6 +247,7 @@ impl Router {
             navigation: navigation::State::default(),
             long_list: long_list::State::new(),
             rows: rows::State::default(),
+            content: content::State::default(),
             lesson: cx.new(|cx| Markdown::new("lesson", cx).with_text(markdown::LESSON)),
             readings: cx.new(|cx| Markdown::new("readings", cx).with_text(readings::LESSON)),
             formulas: cx.new(|cx| Markdown::new("formulas", cx).with_text(formulas::LESSON)),
@@ -343,6 +350,7 @@ impl Router {
             Screen::Diagrams => diagrams::render(&self.diagrams).into_any_element(),
             Screen::LongList => long_list::render(self, cx).into_any_element(),
             Screen::Rows => rows::render(self, cx).into_any_element(),
+            Screen::Content => content::render(self, cx).into_any_element(),
         }
     }
 

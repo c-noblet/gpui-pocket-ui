@@ -77,6 +77,16 @@ fn sideways(delta: Point<Pixels>) -> bool {
     delta.x.abs() > delta.y.abs()
 }
 
+/// Keep a sideways pan from also scrolling a page around `element`, which `gpui` would
+/// otherwise move up and down by it. What scrolls sideways goes inside `element`.
+pub(crate) fn hold<E: InteractiveElement>(element: E) -> E {
+    element.on_scroll(|event, _, cx| {
+        if sideways(event.delta.pixel_delta(px(16.0))) {
+            cx.stop_propagation();
+        }
+    })
+}
+
 /// Follow sideways pans of a finger that starts on `element`. `track` keeps the pan
 /// between two frames.
 pub(crate) fn follow<E: InteractiveElement>(

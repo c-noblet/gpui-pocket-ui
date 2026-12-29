@@ -32,6 +32,10 @@ shipped! {
     CLOSE = "close.svg";
     /// The arrow that goes back.
     ARROW_BACK = "arrow_back.svg";
+    /// An arrow up: sorted from the smallest.
+    ARROW_UPWARD = "arrow_upward.svg";
+    /// An arrow down: sorted from the largest.
+    ARROW_DOWNWARD = "arrow_downward.svg";
     /// The small arrow of a drop-down.
     ARROW_DROP_DOWN = "arrow_drop_down.svg";
     /// A chevron pointing right.
