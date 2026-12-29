@@ -59,6 +59,7 @@ impl Toggle {
                 .line_height(rems(LABEL_LINE))
                 .child(self.label.clone())
         });
+        let has_label = label.is_some();
         let spoken = match &self.error {
             Some(error) => format!("{}, {error}", self.label).into(),
             None => self.label,
@@ -71,6 +72,8 @@ impl Toggle {
             colors.primary,
             self.on_click,
         )
+        // In a column that stretches it, the indicators line up on the left.
+        .when(has_label, |toggle| toggle.justify_start())
         .rounded(px(RADIUS))
         .aria_toggled(state)
         .child(
