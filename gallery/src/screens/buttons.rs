@@ -2,7 +2,7 @@
 
 use gpui::{Context, Div, div, prelude::*};
 use gpui_pocket_ui::icon::{self, Icon};
-use gpui_pocket_ui::material::{Button, ExtendedFab, FloatingActionButton, MaterialTheme, Variant};
+use gpui_pocket_ui::material::{Button, Fab, FabColor, FabSize, MaterialTheme, Variant};
 
 use super::Router;
 use crate::common::{column, section_label};
@@ -61,21 +61,30 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
                 }))
         })))
         .child(section_label("Floating action buttons", theme))
-        .child(fabs(theme))
+        .child(fabs())
 }
 
-fn fabs(theme: MaterialTheme) -> Div {
+fn fabs() -> Div {
+    let sizes = [
+        ("Small", FabSize::Small),
+        ("Regular", FabSize::Regular),
+        ("Large", FabSize::Large),
+    ];
+    let colors = [
+        ("Primary", FabColor::Primary),
+        ("Secondary", FabColor::Secondary),
+        ("Tertiary", FabColor::Tertiary),
+        ("Surface", FabColor::Surface),
+    ];
     row()
-        .child(
-            FloatingActionButton::new("+", theme)
-                .small()
-                .id("fab-small"),
-        )
-        .child(FloatingActionButton::new("+", theme).id("fab-regular"))
-        .child(
-            FloatingActionButton::new("+", theme)
-                .large()
-                .id("fab-large"),
-        )
-        .child(ExtendedFab::new("+", "Compose", theme))
+        .children(sizes.map(|(name, size)| {
+            let label = format!("{name} action");
+            Fab::new(name, Icon::new(icon::CHECK, label)).size(size)
+        }))
+        .children(colors.map(|(name, color)| {
+            Fab::extended(name, format!("{name} extended"))
+                .leading_icon(icon::CHECK)
+                .color(color)
+        }))
+        .child(Fab::extended("lowered", "Lowered").lowered(true))
 }

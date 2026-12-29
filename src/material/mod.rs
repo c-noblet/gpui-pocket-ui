@@ -48,7 +48,7 @@
 //! | Module | Description |
 //! |--------|-------------|
 //! | [`button`] | Button: filled, tonal, elevated, outlined, text, icon |
-//! | [`fab`] | FloatingActionButton (small, regular, large) and ExtendedFab |
+//! | [`fab`] | Fab: small, regular, large and extended |
 //! | [`segmented`] | SegmentedButton |
 //! | [`bottom_app_bar`] | BottomAppBar |
 //!
@@ -176,7 +176,7 @@ pub use tab_bar::TabBar;
 // ═══════════════════════════════════════════════════════════════════════════════
 
 pub use button::{Button, Variant};
-pub use fab::{ExtendedFab, FabColor, FabSize, FloatingActionButton};
+pub use fab::{Fab, FabColor, FabSize};
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  Convenience re-exports — Form Controls

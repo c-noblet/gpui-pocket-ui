@@ -1,468 +1,264 @@
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Material Design 3 Floating Action Button (FAB) components.
-//!
-//! FABs represent the primary action of a screen. MD3 defines four FAB sizes:
-//!
-//! - **Small** — 40 × 40 dp, 12 dp corner radius
-//! - **Regular** — 56 × 56 dp, 16 dp corner radius
-//! - **Large** — 96 × 96 dp, 28 dp corner radius
-//! - **Extended** — 56 dp tall, variable width, icon + label
-//!
-//! Each FAB also supports three color variants:
-//!
-//! - **Primary** (default) — primary-container background
-//! - **Secondary** — secondary-container background
-//! - **Tertiary** — tertiary-container background
-//! - **Surface** — surface-container-high background (lowered emphasis)
-//!
-//! # Examples
+//! The Material 3 floating action button, and the extended one with a label.
 //!
 //! ```rust,ignore
-//! use gpui_pocket_ui::material::fab::*;
-//! use gpui_pocket_ui::material::theme::MaterialTheme;
-//!
-//! let theme = MaterialTheme::dark();
-//!
-//! // Regular FAB
-//! let fab = FloatingActionButton::new("✏️", theme)
-//!     .on_click(cx.listener(|this, _, _, cx| { /* compose */ }));
-//!
-//! // Small FAB
-//! let small = FloatingActionButton::new("+", theme)
-//!     .small()
-//!     .secondary()
-//!     .on_click(|_, _, _| {});
-//!
-//! // Large FAB
-//! let large = FloatingActionButton::new("📷", theme)
-//!     .large()
-//!     .tertiary();
-//!
-//! // Extended FAB
-//! let extended = ExtendedFab::new("✏️", "Compose", theme)
-//!     .on_click(cx.listener(|this, _, _, cx| { /* compose */ }));
+//! Fab::new("add", Icon::new(icon::CHECK, "Add")).on_click(add);
+//! Fab::extended("compose", "Compose").leading_icon(PENCIL).on_click(compose);
 //! ```
+//!
+//! <https://m3.material.io/components/floating-action-button/specs>
+//! <https://m3.material.io/components/extended-fab/specs>
+//! Numbers from the `Fab*Tokens` of androidx.compose.material3 (Apache-2.0):
+//! <https://github.com/androidx/androidx/tree/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens>
 
-use gpui::{MouseButton, MouseDownEvent, Stateful, Window, div, prelude::*, px, rgb};
+use std::rc::Rc;
 
-use super::theme::MaterialTheme;
+use gpui::accesskit::Role;
+use gpui::{
+    App, ClickEvent, ElementId, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rems,
+};
 
-// ── Constants ────────────────────────────────────────────────────────────────
+use crate::icon::{Icon, glyph};
+use crate::pressable::{OnClick, pressable, state_layer};
+use crate::theme::{Colors, Theme};
 
-const FAB_SMALL_SIZE: f32 = 40.0;
-const FAB_SMALL_RADIUS: f32 = 12.0;
-const FAB_SMALL_ICON_SIZE: f32 = 24.0;
+/// Sides of the three sizes, then their corner radii and icons.
+const SMALL: f32 = 40.0;
+const REGULAR: f32 = 56.0;
+const LARGE: f32 = 96.0;
+const SMALL_RADIUS: f32 = 12.0;
+const REGULAR_RADIUS: f32 = 16.0;
+const LARGE_RADIUS: f32 = 28.0;
+const ICON: f32 = 24.0;
+const LARGE_ICON: f32 = 36.0;
+/// Beside the icon and the label of an extended button, and between them.
+const EXTENDED_PADDING: f32 = 16.0;
+const EXTENDED_GAP: f32 = 12.0;
+/// Above and below a label that wraps.
+const PADDING_Y: f32 = 8.0;
+/// Label size and line, in rems so that they follow the text size.
+const LABEL_SIZE: f32 = 0.875;
+const LABEL_LINE: f32 = 1.25;
 
-const FAB_REGULAR_SIZE: f32 = 56.0;
-const FAB_REGULAR_RADIUS: f32 = 16.0;
-const FAB_REGULAR_ICON_SIZE: f32 = 24.0;
-
-const FAB_LARGE_SIZE: f32 = 96.0;
-const FAB_LARGE_RADIUS: f32 = 28.0;
-const FAB_LARGE_ICON_SIZE: f32 = 36.0;
-
-const FAB_EXTENDED_HEIGHT: f32 = 56.0;
-const FAB_EXTENDED_RADIUS: f32 = 16.0;
-const FAB_EXTENDED_PADDING_H: f32 = 16.0;
-const FAB_EXTENDED_GAP: f32 = 12.0;
-
-// ── Click handler alias ──────────────────────────────────────────────────────
-
-type ClickHandler = Box<dyn Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static>;
-
-// ── FAB Size ─────────────────────────────────────────────────────────────────
-
-/// The size variant of a floating action button.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// How big a button with an icon alone is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum FabSize {
-    /// 40 × 40 dp — for compact layouts or secondary actions.
+    /// 40 dp, in a 48 dp target.
     Small,
-    /// 56 × 56 dp — the default FAB size.
+    /// 56 dp.
     #[default]
     Regular,
-    /// 96 × 96 dp — for the most important action, maximally prominent.
+    /// 96 dp.
     Large,
 }
 
-impl FabSize {
-    /// Returns the side length in logical pixels for this size variant.
-    fn side(self) -> f32 {
-        match self {
-            FabSize::Small => FAB_SMALL_SIZE,
-            FabSize::Regular => FAB_REGULAR_SIZE,
-            FabSize::Large => FAB_LARGE_SIZE,
-        }
-    }
-
-    /// Returns the corner radius in logical pixels for this size variant.
-    fn radius(self) -> f32 {
-        match self {
-            FabSize::Small => FAB_SMALL_RADIUS,
-            FabSize::Regular => FAB_REGULAR_RADIUS,
-            FabSize::Large => FAB_LARGE_RADIUS,
-        }
-    }
-
-    /// Returns the icon font size in logical pixels for this size variant.
-    fn icon_size(self) -> f32 {
-        match self {
-            FabSize::Small => FAB_SMALL_ICON_SIZE,
-            FabSize::Regular => FAB_REGULAR_ICON_SIZE,
-            FabSize::Large => FAB_LARGE_ICON_SIZE,
-        }
-    }
-}
-
-// ── FAB Color Variant ────────────────────────────────────────────────────────
-
-/// The color variant of a floating action button.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// What the button is filled with.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum FabColor {
-    /// Primary container background (default).
+    /// The primary container.
     #[default]
     Primary,
-    /// Secondary container background.
+    /// The secondary container.
     Secondary,
-    /// Tertiary container background.
+    /// The tertiary container.
     Tertiary,
-    /// Surface container high background (lowered emphasis).
+    /// A surface, with the icon in the primary colour.
     Surface,
 }
 
 impl FabColor {
-    /// Returns the (background, foreground) color pair for this variant.
-    fn colors(self, theme: &MaterialTheme) -> (u32, u32) {
+    fn pair(self, c: &Colors) -> (Hsla, Hsla) {
         match self {
-            FabColor::Primary => (theme.primary_container, theme.on_primary_container),
-            FabColor::Secondary => (theme.secondary_container, theme.on_secondary_container),
-            FabColor::Tertiary => (theme.tertiary_container, theme.on_tertiary_container),
-            FabColor::Surface => (theme.surface_container_high, theme.primary),
+            Self::Primary => (c.primary_container, c.on_primary_container),
+            Self::Secondary => (c.secondary_container, c.on_secondary_container),
+            Self::Tertiary => (c.tertiary_container, c.on_tertiary_container),
+            Self::Surface => (c.surface_container_high, c.primary),
         }
     }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  FloatingActionButton
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// A Material Design 3 **Floating Action Button** (FAB).
-///
-/// A square (rounded-corner) button containing a single icon. FABs
-/// represent the primary action of a screen and float above the main
-/// content, typically in the bottom-right corner (positioned by the
-/// parent layout or [`Scaffold`](super::scaffold::Scaffold)).
-///
-/// By default the FAB is **regular** size with **primary** container
-/// colors. Use the builder methods to customize size, color, and behavior.
-pub struct FloatingActionButton {
-    icon: String,
-    theme: MaterialTheme,
-    fab_size: FabSize,
+/// The main action of a screen.
+#[derive(IntoElement)]
+pub struct Fab {
+    id: ElementId,
+    label: SharedString,
+    icon: Option<SharedString>,
+    extended: bool,
+    size: FabSize,
     color: FabColor,
-    on_click: Option<ClickHandler>,
-    id: Option<gpui::ElementId>,
-    /// If true, apply a lowered elevation style (no shadow simulation).
     lowered: bool,
+    on_click: Option<OnClick>,
 }
 
-impl FloatingActionButton {
-    /// Create a new regular-size FAB with the given icon.
-    ///
-    /// The `icon` parameter is typically an emoji or short icon string
-    /// (e.g. `"✏️"`, `"+"`, `"📷"`).
-    pub fn new(icon: impl Into<String>, theme: MaterialTheme) -> Self {
+impl Fab {
+    /// A button that shows `icon` alone.
+    pub fn new(id: impl Into<ElementId>, icon: Icon) -> Self {
+        let mut fab = Self::extended(id, icon.label().clone());
+        fab.extended = false;
+        fab.icon = Some(icon.path().clone());
+        fab
+    }
+
+    /// A button that shows `label`; give it an icon with [`Fab::leading_icon`].
+    pub fn extended(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
-            icon: icon.into(),
-            theme,
-            fab_size: FabSize::Regular,
+            id: id.into(),
+            label: label.into(),
+            icon: None,
+            extended: true,
+            size: FabSize::Regular,
             color: FabColor::Primary,
-            on_click: None,
-            id: None,
             lowered: false,
+            on_click: None,
         }
     }
 
-    // ── Size setters ─────────────────────────────────────────────────
-
-    /// Use the **small** size (40 × 40 dp).
-    pub fn small(mut self) -> Self {
-        self.fab_size = FabSize::Small;
+    /// An SVG drawn before the label of an extended button.
+    pub fn leading_icon(mut self, path: impl Into<SharedString>) -> Self {
+        self.icon = Some(path.into());
         self
     }
 
-    /// Use the **regular** size (56 × 56 dp) — this is the default.
-    pub fn regular(mut self) -> Self {
-        self.fab_size = FabSize::Regular;
+    /// The size of a button with an icon alone.
+    pub fn size(mut self, size: FabSize) -> Self {
+        self.size = size;
         self
     }
 
-    /// Use the **large** size (96 × 96 dp).
-    pub fn large(mut self) -> Self {
-        self.fab_size = FabSize::Large;
-        self
-    }
-
-    /// Set the size explicitly.
-    pub fn fab_size(mut self, size: FabSize) -> Self {
-        self.fab_size = size;
-        self
-    }
-
-    // ── Color setters ────────────────────────────────────────────────
-
-    /// Use the **primary** container colors (default).
-    pub fn primary(mut self) -> Self {
-        self.color = FabColor::Primary;
-        self
-    }
-
-    /// Use the **secondary** container colors.
-    pub fn secondary(mut self) -> Self {
-        self.color = FabColor::Secondary;
-        self
-    }
-
-    /// Use the **tertiary** container colors.
-    pub fn tertiary(mut self) -> Self {
-        self.color = FabColor::Tertiary;
-        self
-    }
-
-    /// Use the **surface** container colors (lowered emphasis).
-    pub fn surface(mut self) -> Self {
-        self.color = FabColor::Surface;
-        self
-    }
-
-    /// Set the color variant explicitly.
-    pub fn fab_color(mut self, color: FabColor) -> Self {
+    /// What it is filled with.
+    pub fn color(mut self, color: FabColor) -> Self {
         self.color = color;
         self
     }
 
-    // ── Behavior ─────────────────────────────────────────────────────
-
-    /// Set the click handler.
-    ///
-    /// The handler signature matches GPUI's `on_mouse_down`, so
-    /// `cx.listener(...)` can be used directly.
-    pub fn on_click(
-        mut self,
-        handler: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.on_click = Some(Box::new(handler));
-        self
-    }
-
-    /// Set an explicit element ID.
-    pub fn id(mut self, id: impl Into<gpui::ElementId>) -> Self {
-        self.id = Some(id.into());
-        self
-    }
-
-    /// Apply the "lowered" elevation style.
-    ///
-    /// Lowered FABs sit closer to the surface and omit the shadow
-    /// simulation. Used when the FAB is embedded in a container that
-    /// already has elevation.
+    /// Without a shadow, for a button on a raised container.
     pub fn lowered(mut self, lowered: bool) -> Self {
         self.lowered = lowered;
         self
     }
+
+    /// Runs on release, by touch, enter, space or a screen reader.
+    pub fn on_click(
+        mut self,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_click = Some(Rc::new(on_click));
+        self
+    }
 }
 
-impl IntoElement for FloatingActionButton {
-    type Element = <Stateful<gpui::Div> as IntoElement>::Element;
-
-    fn into_element(self) -> Self::Element {
-        let side = self.fab_size.side();
-        let radius = self.fab_size.radius();
-        let _icon_size = self.fab_size.icon_size();
-        let (bg, fg) = self.color.colors(&self.theme);
-
-        let elem_id = self
-            .id
-            .unwrap_or_else(|| gpui::ElementId::Name("fab".into()));
-
-        let mut fab = div()
-            .id(elem_id)
+impl RenderOnce for Fab {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let (fill, content) = self.color.pair(&colors);
+        let (side, radius, icon) = match self.size {
+            _ if self.extended => (REGULAR, REGULAR_RADIUS, ICON),
+            FabSize::Small => (SMALL, SMALL_RADIUS, ICON),
+            FabSize::Regular => (REGULAR, REGULAR_RADIUS, ICON),
+            FabSize::Large => (LARGE, LARGE_RADIUS, LARGE_ICON),
+        };
+        let drawn = div()
+            .relative()
             .flex()
             .items_center()
             .justify_center()
-            .size(px(side))
+            .min_w_0()
+            .min_h(px(side))
             .rounded(px(radius))
-            .bg(rgb(bg))
-            .text_color(rgb(fg))
-            .cursor_pointer();
-
-        // Set icon text size based on FAB size
-        fab = match self.fab_size {
-            FabSize::Small => fab.text_lg(),
-            FabSize::Regular => fab.text_2xl(),
-            FabSize::Large => fab.text_3xl(),
+            .bg(fill)
+            .when(!self.lowered, |element| element.shadow_md())
+            .child(state_layer(content).rounded(px(radius)))
+            .children(self.icon.map(|path| glyph(path, content, Some(icon))));
+        let drawn = if self.extended {
+            drawn
+                .gap(px(EXTENDED_GAP))
+                .px(px(EXTENDED_PADDING))
+                .py(px(PADDING_Y))
+                .child(
+                    div()
+                        .min_w_0()
+                        .text_color(content)
+                        .text_size(rems(LABEL_SIZE))
+                        .line_height(rems(LABEL_LINE))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(self.label.clone()),
+                )
+        } else {
+            drawn.flex_none().w(px(side))
         };
 
-        // Shadow simulation for non-lowered FABs (a subtle border)
-        if !self.lowered {
-            fab = fab.border_1().border_color(gpui::hsla(0.0, 0.0, 0.0, 0.06));
-        }
-
-        fab = fab.child(self.icon);
-
-        if let Some(handler) = self.on_click {
-            fab = fab.on_mouse_down(MouseButton::Left, handler);
-        }
-
-        fab.into_element()
+        pressable(
+            self.id,
+            Role::Button,
+            self.label,
+            false,
+            colors.primary,
+            self.on_click,
+        )
+        .rounded(px(radius))
+        .child(drawn)
     }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  ExtendedFab
-// ═══════════════════════════════════════════════════════════════════════════════
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Render, TestAppContext, size};
 
-/// A Material Design 3 **Extended Floating Action Button**.
-///
-/// An extended FAB is wider than a standard FAB and includes both an
-/// icon and a text label. It has a fixed height of 56 dp, variable
-/// width, and 16 dp corner radius.
-///
-/// Extended FABs are useful when the action needs descriptive text
-/// (e.g. "Compose", "Create", "New Chat").
-pub struct ExtendedFab {
-    icon: String,
-    label: String,
-    theme: MaterialTheme,
-    color: FabColor,
-    on_click: Option<ClickHandler>,
-    id: Option<gpui::ElementId>,
-    lowered: bool,
-    /// If true, only show the icon (collapse the label). Useful for
-    /// scroll-to-collapse behavior.
-    collapsed: bool,
-}
+    use super::*;
+    use crate::icon::CLOSE;
+    use crate::test_support::{Count, open, press, swipe, tree};
 
-impl ExtendedFab {
-    /// Create a new extended FAB with an icon and label.
-    pub fn new(icon: impl Into<String>, label: impl Into<String>, theme: MaterialTheme) -> Self {
-        Self {
-            icon: icon.into(),
-            label: label.into(),
-            theme,
-            color: FabColor::Primary,
-            on_click: None,
-            id: None,
-            lowered: false,
-            collapsed: false,
+    struct Page(Count);
+
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let clicks = self.0.clone();
+            div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .child(
+                    Fab::new("small", Icon::new(CLOSE, "Small"))
+                        .size(FabSize::Small)
+                        .on_click(move |_, _, _| clicks.add()),
+                )
+                .child(Fab::new("large", Icon::new(CLOSE, "Large")).size(FabSize::Large))
+                .child(div().w(px(240.0)).flex().child(Fab::extended(
+                    "long",
+                    "Enregistrer les modifications et fermer la fenêtre",
+                )))
         }
     }
 
-    /// Use the **primary** container colors (default).
-    pub fn primary(mut self) -> Self {
-        self.color = FabColor::Primary;
-        self
-    }
+    #[gpui::test]
+    fn follows_the_press_rules(cx: &mut TestAppContext) {
+        let clicks = Count::default();
+        let (_, cx) = open(cx, |_, _| Page(clicks.clone()));
+        let small = cx.debug_bounds("small").unwrap();
+        assert_eq!(small.size, size(px(48.0), px(48.0)));
+        assert!(cx.debug_bounds("large").unwrap().size.width >= px(96.0));
 
-    /// Use the **secondary** container colors.
-    pub fn secondary(mut self) -> Self {
-        self.color = FabColor::Secondary;
-        self
-    }
+        crate::test_support::touch_tap(cx, "small");
+        swipe(cx, small.center(), px(100.0));
+        press(cx, "tab");
+        press(cx, "enter");
+        press(cx, "space");
+        assert_eq!(clicks.get(), 3);
 
-    /// Use the **tertiary** container colors.
-    pub fn tertiary(mut self) -> Self {
-        self.color = FabColor::Tertiary;
-        self
-    }
+        let nodes = tree(cx);
+        let node = nodes.iter().find(|n| n["label"] == "Small").unwrap();
+        assert_eq!(node["role"], "Button");
 
-    /// Use the **surface** container colors.
-    pub fn surface(mut self) -> Self {
-        self.color = FabColor::Surface;
-        self
-    }
-
-    /// Set the color variant explicitly.
-    pub fn fab_color(mut self, color: FabColor) -> Self {
-        self.color = color;
-        self
-    }
-
-    /// Set the click handler.
-    pub fn on_click(
-        mut self,
-        handler: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.on_click = Some(Box::new(handler));
-        self
-    }
-
-    /// Set an explicit element ID.
-    pub fn id(mut self, id: impl Into<gpui::ElementId>) -> Self {
-        self.id = Some(id.into());
-        self
-    }
-
-    /// Apply the "lowered" elevation style.
-    pub fn lowered(mut self, lowered: bool) -> Self {
-        self.lowered = lowered;
-        self
-    }
-
-    /// Collapse the extended FAB to show only the icon (no label).
-    ///
-    /// This is useful for implementing scroll-to-collapse behavior where
-    /// the extended FAB shrinks to a regular FAB on scroll.
-    pub fn collapsed(mut self, collapsed: bool) -> Self {
-        self.collapsed = collapsed;
-        self
-    }
-}
-
-impl IntoElement for ExtendedFab {
-    type Element = <Stateful<gpui::Div> as IntoElement>::Element;
-
-    fn into_element(self) -> Self::Element {
-        let (bg, fg) = self.color.colors(&self.theme);
-
-        let elem_id = self
-            .id
-            .unwrap_or_else(|| gpui::ElementId::Name("ext-fab".into()));
-
-        let mut fab = div()
-            .id(elem_id)
-            .flex()
-            .flex_row()
-            .items_center()
-            .h(px(FAB_EXTENDED_HEIGHT))
-            .rounded(px(FAB_EXTENDED_RADIUS))
-            .bg(rgb(bg))
-            .text_color(rgb(fg))
-            .cursor_pointer();
-
-        if self.collapsed {
-            // When collapsed, center the icon in a square
-            fab = fab
-                .justify_center()
-                .w(px(FAB_EXTENDED_HEIGHT))
-                .child(div().text_xl().child(self.icon));
-        } else {
-            fab = fab
-                .gap(px(FAB_EXTENDED_GAP))
-                .px(px(FAB_EXTENDED_PADDING_H))
-                .child(div().text_xl().child(self.icon))
-                .child(div().text_sm().child(self.label));
-        }
-
-        if !self.lowered {
-            fab = fab.border_1().border_color(gpui::hsla(0.0, 0.0, 0.0, 0.06));
-        }
-
-        if let Some(handler) = self.on_click {
-            fab = fab.on_mouse_down(MouseButton::Left, handler);
-        }
-
-        fab.into_element()
+        let short = cx.debug_bounds("long").unwrap();
+        cx.update(|window, _| {
+            window.set_rem_size(px(32.0));
+            window.refresh();
+        });
+        cx.run_until_parked();
+        let long = cx.debug_bounds("long").unwrap();
+        assert!(long.right() <= px(240.0), "{long:?}");
+        assert!(long.size.height > short.size.height);
     }
 }
