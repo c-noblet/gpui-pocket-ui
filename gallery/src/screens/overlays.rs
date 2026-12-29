@@ -18,6 +18,8 @@ pub(crate) struct State {
     pub(crate) account: OverlayState,
     pub(crate) event: OverlayState,
     pub(crate) share: OverlayState,
+    pub(crate) places: OverlayState,
+    places_expanded: bool,
     pub(crate) drawer: OverlayState,
     pub(crate) tip: OverlayState,
     pub(crate) tip_anchor: MenuAnchor,
@@ -35,6 +37,8 @@ impl State {
             account: OverlayState::new(cx),
             event: OverlayState::new(cx),
             share: OverlayState::new(cx),
+            places: OverlayState::new(cx),
+            places_expanded: false,
             drawer: OverlayState::new(cx),
             tip: OverlayState::new(cx),
             tip_anchor: MenuAnchor::new(),
@@ -150,6 +154,27 @@ fn share<'a>(state: &'a State, cx: &mut Context<Router>) -> BottomSheet<'a> {
         )
 }
 
+fn places<'a>(state: &'a State, cx: &mut Context<Router>) -> BottomSheet<'a> {
+    let pick: Pick = |s| &mut s.places;
+    let sheet = BottomSheet::new(&state.places, "Places", "Close", closes(cx, pick, None))
+        .expandable(
+            state.places_expanded,
+            "Show all places",
+            "Show fewer places",
+            cx.listener(|this, expanded, _, cx| {
+                this.overlays.places_expanded = *expanded;
+                cx.notify();
+            }),
+        );
+    (1..=12).fold(sheet, |sheet, place| {
+        sheet.child(
+            gpui::div()
+                .py_3()
+                .child(format!("Place number {place}")),
+        )
+    })
+}
+
 /// The destinations of both drawers; `id` keeps their ids apart.
 pub(crate) fn destinations(
     id: &'static str,
@@ -206,6 +231,7 @@ pub(crate) fn host(host: OverlayHost, state: &State, cx: &mut Context<Router>) -
         .overlay(account(state, cx))
         .overlay(event(state, cx))
         .overlay(share(state, cx))
+        .overlay(places(state, cx))
         .overlay(tip(state, cx))
         .overlay(search(state, cx))
         .overlay(

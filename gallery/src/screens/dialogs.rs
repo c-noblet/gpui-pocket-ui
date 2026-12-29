@@ -36,4 +36,8 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
         .child(div().flex().child(
             Button::new("open-share", "Share").on_click(overlays::opens(cx, |s| &mut s.share)),
         ))
+        .child(section_label("Bottom sheet that opens partly"))
+        .child(div().flex().child(
+            Button::new("open-places", "Places").on_click(overlays::opens(cx, |s| &mut s.places)),
+        ))
 }
