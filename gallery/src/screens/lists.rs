@@ -47,7 +47,7 @@ pub fn render(theme: MaterialTheme) -> Div {
             }),
         )
         .child(section_label("Divider", theme))
-        .child(Divider::new(theme))
+        .child(Divider::new())
         .child(section_label("Badge", theme))
         .child(
             column()

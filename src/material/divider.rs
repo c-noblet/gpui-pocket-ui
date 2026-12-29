@@ -1,119 +1,107 @@
-// Modified by the shared fork (c-noblet/gpui-mobile).
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
+// Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Material Design 3 Divider.
-use gpui::{Stateful, div, prelude::*, px, rgb};
+//! The Material 3 divider: a line between two groups.
+//!
+//! It says nothing: it takes no id and no label, and a screen reader does not see it.
+//!
+//! ```rust,ignore
+//! Divider::new().inset_start(16.0);
+//! ```
+//!
+//! <https://m3.material.io/components/divider/specs>
+//!
+//! The numbers come from the source of androidx.compose.material3 (Apache-2.0):
+//! [`DividerTokens`].
+//!
+//! [`DividerTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/DividerTokens.kt
 
-use super::theme::MaterialTheme;
+use gpui::{App, Window, div, prelude::*, px};
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Divider
-// ═══════════════════════════════════════════════════════════════════════════════
+use crate::theme::Theme;
 
-/// A Material Design 3 **Divider**.
-///
-/// A thin horizontal or vertical line used to separate content. MD3 defines
-/// two divider types:
-///
-/// - **Full-width** — extends across the entire width of the container
-/// - **Inset** — indented on the leading side (typically by 16dp)
-///
-/// # Examples
-///
-/// ```rust,ignore
-/// use gpui_pocket_ui::material::divider::Divider;
-/// use gpui_pocket_ui::material::theme::MaterialTheme;
-///
-/// let theme = MaterialTheme::dark();
-///
-/// let full = Divider::new(theme);
-/// let inset = Divider::new(theme).inset(16.0);
-/// let vertical = Divider::new(theme).vertical();
-/// ```
+/// Thickness of the line.
+const THICKNESS: f32 = 1.0;
+
+/// A thin line, across by default.
+#[derive(IntoElement, Default)]
 pub struct Divider {
-    theme: MaterialTheme,
-    /// Leading inset in logical pixels (0 = full-width).
-    inset_start: f32,
-    /// Trailing inset in logical pixels.
-    inset_end: f32,
-    /// Whether the divider is vertical instead of horizontal.
-    is_vertical: bool,
-    /// Thickness of the divider line (default 1dp).
-    thickness: f32,
+    vertical: bool,
+    start: f32,
+    end: f32,
 }
 
 impl Divider {
-    /// Create a new full-width horizontal divider.
-    pub fn new(theme: MaterialTheme) -> Self {
-        Self {
-            theme,
-            inset_start: 0.0,
-            inset_end: 0.0,
-            is_vertical: false,
-            thickness: 1.0,
-        }
+    /// A line over the whole width.
+    pub fn new() -> Self {
+        Self::default()
     }
 
-    /// Set a leading inset (left indent in LTR).
-    pub fn inset(mut self, start: f32) -> Self {
-        self.inset_start = start;
-        self
-    }
-
-    /// Set both leading and trailing insets.
-    pub fn insets(mut self, start: f32, end: f32) -> Self {
-        self.inset_start = start;
-        self.inset_end = end;
-        self
-    }
-
-    /// Make the divider vertical instead of horizontal.
+    /// A line over the whole height of its row.
     pub fn vertical(mut self) -> Self {
-        self.is_vertical = true;
+        self.vertical = true;
         self
     }
 
-    /// Override the thickness (default 1dp).
-    pub fn thickness(mut self, thickness: f32) -> Self {
-        self.thickness = thickness;
+    /// Room before the line, in dp: on the left, or above a vertical one.
+    pub fn inset_start(mut self, inset: f32) -> Self {
+        self.start = inset;
         self
     }
 
-    /// Create a middle-inset divider (indented on both sides by 16dp).
-    pub fn middle(theme: MaterialTheme) -> Self {
-        Self::new(theme).insets(16.0, 16.0)
-    }
-
-    /// Create a full-bleed horizontal divider with standard inset (16dp start).
-    pub fn inset_standard(theme: MaterialTheme) -> Self {
-        Self::new(theme).inset(16.0)
+    /// Room after the line, in dp: on the right, or below a vertical one.
+    pub fn inset_end(mut self, inset: f32) -> Self {
+        self.end = inset;
+        self
     }
 }
 
-impl IntoElement for Divider {
-    type Element = <Stateful<gpui::Div> as IntoElement>::Element;
-
-    fn into_element(self) -> Self::Element {
-        let color = rgb(self.theme.outline_variant);
-
-        if self.is_vertical {
-            div()
-                .id("divider-v")
-                .w(px(self.thickness))
-                .h_full()
-                .mt(px(self.inset_start))
-                .mb(px(self.inset_end))
-                .bg(color)
-                .into_element()
+impl RenderOnce for Divider {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let line = div()
+            .flex_none()
+            .bg(Theme::colors(window, cx).outline_variant);
+        let line = if self.vertical {
+            line.w(px(THICKNESS))
+                .self_stretch()
+                .mt(px(self.start))
+                .mb(px(self.end))
         } else {
+            line.h(px(THICKNESS))
+                .self_stretch()
+                .ml(px(self.start))
+                .mr(px(self.end))
+        };
+        line.debug_selector(|| "divider".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::{open, tree};
+    use gpui::{Context, Render, TestAppContext};
+
+    struct Page;
+
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             div()
-                .id("divider-h")
-                .w_full()
-                .h(px(self.thickness))
-                .ml(px(self.inset_start))
-                .mr(px(self.inset_end))
-                .bg(color)
-                .into_element()
+                .w(px(240.0))
+                .flex()
+                .flex_col()
+                .child(Divider::new().inset_start(16.0))
         }
+    }
+
+    #[gpui::test]
+    fn it_is_a_thin_inset_line_that_says_nothing(cx: &mut TestAppContext) {
+        let (_, cx) = open(cx, |_, _| Page);
+
+        let line = cx.debug_bounds("divider").unwrap();
+
+        assert_eq!(line.size.height, px(1.0));
+        assert_eq!(line.size.width, px(224.0));
+        assert!(tree(cx).iter().all(|node| node["label"].is_null()));
     }
 }
