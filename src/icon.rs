@@ -40,6 +40,8 @@ shipped! {
     MENU = "menu.svg";
     /// Three dots: more actions.
     MORE = "more_vert.svg";
+    /// Two lines: what is held to drag a row.
+    DRAG_HANDLE = "drag_handle.svg";
     /// A magnifying glass.
     SEARCH = "search.svg";
 }

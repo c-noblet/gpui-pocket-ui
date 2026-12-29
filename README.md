@@ -30,6 +30,7 @@ missing roles and labels, fixed colours and API changes.
 | Card | `material` | Draft |
 | Long list with pull to refresh | `material` | Draft |
 | Row with swipe actions | `material` | Draft |
+| Reorderable list | `material` | Draft |
 | Divider, tooltip, badge, avatar, skeleton, stat card | `material` | Draft |
 | Scaffold | `material` | Draft |
 | Dialogs: basic, full screen, simple | `material` | Draft |

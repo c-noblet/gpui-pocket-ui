@@ -48,6 +48,7 @@
 //! | [`card`] | Card: filled, elevated, outlined |
 //! | [`list_tile`] | ListTile |
 //! | [`swipe_row`] | SwipeRow: actions behind a row |
+//! | [`reorder_list`] | ReorderList |
 //! | [`long_list`] | LongList, built on demand, with pull to refresh |
 //! | [`expansion_tile`] | ExpansionTile |
 //! | [`chip`] | Chip variants |
@@ -88,6 +89,7 @@ pub mod fab;
 // ── Form controls ────────────────────────────────────────────────────────────
 pub mod checkbox;
 pub mod radio;
+pub mod reorder_list;
 pub mod slider;
 pub mod switch;
 pub mod text_field;
@@ -162,6 +164,7 @@ pub use fab::{Fab, FabColor, FabSize};
 
 pub use checkbox::{CheckState, Checkbox};
 pub use radio::{Radio, RadioGroup};
+pub use reorder_list::{ReorderItem, ReorderList};
 pub use slider::{RangeSlider, Slider};
 pub use switch::Switch;
 
