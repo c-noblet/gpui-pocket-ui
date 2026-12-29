@@ -99,6 +99,7 @@ pub mod slider;
 pub mod switch;
 pub mod text_field;
 mod toggle;
+mod words;
 
 // ── Feedback & overlays ──────────────────────────────────────────────────────
 pub mod dialog;

@@ -27,13 +27,15 @@ use std::rc::Rc;
 
 use gpui::accesskit::Role;
 use gpui::{
-    App, ClickEvent, Div, ElementId, FocusHandle, Hsla, KeyDownEvent, MouseButton, SharedString,
-    Stateful, Window, div, prelude::*, px, rems,
+    App, ClickEvent, Div, ElementId, FocusHandle, FontWeight, Hsla, KeyDownEvent, MouseButton,
+    Pixels, SharedString, Stateful, Window, div, prelude::*, px, rems,
 };
 
-use super::badge::{BadgeVariant, mark};
+use super::badge::{self, BadgeVariant, mark};
+use super::pan::hold;
+use super::words::widest_word;
 use crate::icon::glyph;
-use crate::pressable::{OnClick, pressable, state_layer};
+use crate::pressable::{OnClick, TARGET, pressable, state_layer};
 use crate::theme::{Colors, Theme};
 
 /// Height of a tab with a label alone, then with an icon too.
@@ -211,6 +213,17 @@ fn face(
         )
 }
 
+/// The least a tab can be without cutting a word or its badge.
+#[expect(clippy::arithmetic_side_effects, reason = "lengths in floats")]
+fn least(tab: &Tab, window: &Window) -> Pixels {
+    let word = |text: &str, size| widest_word(text, size, FontWeight::NORMAL, window);
+    let badge = tab
+        .badge
+        .as_ref()
+        .map_or(px(0.0), |text| badge::width(text, window) + px(INSET));
+    (word(&tab.label, LABEL.0) + badge + px(2.0 * SIDE)).max(px(TARGET))
+}
+
 fn draw(variant: TabBarVariant, height: f32, tab: Tab, colors: &Colors) -> Stateful<Div> {
     let color = content(variant, &tab, colors);
     let spoken: SharedString = match &tab.badge {
@@ -292,12 +305,21 @@ impl RenderOnce for TabBar {
         let has_icon = self.tabs.iter().any(|tab| tab.icon.is_some());
         let height = if has_icon { ICON_HEIGHT } else { HEIGHT };
         let (variant, scrollable) = (self.variant, self.scrollable);
+        // Fixed tabs are all as wide as the one that needs the most.
+        let room = self
+            .tabs
+            .iter()
+            .map(|tab| least(tab, window))
+            .fold(px(TARGET), Pixels::max);
         let tabs = self.tabs.into_iter().map(|tab| {
             let tab = draw(variant, height, tab, &colors);
             if scrollable {
                 tab.flex_none().min_w(px(MIN_WIDTH))
             } else {
-                tab.flex_1()
+                tab.flex_grow(1.0)
+                    .flex_shrink(0.0)
+                    .flex_basis(room)
+                    .max_w_full()
             }
         });
         let selector = self.id.clone();
@@ -312,7 +334,9 @@ impl RenderOnce for TabBar {
             .on_key_down(move |event, keyed, app| arrows(&arrowed, event, keyed, app))
             .flex()
             .w_full()
-            .when(scrollable, |row| row.overflow_x_scroll())
+            // Fixed tabs scroll too, once a large text no longer fits.
+            .overflow_x_scroll()
+            .restrict_scroll_to_axis()
             .children(tabs);
 
         div()
@@ -321,7 +345,7 @@ impl RenderOnce for TabBar {
             .flex_none()
             .w_full()
             .bg(colors.surface)
-            .child(row)
+            .child(hold(div().w_full().child(row)))
             .child(div().h(px(1.0)).bg(colors.outline_variant))
     }
 }

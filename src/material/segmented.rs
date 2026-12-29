@@ -22,13 +22,17 @@ use gpui::{
     transparent_black,
 };
 
+use super::pan::hold;
+use super::words::widest_word;
 use crate::icon::{CHECK, glyph};
-use crate::pressable::{CONTAINER, OnClick, pressable, state_layer};
+use crate::pressable::{CONTAINER, OnClick, TARGET, pressable, state_layer};
 use crate::theme::{Colors, Theme};
 
 /// Width of the focus ring of a pressable, which neighbours share.
 const RING: f32 = 2.0;
 const ICON: f32 = 18.0;
+/// Width of the line around a segment.
+const BORDER: f32 = 1.0;
 const PADDING: f32 = 12.0;
 const PADDING_Y: f32 = 8.0;
 const GAP: f32 = 8.0;
@@ -101,8 +105,18 @@ impl SegmentedButton {
         self
     }
 
-    fn one(&self, index: usize, label: SharedString, colors: &Colors) -> impl IntoElement {
+    #[expect(clippy::arithmetic_side_effects, reason = "lengths in floats")]
+    fn one(
+        &self,
+        index: usize,
+        label: SharedString,
+        window: &Window,
+        colors: &Colors,
+    ) -> impl IntoElement {
         let on = self.selected.contains(&index);
+        let tick = if on { ICON + GAP } else { 0.0 };
+        let least = widest_word(&label, LABEL_SIZE, FontWeight::MEDIUM, window)
+            + px(tick + 2.0 * (PADDING + RING + BORDER));
         let ends = (index == 0, index.saturating_add(1) == self.segments.len());
         let drawn = drawn(label.clone(), on, self.disabled, ends, colors);
 
@@ -125,7 +139,7 @@ impl SegmentedButton {
         )
         .flex_1()
         .items_stretch()
-        .min_w_0()
+        .min_w(least.max(px(TARGET)))
         .px_0()
         .mx(px(-RING))
         .rounded_none()
@@ -200,9 +214,9 @@ impl RenderOnce for SegmentedButton {
             .segments
             .iter()
             .enumerate()
-            .map(|(i, label)| self.one(i, label.clone(), &colors))
+            .map(|(i, label)| self.one(i, label.clone(), window, &colors))
             .collect();
-        div()
+        let row = div()
             .id(ElementId::Name(self.id.clone()))
             .role(if self.multiple {
                 Role::Group
@@ -213,7 +227,11 @@ impl RenderOnce for SegmentedButton {
             .flex()
             .w_full()
             .px(px(RING))
-            .children(segments)
+            // Only once a large text no longer fits.
+            .overflow_x_scroll()
+            .restrict_scroll_to_axis()
+            .children(segments);
+        hold(div().w_full().child(row))
     }
 }
 
@@ -272,7 +290,7 @@ mod tests {
     }
 
     #[gpui::test]
-    fn stays_inside_240_dp_at_200_percent(cx: &mut TestAppContext) {
+    fn a_large_text_grows_the_row_and_cuts_no_word(cx: &mut TestAppContext) {
         let (_, cx) = open(cx, |_, _| Page {
             chosen: 0,
             narrow: true,
@@ -284,7 +302,10 @@ mod tests {
         });
         cx.run_until_parked();
         let large = cx.debug_bounds("period-1").unwrap();
-        assert!(large.right() <= px(240.0), "{large:?}");
+        // It scrolls sideways past the 240 dp.
+        let word =
+            cx.update(|window, _| widest_word("Semaine", LABEL_SIZE, FontWeight::MEDIUM, window));
+        assert!(large.size.width > word, "{large:?}");
         assert!(large.size.height > small.size.height);
     }
 }

@@ -87,3 +87,33 @@ fn arrows_move_between_tabs_and_stay_in_the_bar(cx: &mut TestAppContext) {
     press(cx, "enter");
     assert_eq!(second.get(), 2);
 }
+
+struct Narrow;
+
+impl Render for Narrow {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().w(px(240.0)).child(
+            TabBar::new("bar", "Sections")
+                .tab(Tab::new("first", "Participants"))
+                .tab(Tab::new("second", "Documents of the trip"))
+                .tab(Tab::new("third", "Expenses").badge("12")),
+        )
+    }
+}
+
+#[gpui::test]
+fn a_large_text_scrolls_the_bar_instead_of_cutting_words(cx: &mut TestAppContext) {
+    let (_, cx) = open(cx, |_, _| Narrow);
+    cx.update(|window, _| {
+        window.set_rem_size(px(32.0));
+        window.refresh();
+    });
+    cx.run_until_parked();
+
+    let word =
+        cx.update(|window, _| widest_word("Participants", LABEL.0, FontWeight::NORMAL, window));
+    let first = cx.debug_bounds("first").unwrap();
+    assert!(first.size.width >= word, "{first:?}");
+    assert!(cx.debug_bounds("third").unwrap().right() > px(240.0));
+    assert!(cx.debug_bounds("bar").unwrap().right() <= px(240.0));
+}

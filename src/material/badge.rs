@@ -22,8 +22,11 @@
 //! [`Badge.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Badge.kt
 
 use gpui::accesskit::Role;
-use gpui::{App, Div, ElementId, SharedString, Window, div, prelude::*, px, rems};
+use gpui::{
+    App, Div, ElementId, FontWeight, Pixels, SharedString, Window, div, prelude::*, px, rems,
+};
 
+use super::words::widest_word;
 use crate::theme::{Colors, Theme};
 
 /// Diameter of a dot.
@@ -98,6 +101,13 @@ pub(crate) fn mark(text: SharedString, variant: BadgeVariant, colors: &Colors) -
         .whitespace_nowrap()
         .child(text);
     paint(badge, variant, colors)
+}
+
+/// The width of [`mark`] with `text`.
+#[expect(clippy::arithmetic_side_effects, reason = "lengths in floats")]
+pub(super) fn width(text: &str, window: &Window) -> Pixels {
+    let text = widest_word(text, TEXT.0, FontWeight::NORMAL, window);
+    (text + px(2.0 * PADDING)).max(px(SIZE))
 }
 
 fn paint(badge: Div, variant: BadgeVariant, colors: &Colors) -> Div {
