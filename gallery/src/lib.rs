@@ -91,13 +91,6 @@ fn android_main(app: android_activity::AndroidApp) {
 // iOS entry point
 // ═══════════════════════════════════════════════════════════════════════════
 
-/// Register the gallery's root view with the GPUI iOS platform.
-///
-/// This is called from `main.m` **before** `gpui_ios_run_demo()` so that
-/// when the GPUI run loop starts it knows which view to create.
-///
-/// The symbol lives in the gallery crate's static lib which is force-loaded
-/// alongside `libgpui_pocket.a` by the Xcode linker.
 /// Minimal logger that routes Rust `log` crate messages through NSLog.
 #[cfg(target_os = "ios")]
 struct NsLogLogger;
@@ -141,6 +134,7 @@ fn nslog(msg: &str) {
 }
 
 #[cfg(target_os = "ios")]
+/// Called by `main.m` before GPUI starts: registers what opens the gallery.
 #[unsafe(no_mangle)]
 pub extern "C" fn gpui_ios_register_app() {
     // Set up Rust logging → NSLog so log::info! etc. appear in devicectl --console.
