@@ -50,13 +50,17 @@
 //! |--------|-------------|
 //! | [`button`] | ElevatedButton, FilledButton, FilledTonalButton, OutlinedButton, TextButton, IconButton |
 //! | [`fab`] | FloatingActionButton (small, regular, large) and ExtendedFab |
-//! | [`list_tile`] | SegmentedButton, BottomAppBar |
+//! | [`segmented`] | SegmentedButton |
+//! | [`bottom_app_bar`] | BottomAppBar |
 //!
 //! ### Form Controls
 //!
 //! | Module | Description |
 //! |--------|-------------|
-//! | [`controls`] | Checkbox, Radio, RadioGroup, Switch, Slider, RangeSlider |
+//! | [`checkbox`] | Checkbox |
+//! | [`radio`] | Radio, RadioGroup |
+//! | [`switch`] | Switch |
+//! | [`slider`] | Slider, RangeSlider |
 //! | [`text_fields`] | Outlined, filled, and error-state text fields |
 //!
 //! ### Containers & Content
@@ -64,7 +68,10 @@
 //! | Module | Description |
 //! |--------|-------------|
 //! | [`card`] | Card (filled, elevated, outlined) and CardBuilder |
-//! | [`list_tile`] | ListTile, Divider, Badge, Tooltip, Chip variants, ExpansionTile |
+//! | [`list_tile`] | ListTile |
+//! | [`expansion_tile`] | ExpansionTile |
+//! | [`chip`] | Chip variants |
+//! | [`divider`], [`badge`], [`tooltip`] | Divider, Badge, Tooltip |
 //! | [`hero_card`] | Gradient hero card for showcases |
 //!
 //! ### Feedback & Overlays
@@ -80,7 +87,7 @@
 //! |--------|-------------|
 //! | [`buttons`] | Legacy free-function button showcase (deprecated, use [`button`]) |
 //! | [`fabs`] | Legacy free-function FAB showcase (deprecated, use [`fab`]) |
-//! | [`chips`] | Legacy free-function chip showcase (deprecated, use [`list_tile::Chip`]) |
+//! | [`chips`] | Legacy free-function chip showcase (deprecated, use [`chip::Chip`]) |
 //! | [`cards`] | Legacy free-function card showcase (deprecated, use [`card`]) |
 //!
 //! ## Quick Start
@@ -125,7 +132,11 @@ pub mod button;
 pub mod fab;
 
 // ── Form controls ────────────────────────────────────────────────────────────
+pub mod checkbox;
 pub mod controls;
+pub mod radio;
+pub mod slider;
+pub mod switch;
 pub mod text_field;
 pub mod text_fields;
 pub mod text_input;
@@ -137,9 +148,16 @@ pub mod progress_indicator;
 pub mod search_bar;
 
 // ── Containers & content ─────────────────────────────────────────────────────
+pub mod badge;
+pub mod bottom_app_bar;
 pub mod card;
+pub mod chip;
+pub mod divider;
+pub mod expansion_tile;
 pub mod hero_card;
 pub mod list_tile;
+pub mod segmented;
+pub mod tooltip;
 
 pub mod bottom_sheet;
 pub mod snackbar;
@@ -187,18 +205,25 @@ pub use fab::{ExtendedFab, FabColor, FabSize, FloatingActionButton};
 //  Convenience re-exports — Form Controls
 // ═══════════════════════════════════════════════════════════════════════════════
 
-pub use controls::{Checkbox, CheckboxState, Radio, RadioGroup, RangeSlider, Slider, Switch};
+pub use checkbox::{Checkbox, CheckboxState};
+pub use radio::{Radio, RadioGroup};
+pub use slider::{RangeSlider, Slider};
+pub use switch::Switch;
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  Convenience re-exports — Containers & Content
 // ═══════════════════════════════════════════════════════════════════════════════
 
+pub use badge::{Badge, BadgeType};
+pub use bottom_app_bar::BottomAppBar;
 pub use card::{Card, CardBuilder, CardVariant};
+pub use chip::{Chip, ChipType};
+pub use divider::Divider;
+pub use expansion_tile::ExpansionTile;
 pub use hero_card::hero_card;
-pub use list_tile::{
-    Badge, BadgeType, BottomAppBar, Chip, ChipType, Divider, ExpansionTile, ListTile,
-    ListTileDensity, SegmentedButton, SegmentedButtonMode, Tooltip, TooltipVariant,
-};
+pub use list_tile::{ListTile, ListTileDensity};
+pub use segmented::{SegmentedButton, SegmentedButtonMode};
+pub use tooltip::{Tooltip, TooltipVariant};
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  Convenience re-exports — Feedback & Overlays
@@ -224,7 +249,7 @@ pub use button::{button_filled, button_outlined, button_text, button_tonal, butt
 pub use fab::fabs;
 
 // Legacy chip helpers — prefer `Chip` with explicit `ChipType`
-pub use list_tile::{chip, chips};
+pub use chip::{chip, chips};
 
 // Legacy card showcase — prefer `Card` / `CardBuilder`
 pub use card::cards;
