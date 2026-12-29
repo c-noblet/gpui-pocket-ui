@@ -219,7 +219,9 @@ pub use text_field::{TextField, TextFieldEvent};
 
 // ── Inputs ───────────────────────────────────────────────────────────────────
 pub mod autocomplete;
+pub mod number_stepper;
 pub mod select;
 
 pub use autocomplete::Autocomplete;
+pub use number_stepper::NumberStepper;
 pub use select::Select;

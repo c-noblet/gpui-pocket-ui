@@ -3,7 +3,7 @@
 use gpui::{App, Context, Div, Entity, prelude::*};
 use gpui_pocket_ui::material::menu::MenuAnchor;
 use gpui_pocket_ui::material::text_field::{TextField, TextFieldEvent};
-use gpui_pocket_ui::material::{Autocomplete, Select};
+use gpui_pocket_ui::material::{Autocomplete, NumberStepper, Select};
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 
 use super::Router;
@@ -16,6 +16,7 @@ pub(crate) struct State {
     size_anchor: MenuAnchor,
     city: Entity<TextField>,
     city_typed: bool,
+    guests: i64,
 }
 
 impl State {
@@ -34,6 +35,7 @@ impl State {
             size_anchor: MenuAnchor::new(),
             city,
             city_typed: false,
+            guests: 2,
         }
     }
 }
@@ -124,4 +126,28 @@ pub(crate) fn autocomplete(router: &Router, cx: &mut Context<Router>) -> Div {
     column()
         .child(section_label("Type a French city, such as \"pa\""))
         .child(list)
+}
+
+/// The number stepper page.
+pub(crate) fn numbers(router: &Router, cx: &mut Context<Router>) -> Div {
+    column()
+        .child(section_label("Guests, 1 to 12"))
+        .child(
+            NumberStepper::new("guests", "Guests", ["One guest less", "One guest more"])
+                .bounds(1, 12)
+                .value(router.inputs.guests)
+                .on_change(cx.listener(|this, to, _, cx| {
+                    this.inputs.guests = *to;
+                    cx.notify();
+                })),
+        )
+        .child(section_label("Steps of 50, at the upper bound"))
+        .child(
+            NumberStepper::new("amount", "Amount", ["50 less", "50 more"])
+                .bounds(0, 500)
+                .step(50)
+                .value(500),
+        )
+        .child(section_label("Disabled"))
+        .child(NumberStepper::new("number-off", "Rooms", ["One less", "One more"]).disabled(true))
 }

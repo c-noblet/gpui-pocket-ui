@@ -96,10 +96,11 @@ pub enum Screen {
     Content,
     Select,
     Autocomplete,
+    NumberStepper,
 }
 
 impl Screen {
-    const PAGES: [Screen; 23] = [
+    const PAGES: [Screen; 24] = [
         Screen::Buttons,
         Screen::Chips,
         Screen::Selection,
@@ -123,6 +124,7 @@ impl Screen {
         Screen::Content,
         Screen::Select,
         Screen::Autocomplete,
+        Screen::NumberStepper,
     ];
 
     /// Title shown in the app bar and on the index.
@@ -152,6 +154,7 @@ impl Screen {
             Screen::Content => "Content",
             Screen::Select => "Select",
             Screen::Autocomplete => "Autocomplete",
+            Screen::NumberStepper => "Number stepper",
         }
     }
 
@@ -182,6 +185,7 @@ impl Screen {
             Screen::Content => "content",
             Screen::Select => "select",
             Screen::Autocomplete => "autocomplete",
+            Screen::NumberStepper => "number-stepper",
         }
     }
 
@@ -364,6 +368,7 @@ impl Router {
             Screen::Content => content::render(self, cx).into_any_element(),
             Screen::Select => inputs::select(self, cx).into_any_element(),
             Screen::Autocomplete => inputs::autocomplete(self, cx).into_any_element(),
+            Screen::NumberStepper => inputs::numbers(self, cx).into_any_element(),
         }
     }
 
