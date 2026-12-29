@@ -273,7 +273,7 @@ impl TextField {
 
     /// The text it starts with.
     pub fn with_text(mut self, text: &str) -> Self {
-        self.editor.set_text(text);
+        self.replace_text(text);
         self
     }
 
@@ -286,6 +286,9 @@ impl TextField {
     /// Focused, selected and copied, but not changed.
     pub fn read_only(mut self, read_only: bool) -> Self {
         self.read_only = read_only;
+        if read_only {
+            self.editor.place(0);
+        }
         self
     }
 
@@ -294,9 +297,18 @@ impl TextField {
         self.editor.text()
     }
 
-    /// Replace the text, caret at the end. [`TextFieldEvent::Changed`] is not sent.
-    pub fn set_text(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+    fn replace_text(&mut self, text: &str) {
         self.editor.set_text(text);
+        if self.read_only {
+            // A text to read shows its start.
+            self.editor.place(0);
+        }
+    }
+
+    /// Replace the text, caret at the end, or at the start of a read-only field.
+    /// [`TextFieldEvent::Changed`] is not sent.
+    pub fn set_text(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.replace_text(text);
         self.edited(window, cx);
     }
 

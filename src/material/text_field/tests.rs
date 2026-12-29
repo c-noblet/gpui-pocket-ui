@@ -1015,3 +1015,20 @@ fn in_a_dialog_back_closes_the_keyboard_then_the_dialog(cx: &mut TestAppContext)
     press(cx, "back");
     assert!(!view.read_with(cx, |view, _| view.state.is_open()));
 }
+
+#[gpui::test]
+fn a_read_only_field_shows_the_start_of_its_text(cx: &mut TestAppContext) {
+    let mut app = setup(cx);
+    let field = app.field(0);
+    let text = "a line much longer than the field ".repeat(8);
+    app.cx.update(|window, app| {
+        field.update(app, |field, cx| {
+            field.set_read_only(true, cx);
+            field.set_text(&text, window, cx);
+        });
+    });
+    draw(app.cx);
+
+    let scroll = app.cx.read(|app| field.read(app).scroll);
+    assert_eq!(scroll.x, px(0.0));
+}
