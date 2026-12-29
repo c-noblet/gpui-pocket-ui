@@ -176,7 +176,7 @@ pub use destination::Destination;
 pub use navigation_bar::NavigationBar;
 pub use navigation_drawer::{DrawerItem, NavigationDrawer};
 pub use navigation_rail::NavigationRail;
-pub use tab_bar::TabBar;
+pub use tab_bar::{Tab, TabBar, TabBarVariant};
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  Convenience re-exports — Buttons & Actions

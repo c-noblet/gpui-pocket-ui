@@ -1,588 +1,341 @@
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
-#![allow(unused_imports, reason = "baseline")]
-//! Material Design 3 Tab Bar component.
-//!
-//! Tabs organize content across different screens, data sets, and other
-//! interactions. MD3 defines two tab variants:
-//!
-//! - **Primary tabs** — high-emphasis tabs placed at the top of the content
-//!   area, with an underline active indicator and optional icons
-//! - **Secondary tabs** — used within a content area for sub-navigation,
-//!   with a simpler underline indicator (no icons)
-//!
-//! # Features
-//!
-//! - Configurable tab items with labels and optional icons
-//! - Active underline indicator with customizable color
-//! - Primary and secondary visual variants
-//! - Scrollable mode for many tabs (horizontal scroll)
-//! - Fixed mode where all tabs share equal width
-//! - Badge support on tab items (dot or text)
-//!
-//! # Examples
+//! The Material 3 tabs: the sections of a screen, primary or secondary.
 //!
 //! ```rust,ignore
-//! use gpui_pocket_ui::material::tab_bar::*;
-//! use gpui_pocket_ui::material::theme::MaterialTheme;
-//!
-//! let theme = MaterialTheme::dark();
-//!
-//! // Primary tabs with icons
-//! let tabs = TabBar::primary(theme)
-//!     .tab("✈️", "Flights", true, cx.listener(|this, _, _, cx| { /* ... */ }))
-//!     .tab("🏨", "Hotels", false, cx.listener(|this, _, _, cx| { /* ... */ }))
-//!     .tab("🚗", "Cars", false, cx.listener(|this, _, _, cx| { /* ... */ }));
-//!
-//! // Secondary tabs (no icons)
-//! let tabs = TabBar::secondary(theme)
-//!     .text_tab("All", true, cx.listener(|this, _, _, cx| { /* ... */ }))
-//!     .text_tab("Unread", false, cx.listener(|this, _, _, cx| { /* ... */ }))
-//!     .text_tab("Starred", false, cx.listener(|this, _, _, cx| { /* ... */ }));
-//!
-//! // Scrollable tabs
-//! let tabs = TabBar::primary(theme)
-//!     .scrollable(true)
-//!     .tab("", "Tab 1", true, |_, _, _| {})
-//!     .tab("", "Tab 2", false, |_, _, _| {})
-//!     .tab("", "Tab 3", false, |_, _, _| {})
-//!     .tab("", "Tab 4", false, |_, _, _| {})
-//!     .tab("", "Tab 5", false, |_, _, _| {});
+//! TabBar::new("trip-tabs", "Trip")
+//!     .tab(Tab::new("flights", "Flights").selected(true).on_click(flights))
+//!     .tab(Tab::new("hotels", "Hotels").on_click(hotels));
 //! ```
+//!
+//! The tabs share the width; a [`TabBar::scrollable`] bar gives each its own and scrolls.
+//! Left and right arrows move the focus between tabs.
+//!
+//! <https://m3.material.io/components/tabs/specs>
+//!
+//! The numbers come from the source of androidx.compose.material3 (Apache-2.0):
+//! [`PrimaryNavigationTabTokens`], [`SecondaryNavigationTabTokens`], [`Tab.kt`] and
+//! [`TabRow.kt`].
+//!
+//! [`PrimaryNavigationTabTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/PrimaryNavigationTabTokens.kt
+//! [`SecondaryNavigationTabTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/SecondaryNavigationTabTokens.kt
+//! [`Tab.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Tab.kt
+//! [`TabRow.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/TabRow.kt
 
-use gpui::{AnyElement, MouseButton, MouseDownEvent, Stateful, Window, div, prelude::*, px, rgb};
+use std::rc::Rc;
 
-use super::theme::MaterialTheme;
+use gpui::accesskit::Role;
+use gpui::{
+    App, ClickEvent, Div, ElementId, FocusHandle, Hsla, KeyDownEvent, MouseButton, SharedString,
+    Stateful, Window, div, prelude::*, px, rems,
+};
 
-// ── Constants ────────────────────────────────────────────────────────────────
+use crate::icon::glyph;
+use crate::pressable::{OnClick, pressable, state_layer};
+use crate::theme::{Colors, Theme};
 
-/// Height of primary tabs (with icons: 64dp, without: 48dp).
-const PRIMARY_TAB_HEIGHT_WITH_ICON: f32 = 64.0;
-const PRIMARY_TAB_HEIGHT_TEXT_ONLY: f32 = 48.0;
+/// Height of a tab with a label alone, then with an icon too.
+const HEIGHT: f32 = 48.0;
+const ICON_HEIGHT: f32 = 72.0;
+/// Least width of a tab in a scrollable bar.
+const MIN_WIDTH: f32 = 90.0;
+/// Padding beside the label.
+const SIDE: f32 = 16.0;
+/// Thickness of the indicator of a primary, then of a secondary tab.
+const INDICATOR: [f32; 2] = [3.0, 2.0];
+/// Least width of a primary indicator.
+const INDICATOR_WIDTH: f32 = 24.0;
+/// What `pressable` keeps around what is drawn: its gap and its focus ring.
+const INSET: f32 = 4.0;
+/// Label size and line, in rems so that they follow the text size.
+const LABEL: (f32, f32) = (0.875, 1.25);
+/// Size and line of a badge.
+const BADGE: (f32, f32) = (0.6875, 1.0);
+/// Opacity of a disabled tab's content.
+const DISABLED: f32 = 0.38;
 
-/// Height of secondary tabs (always 48dp).
-const SECONDARY_TAB_HEIGHT: f32 = 48.0;
-
-/// Minimum tab width in fixed mode (90dp per MD3 spec).
-const MIN_TAB_WIDTH: f32 = 90.0;
-
-/// Horizontal padding within a scrollable tab.
-const TAB_PADDING_H: f32 = 16.0;
-
-/// Active indicator (underline) height.
-const INDICATOR_HEIGHT: f32 = 3.0;
-
-/// Active indicator corner radius (top corners only for primary tabs).
-const INDICATOR_RADIUS: f32 = 3.0;
-
-/// Gap between icon and label in primary tabs.
-const ICON_LABEL_GAP: f32 = 2.0;
-
-/// Badge dot size.
-const BADGE_DOT_SIZE: f32 = 6.0;
-
-/// Badge pill height.
-const BADGE_PILL_HEIGHT: f32 = 16.0;
-
-/// Badge pill minimum width.
-const BADGE_PILL_MIN_WIDTH: f32 = 16.0;
-
-// ── Click handler alias ──────────────────────────────────────────────────────
-
-type ClickHandler = Box<dyn Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static>;
-
-// ── Tab variant ──────────────────────────────────────────────────────────────
-
-/// The visual variant of a tab bar.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Which of the two kinds of tabs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum TabBarVariant {
-    /// Primary tabs — high emphasis, support icons, active indicator is
-    /// a rounded underline in the primary color.
+    /// The main sections of a screen.
+    #[default]
     Primary,
-    /// Secondary tabs — lower emphasis, text-only, active indicator is
-    /// a simple underline in the primary color.
+    /// Sections inside one of them.
     Secondary,
 }
 
-// ── Internal tab entry ───────────────────────────────────────────────────────
-
-/// Internal descriptor for a single tab.
-struct TabEntry {
-    /// Optional icon text — emoji or short string. Empty string = no icon.
-    icon: String,
-    /// Label text.
-    label: String,
-    /// Whether this tab is currently selected/active.
-    active: bool,
-    /// Click handler invoked when the tab is tapped.
-    on_click: ClickHandler,
-    /// Optional badge text. `Some("")` = dot badge, `Some("3")` = text badge.
-    badge: Option<String>,
-    /// Whether this tab is disabled (non-interactive, muted colors).
+/// One tab of a [`TabBar`].
+pub struct Tab {
+    id: ElementId,
+    label: SharedString,
+    icon: Option<SharedString>,
+    badge: Option<SharedString>,
+    selected: bool,
     disabled: bool,
+    on_click: Option<OnClick>,
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  TabBar
-// ═══════════════════════════════════════════════════════════════════════════════
+impl Tab {
+    /// A tab that shows `label`.
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            icon: None,
+            badge: None,
+            selected: false,
+            disabled: false,
+            on_click: None,
+        }
+    }
 
-/// A Material Design 3 **Tab Bar**.
-///
-/// Organizes content across different screens or data sets. Supports
-/// primary (icon + label) and secondary (label-only) variants.
-///
-/// In **fixed** mode (default), all tabs share equal width and fill the
-/// available horizontal space. In **scrollable** mode, each tab sizes to
-/// its content and the bar scrolls horizontally.
-///
-/// # Layout (Primary, fixed)
-///
-/// ```text
-/// ┌─────────────┬─────────────┬─────────────┐
-/// │     ✈️       │     🏨       │     🚗       │
-/// │   Flights   │   Hotels    │    Cars     │
-/// │ ━━━━━━━━━━━ │             │             │  ← active indicator
-/// └─────────────┴─────────────┴─────────────┘
-/// ```
-///
-/// # Layout (Secondary, fixed)
-///
-/// ```text
-/// ┌──────────┬──────────┬──────────┐
-/// │   All    │  Unread  │ Starred  │
-/// │ ━━━━━━━━ │          │          │  ← active indicator
-/// └──────────┴──────────┴──────────┘
-/// ```
+    /// An SVG over the label.
+    pub fn icon(mut self, path: impl Into<SharedString>) -> Self {
+        self.icon = Some(path.into());
+        self
+    }
+
+    /// A count after the label, spoken after it.
+    pub fn badge(mut self, text: impl Into<SharedString>) -> Self {
+        self.badge = Some(text.into());
+        self
+    }
+
+    /// Whether its section is shown.
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    /// Shown greyed, and neither pressed nor focused.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Runs on release, by touch, enter, space or a screen reader.
+    pub fn on_click(
+        mut self,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_click = Some(Rc::new(on_click));
+        self
+    }
+}
+
+/// The sections of a screen. The app owns which one is selected.
+#[derive(IntoElement)]
 pub struct TabBar {
-    theme: MaterialTheme,
+    id: ElementId,
+    label: SharedString,
     variant: TabBarVariant,
-    tabs: Vec<TabEntry>,
-    /// Whether the tab bar is scrollable (false = fixed equal-width tabs).
     scrollable: bool,
-    /// Whether to show a divider line below the tab bar.
-    show_divider: bool,
+    tabs: Vec<Tab>,
 }
 
 impl TabBar {
-    // ── Constructors ─────────────────────────────────────────────────
-
-    /// Create a **primary** tab bar.
-    ///
-    /// Primary tabs support both icons and labels, and use a rounded
-    /// underline indicator for the active tab.
-    pub fn primary(theme: MaterialTheme) -> Self {
+    /// `label` names the tabs to screen readers.
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
-            theme,
+            id: id.into(),
+            label: label.into(),
             variant: TabBarVariant::Primary,
-            tabs: Vec::new(),
             scrollable: false,
-            show_divider: true,
+            tabs: Vec::new(),
         }
     }
 
-    /// Create a **secondary** tab bar.
-    ///
-    /// Secondary tabs are text-only and use a simple underline indicator.
-    pub fn secondary(theme: MaterialTheme) -> Self {
-        Self {
-            theme,
-            variant: TabBarVariant::Secondary,
-            tabs: Vec::new(),
-            scrollable: false,
-            show_divider: true,
-        }
-    }
-
-    // ── Tab items ────────────────────────────────────────────────────
-
-    /// Add a tab with an icon and label.
-    ///
-    /// For secondary tabs, the icon is ignored. Use [`text_tab`](Self::text_tab)
-    /// for clarity when adding text-only tabs.
-    ///
-    /// # Parameters
-    ///
-    /// - `icon` — emoji or short icon string (pass `""` for no icon)
-    /// - `label` — tab text
-    /// - `active` — whether this tab is currently selected
-    /// - `on_click` — handler invoked when the tab is tapped
-    pub fn tab(
-        mut self,
-        icon: impl Into<String>,
-        label: impl Into<String>,
-        active: bool,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.tabs.push(TabEntry {
-            icon: icon.into(),
-            label: label.into(),
-            active,
-            on_click: Box::new(on_click),
-            badge: None,
-            disabled: false,
-        });
+    /// Primary or secondary.
+    pub fn variant(mut self, variant: TabBarVariant) -> Self {
+        self.variant = variant;
         self
     }
 
-    /// Add a text-only tab (no icon).
-    ///
-    /// Convenience method equivalent to `.tab("", label, active, on_click)`.
-    pub fn text_tab(
-        mut self,
-        label: impl Into<String>,
-        active: bool,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.tabs.push(TabEntry {
-            icon: String::new(),
-            label: label.into(),
-            active,
-            on_click: Box::new(on_click),
-            badge: None,
-            disabled: false,
-        });
-        self
-    }
-
-    /// Add a tab with a badge.
-    ///
-    /// - `badge` = `""` → dot badge
-    /// - `badge` = `"3"` → text badge pill
-    pub fn tab_with_badge(
-        mut self,
-        icon: impl Into<String>,
-        label: impl Into<String>,
-        active: bool,
-        badge: impl Into<String>,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.tabs.push(TabEntry {
-            icon: icon.into(),
-            label: label.into(),
-            active,
-            on_click: Box::new(on_click),
-            badge: Some(badge.into()),
-            disabled: false,
-        });
-        self
-    }
-
-    /// Add a disabled (non-interactive) tab.
-    ///
-    /// Disabled tabs are rendered with reduced opacity and do not respond
-    /// to clicks.
-    pub fn disabled_tab(mut self, icon: impl Into<String>, label: impl Into<String>) -> Self {
-        self.tabs.push(TabEntry {
-            icon: icon.into(),
-            label: label.into(),
-            active: false,
-            on_click: Box::new(|_, _, _| {}),
-            badge: None,
-            disabled: true,
-        });
-        self
-    }
-
-    // ── Configuration ────────────────────────────────────────────────
-
-    /// Set whether the tab bar is scrollable.
-    ///
-    /// When `true`, tabs size to their content and the bar scrolls
-    /// horizontally. When `false` (default), tabs share equal width.
+    /// Give each tab its own width, and scroll sideways.
     pub fn scrollable(mut self, scrollable: bool) -> Self {
         self.scrollable = scrollable;
         self
     }
 
-    /// Set whether to show a divider line below the tab bar.
-    ///
-    /// Defaults to `true`. Set to `false` if the tab bar sits directly
-    /// above content with its own top border.
-    pub fn show_divider(mut self, show: bool) -> Self {
-        self.show_divider = show;
+    /// Add a tab.
+    pub fn tab(mut self, tab: Tab) -> Self {
+        self.tabs.push(tab);
         self
     }
+}
 
-    // ── Internal helpers ─────────────────────────────────────────────
-
-    /// Determine whether any tab has an icon (affects primary tab height).
-    fn has_any_icon(&self) -> bool {
-        self.variant == TabBarVariant::Primary && self.tabs.iter().any(|t| !t.icon.is_empty())
+fn content(variant: TabBarVariant, tab: &Tab, colors: &Colors) -> Hsla {
+    if tab.disabled {
+        return colors.on_surface.opacity(DISABLED);
     }
-
-    /// Build a single primary tab element.
-    #[expect(clippy::too_many_lines, reason = "baseline")]
-    fn build_primary_tab(
-        theme: &MaterialTheme,
-        index: usize,
-        entry: TabEntry,
-        has_icons: bool,
-        fixed: bool,
-    ) -> AnyElement {
-        let active_fg = theme.primary;
-        let inactive_fg = theme.on_surface_variant;
-        let fg = if entry.disabled {
-            theme.on_surface
-        } else if entry.active {
-            active_fg
-        } else {
-            inactive_fg
-        };
-
-        let tab_height = if has_icons {
-            PRIMARY_TAB_HEIGHT_WITH_ICON
-        } else {
-            PRIMARY_TAB_HEIGHT_TEXT_ONLY
-        };
-
-        let mut tab = div()
-            .id(gpui::ElementId::Name(format!("tab-{index}").into()))
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .h(px(tab_height))
-            .cursor_pointer()
-            .relative();
-
-        if fixed {
-            tab = tab.flex_1().min_w(px(MIN_TAB_WIDTH));
-        } else {
-            tab = tab.px(px(TAB_PADDING_H));
-        }
-
-        // Disabled opacity
-        if entry.disabled {
-            tab = tab.opacity(0.38);
-        }
-
-        // Content column: icon (optional) + label
-        let mut content = div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap(px(ICON_LABEL_GAP));
-
-        // Icon with optional badge
-        if !entry.icon.is_empty() {
-            let mut icon_wrapper = div()
-                .relative()
-                .text_xl()
-                .text_color(rgb(fg))
-                .child(entry.icon.clone());
-
-            // Badge overlay on icon
-            if let Some(ref badge_text) = entry.badge {
-                icon_wrapper = Self::apply_badge(icon_wrapper, theme, badge_text);
-            }
-
-            content = content.child(icon_wrapper);
-        } else if let Some(ref badge_text) = entry.badge {
-            // Badge next to label when there is no icon (rendered later in label row)
-            // We'll handle this as a relative wrapper on the label.
-            let _ = badge_text;
-        }
-
-        // Label
-        let mut label_wrapper = div()
-            .relative()
-            .text_sm()
-            .line_height(px(20.0))
-            .text_color(rgb(fg));
-
-        // If there is no icon and a badge exists, attach badge to label
-        if entry.icon.is_empty() {
-            if let Some(ref badge_text) = entry.badge {
-                label_wrapper = Self::apply_badge(label_wrapper, theme, badge_text);
-            }
-        }
-
-        label_wrapper = label_wrapper.child(entry.label);
-        content = content.child(label_wrapper);
-
-        tab = tab.child(content);
-
-        // Active indicator (underline at the bottom)
-        if entry.active && !entry.disabled {
-            tab = tab.child(
-                div()
-                    .absolute()
-                    .bottom_0()
-                    .left(px(if fixed { 0.0 } else { TAB_PADDING_H / 2.0 }))
-                    .right(px(if fixed { 0.0 } else { TAB_PADDING_H / 2.0 }))
-                    .h(px(INDICATOR_HEIGHT))
-                    .rounded_tl(px(INDICATOR_RADIUS))
-                    .rounded_tr(px(INDICATOR_RADIUS))
-                    .bg(rgb(active_fg)),
-            );
-        }
-
-        // Click handler
-        if !entry.disabled {
-            tab = tab.on_mouse_down(MouseButton::Left, entry.on_click);
-        }
-
-        tab.into_any_element()
-    }
-
-    /// Build a single secondary tab element.
-    fn build_secondary_tab(
-        theme: &MaterialTheme,
-        index: usize,
-        entry: TabEntry,
-        fixed: bool,
-    ) -> AnyElement {
-        let active_fg = theme.on_surface;
-        let inactive_fg = theme.on_surface_variant;
-        let fg = if entry.disabled {
-            theme.on_surface
-        } else if entry.active {
-            active_fg
-        } else {
-            inactive_fg
-        };
-
-        let mut tab = div()
-            .id(gpui::ElementId::Name(format!("sec-tab-{index}").into()))
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .h(px(SECONDARY_TAB_HEIGHT))
-            .cursor_pointer()
-            .relative();
-
-        if fixed {
-            tab = tab.flex_1().min_w(px(MIN_TAB_WIDTH));
-        } else {
-            tab = tab.px(px(TAB_PADDING_H));
-        }
-
-        if entry.disabled {
-            tab = tab.opacity(0.38);
-        }
-
-        // Label with optional badge
-        let mut label_wrapper = div()
-            .relative()
-            .text_sm()
-            .line_height(px(20.0))
-            .text_color(rgb(fg));
-
-        if let Some(ref badge_text) = entry.badge {
-            label_wrapper = Self::apply_badge(label_wrapper, theme, badge_text);
-        }
-
-        label_wrapper = label_wrapper.child(entry.label);
-        tab = tab.child(label_wrapper);
-
-        // Active indicator (simple full-width underline)
-        if entry.active && !entry.disabled {
-            tab = tab.child(
-                div()
-                    .absolute()
-                    .bottom_0()
-                    .left_0()
-                    .right_0()
-                    .h(px(2.0))
-                    .bg(rgb(theme.primary)),
-            );
-        }
-
-        if !entry.disabled {
-            tab = tab.on_mouse_down(MouseButton::Left, entry.on_click);
-        }
-
-        tab.into_any_element()
-    }
-
-    /// Apply a badge overlay to a parent div (either a dot or text pill).
-    fn apply_badge(parent: gpui::Div, theme: &MaterialTheme, badge_text: &str) -> gpui::Div {
-        if badge_text.is_empty() {
-            // Dot badge
-            parent.child(
-                div()
-                    .absolute()
-                    .top(px(-2.0))
-                    .right(px(-4.0))
-                    .size(px(BADGE_DOT_SIZE))
-                    .rounded_full()
-                    .bg(rgb(theme.error)),
-            )
-        } else {
-            // Text badge pill
-            parent.child(
-                div()
-                    .absolute()
-                    .top(px(-4.0))
-                    .right(px(-10.0))
-                    .min_w(px(BADGE_PILL_MIN_WIDTH))
-                    .h(px(BADGE_PILL_HEIGHT))
-                    .px(px(4.0))
-                    .rounded_full()
-                    .bg(rgb(theme.error))
-                    .text_color(rgb(theme.on_error))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(
-                        div()
-                            .text_size(px(11.0))
-                            .line_height(px(16.0))
-                            .child(badge_text.to_string()),
-                    ),
-            )
-        }
+    match (tab.selected, variant) {
+        (true, TabBarVariant::Primary) => colors.primary,
+        (true, TabBarVariant::Secondary) => colors.on_surface,
+        (false, _) => colors.on_surface_variant,
     }
 }
 
-impl IntoElement for TabBar {
-    type Element = <Stateful<gpui::Div> as IntoElement>::Element;
+/// The label, its icon over it and its badge after it.
+fn face(
+    icon: Option<SharedString>,
+    label: SharedString,
+    badge: Option<SharedString>,
+    color: Hsla,
+    colors: &Colors,
+) -> Div {
+    let badge = badge.map(|text| {
+        div()
+            .flex_none()
+            .px(px(INSET))
+            .rounded_full()
+            .bg(colors.error)
+            .text_color(colors.on_error)
+            .text_size(rems(BADGE.0))
+            .line_height(rems(BADGE.1))
+            .child(text)
+    });
+    div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .min_w_0()
+        .max_w_full()
+        .text_color(color)
+        .children(icon.map(|path| glyph(path, color, None)))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(INSET))
+                .max_w_full()
+                .child(
+                    div()
+                        .min_w_0()
+                        .text_center()
+                        .text_size(rems(LABEL.0))
+                        .line_height(rems(LABEL.1))
+                        .child(label),
+                )
+                .children(badge),
+        )
+}
 
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
-        let is_fixed = !self.scrollable;
-        let has_icons = self.has_any_icon();
-        let is_primary = self.variant == TabBarVariant::Primary;
-
-        let mut container = div()
-            .id("tab-bar-container")
-            .flex()
-            .flex_col()
-            .w_full()
-            .bg(rgb(t.surface));
-
-        // Tab row — always call .id() upfront so the type is consistently Stateful<Div>
-        let mut tab_row = div().id("tab-bar-row").flex().flex_row().w_full();
-
-        if self.scrollable {
-            // In scrollable mode, enable horizontal scrolling
-            tab_row = tab_row.overflow_x_scroll();
+fn draw(variant: TabBarVariant, height: f32, tab: Tab, colors: &Colors) -> Stateful<Div> {
+    let color = content(variant, &tab, colors);
+    let spoken: SharedString = match &tab.badge {
+        Some(badge) => format!("{}, {badge}", tab.label).into(),
+        None => tab.label.clone(),
+    };
+    let line = |thickness: f32| {
+        div()
+            .absolute()
+            .bottom(px(-INSET))
+            .h(px(thickness))
+            .bg(colors.primary)
+    };
+    let mut face = face(tab.icon, tab.label, tab.badge, color, colors);
+    let mut drawn = div()
+        .relative()
+        .flex()
+        .items_stretch()
+        .justify_center()
+        .w_full()
+        .min_w_0()
+        .min_h(px(height - 2.0 * INSET))
+        .px(px(SIDE - INSET))
+        .when(!tab.disabled, |drawn| {
+            drawn.child(state_layer(color).rounded_none())
+        });
+    if tab.selected {
+        match variant {
+            // As wide as what it underlines.
+            TabBarVariant::Primary => {
+                face = face.relative().min_w(px(INDICATOR_WIDTH)).child(
+                    line(INDICATOR[0])
+                        .left_0()
+                        .right_0()
+                        .rounded_t(px(INDICATOR[0])),
+                );
+            }
+            TabBarVariant::Secondary => {
+                drawn = drawn.child(line(INDICATOR[1]).left(px(-INSET)).right(px(-INSET)));
+            }
         }
+    }
 
-        for (index, entry) in self.tabs.into_iter().enumerate() {
-            let tab_el = if is_primary {
-                Self::build_primary_tab(&t, index, entry, has_icons, is_fixed)
+    pressable(
+        tab.id,
+        Role::Tab,
+        spoken,
+        tab.disabled,
+        colors.primary,
+        tab.on_click,
+    )
+    .aria_selected(tab.selected)
+    .rounded_none()
+    .child(drawn.child(face))
+}
+
+/// Left and right move the focus, and keep it in the bar.
+fn arrows(bar: &FocusHandle, event: &KeyDownEvent, window: &mut Window, cx: &mut App) {
+    type Step = fn(&mut Window, &mut App);
+    let (step, back): (Step, Step) = match event.keystroke.key.as_str() {
+        "right" => (Window::focus_next, Window::focus_prev),
+        "left" => (Window::focus_prev, Window::focus_next),
+        _ => return,
+    };
+    step(window, cx);
+    if !bar.contains_focused(window, cx) {
+        back(window, cx);
+    }
+    cx.stop_propagation();
+}
+
+impl RenderOnce for TabBar {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let focus = window
+            .use_keyed_state((self.id.clone(), "focus"), cx, |_, app| app.focus_handle())
+            .read(cx)
+            .clone();
+        let has_icon = self.tabs.iter().any(|tab| tab.icon.is_some());
+        let height = if has_icon { ICON_HEIGHT } else { HEIGHT };
+        let (variant, scrollable) = (self.variant, self.scrollable);
+        let tabs = self.tabs.into_iter().map(|tab| {
+            let tab = draw(variant, height, tab, &colors);
+            if scrollable {
+                tab.flex_none().min_w(px(MIN_WIDTH))
             } else {
-                Self::build_secondary_tab(&t, index, entry, is_fixed)
-            };
-            tab_row = tab_row.child(tab_el);
-        }
+                tab.flex_1()
+            }
+        });
+        let selector = self.id.clone();
+        let arrowed = focus.clone();
+        let row = div()
+            .id(self.id)
+            .debug_selector(move || selector.to_string())
+            .role(Role::TabList)
+            .aria_label(self.label)
+            .track_focus(&focus)
+            .on_mouse_down(MouseButton::Left, |_, pressed, _| pressed.prevent_default())
+            .on_key_down(move |event, keyed, app| arrows(&arrowed, event, keyed, app))
+            .flex()
+            .w_full()
+            .when(scrollable, |row| row.overflow_x_scroll())
+            .children(tabs);
 
-        container = container.child(tab_row);
-
-        // Divider line below the tabs
-        if self.show_divider {
-            container = container.child(
-                div()
-                    .w_full()
-                    .h(px(1.0))
-                    .bg(rgb(t.surface_container_highest)),
-            );
-        }
-
-        container.into_element()
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w_full()
+            .bg(colors.surface)
+            .child(row)
+            .child(div().h(px(1.0)).bg(colors.outline_variant))
     }
 }
+
+#[cfg(test)]
+mod tests;

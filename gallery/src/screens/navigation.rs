@@ -3,8 +3,8 @@
 use gpui::{Context, Div, div, prelude::*, px};
 use gpui_pocket_ui::icon::{CHECK, CLOSE, Icon, MENU, MORE, SEARCH};
 use gpui_pocket_ui::material::{
-    BottomAppBar, Button, Destination, MaterialTheme, NavigationBar, NavigationRail, Scaffold,
-    TabBar, TopAppBar, TopAppBarVariant, Variant,
+    BottomAppBar, Button, Destination, MaterialTheme, NavigationBar, NavigationRail, Scaffold, Tab,
+    TabBar, TabBarVariant, TopAppBar, TopAppBarVariant, Variant,
 };
 
 use super::Router;
@@ -14,6 +14,7 @@ use crate::common::{column, section_label};
 #[derive(Default)]
 pub(crate) struct State {
     place: usize,
+    section: usize,
 }
 
 /// A destination that the page selects.
@@ -33,6 +34,22 @@ fn place(
         }))
 }
 
+/// A tab that the page selects.
+fn section(
+    router: &Router,
+    cx: &mut Context<Router>,
+    id: &'static str,
+    label: &'static str,
+    index: usize,
+) -> Tab {
+    Tab::new(id, label)
+        .selected(router.navigation.section == index)
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.navigation.section = index;
+            cx.notify();
+        }))
+}
+
 /// The page.
 pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -> Div {
     bars(column(), theme)
@@ -45,9 +62,27 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
         )
         .child(section_label("Tab bar", theme))
         .child(
-            TabBar::primary(theme)
-                .text_tab("First", true, |_, _, _| {})
-                .text_tab("Second", false, |_, _, _| {}),
+            TabBar::new("tabs", "Sections")
+                .tab(section(router, cx, "tab-first", "First", 0).icon(CHECK))
+                .tab(
+                    section(router, cx, "tab-second", "Second", 1)
+                        .icon(SEARCH)
+                        .badge("3"),
+                )
+                .tab(
+                    Tab::new("tab-off", "Closed section")
+                        .icon(CLOSE)
+                        .disabled(true),
+                ),
+        )
+        .child(
+            TabBar::new("subtabs", "Subsections")
+                .variant(TabBarVariant::Secondary)
+                .scrollable(true)
+                .tab(section(router, cx, "sub-first", "Overview", 0))
+                .tab(section(router, cx, "sub-second", "Details of the trip", 1))
+                .tab(Tab::new("sub-third", "Documents"))
+                .tab(Tab::new("sub-fourth", "Participants")),
         )
         .child(section_label("Navigation rail", theme))
         .child(
