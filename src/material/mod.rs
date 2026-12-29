@@ -129,9 +129,11 @@ pub mod text_input;
 
 // ── Feedback & overlays ──────────────────────────────────────────────────────
 pub mod dialog;
+pub mod full_screen_dialog;
 pub mod menu;
 pub mod progress_indicator;
 pub mod search_bar;
+pub mod simple_dialog;
 
 // ── Containers & content ─────────────────────────────────────────────────────
 pub mod badge;
@@ -207,10 +209,12 @@ pub use tooltip::{Tooltip, TooltipVariant};
 // ═══════════════════════════════════════════════════════════════════════════════
 
 pub use bottom_sheet::{bottom_sheet, sheet_item};
-pub use dialog::{BasicDialog, FullScreenDialog, SimpleDialog};
+pub use dialog::BasicDialog;
+pub use full_screen_dialog::FullScreenDialog;
 pub use menu::{Menu, MenuAnchor};
 pub use progress_indicator::{CircularProgressIndicator, LinearProgressIndicator};
 pub use search_bar::{SearchBar, SearchView};
+pub use simple_dialog::SimpleDialog;
 pub use snackbar::snackbar;
 pub use text_field::TextField;
 pub use text_input::TextInput;
