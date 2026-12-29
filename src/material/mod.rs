@@ -50,6 +50,7 @@
 //! | [`swipe_row`] | SwipeRow: actions behind a row |
 //! | [`reorder_list`] | ReorderList |
 //! | [`data_table`] | DataTable |
+//! | [`carousel`] | Carousel |
 //! | [`empty_state`], [`picture`] | EmptyState; Picture, an image and its states |
 //! | [`long_list`] | LongList, built on demand, with pull to refresh |
 //! | [`expansion_tile`] | ExpansionTile |
@@ -114,6 +115,7 @@ pub mod avatar;
 pub mod badge;
 pub mod bottom_app_bar;
 pub mod card;
+pub mod carousel;
 pub mod chip;
 pub mod data_table;
 #[cfg(feature = "mermaid")]
@@ -181,6 +183,7 @@ pub use avatar::{Avatar, AvatarStatus};
 pub use badge::{Badge, BadgeVariant};
 pub use bottom_app_bar::BottomAppBar;
 pub use card::{Card, CardVariant};
+pub use carousel::{Carousel, CarouselItem};
 pub use chip::{Chip, ChipKind};
 pub use data_table::{Column, DataTable, SortOrder};
 pub use divider::Divider;

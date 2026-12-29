@@ -5,7 +5,8 @@ use std::sync::Arc;
 use gpui::{App, Context, Div, Image, ImageFormat, ImageSource, Window, div, prelude::*};
 use gpui_pocket_ui::icon::{CLOSE, SEARCH};
 use gpui_pocket_ui::material::{
-    Button, Card, Column, DataTable, EmptyState, Picture, SortOrder, Variant,
+    Button, Card, Carousel, CarouselItem, Column, DataTable, EmptyState, Picture, SortOrder,
+    Variant,
 };
 
 use super::Router;
@@ -119,6 +120,16 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
                 .action(Button::new("reload", "Retry")),
         )
         .child(images(column().p_0()))
+        .child(section_label("Carousel"))
+        .child(carousel())
+}
+
+fn carousel() -> Carousel {
+    ["Lyon", "Brest", "Nantes", "Lille", "Nice"]
+        .into_iter()
+        .fold(Carousel::new("places", "Places"), |carousel, place| {
+            carousel.item(CarouselItem::new(place).child(div().p_4().child(place)))
+        })
 }
 
 /// A picture that loads, one that never does and one that cannot.
