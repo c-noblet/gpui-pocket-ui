@@ -116,6 +116,8 @@ pub mod tab_bar;
 
 // ── Buttons & actions ────────────────────────────────────────────────────────
 pub mod button;
+#[cfg(test)]
+mod conformance;
 pub mod fab;
 
 // ── Form controls ────────────────────────────────────────────────────────────
@@ -194,7 +196,7 @@ pub use switch::Switch;
 pub use badge::{Badge, BadgeType};
 pub use bottom_app_bar::BottomAppBar;
 pub use card::{Card, CardBuilder, CardVariant};
-pub use chip::{Chip, ChipType};
+pub use chip::{Chip, ChipKind};
 pub use divider::Divider;
 pub use expansion_tile::ExpansionTile;
 pub use list_tile::{ListTile, ListTileDensity};

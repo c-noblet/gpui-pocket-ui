@@ -151,6 +151,7 @@ pub struct Router {
     pub(crate) answer: Option<&'static str>,
     /// The toggle of the buttons page.
     pub(crate) favourite: bool,
+    pub(crate) chips: chips::State,
 }
 
 impl Router {
@@ -166,6 +167,7 @@ impl Router {
             dialog: OverlayState::new(cx),
             answer: None,
             favourite: false,
+            chips: chips::State::default(),
         }
     }
 
@@ -246,7 +248,7 @@ impl Router {
         match self.current_screen {
             Screen::Index => self.render_index(cx).into_any_element(),
             Screen::Buttons => buttons::render(self, theme, cx).into_any_element(),
-            Screen::Chips => chips::render(theme).into_any_element(),
+            Screen::Chips => chips::render(self, theme, cx).into_any_element(),
             Screen::Selection => selection::render(theme).into_any_element(),
             Screen::Menus => menus::render(theme).into_any_element(),
             Screen::Navigation => navigation::render(theme, dark).into_any_element(),

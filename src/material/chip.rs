@@ -1,308 +1,353 @@
-// Modified by the shared fork (c-noblet/gpui-mobile).
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
+// Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Material Design 3 Chips.
-use gpui::{Hsla, MouseButton, MouseDownEvent, Stateful, Window, div, prelude::*, px, rgb};
+//! Material 3 chips: assist, filter, input and suggestion.
+//!
+//! ```rust,ignore
+//! Chip::new("near", "Nearby").kind(ChipKind::Filter).selected(self.near).on_click(toggle);
+//! Chip::new("ada", "Ada").kind(ChipKind::Input).on_remove("Remove Ada", remove);
+//! ```
+//!
+//! <https://m3.material.io/components/chips/specs>
+//! Numbers from the `*ChipTokens` of androidx.compose.material3 (Apache-2.0):
+//! <https://github.com/androidx/androidx/tree/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens>
 
-use super::list_tile::ClickHandler;
-use super::theme::{MaterialTheme, TRANSPARENT, color};
+use std::rc::Rc;
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Chip variants
-// ═══════════════════════════════════════════════════════════════════════════════
+use gpui::accesskit::{Role, Toggled};
+use gpui::{
+    App, ClickEvent, Div, ElementId, FontWeight, Hsla, SharedString, Window, div, prelude::*, px,
+    rems,
+};
 
-/// The type of a Material Design 3 chip.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ChipType {
-    /// Assist chip — helps the user complete a task (e.g. "Add to calendar").
+use crate::icon::{CHECK, CLOSE, glyph};
+use crate::pressable::{OnClick, TARGET, pressable, state_layer};
+use crate::theme::{Colors, Theme};
+
+const HEIGHT: f32 = 32.0;
+const RADIUS: f32 = 8.0;
+const ICON: f32 = 18.0;
+/// Beside a label, and beside an icon.
+const PADDING: f32 = 16.0;
+const ICON_PADDING: f32 = 8.0;
+const GAP: f32 = 8.0;
+/// Above and below a label that wraps.
+const PADDING_Y: f32 = 4.0;
+const LABEL_SIZE: f32 = 0.875;
+const LABEL_LINE: f32 = 1.25;
+/// Opacity of a disabled outline or fill, and of disabled content.
+const DISABLED_FILL: f32 = 0.12;
+const DISABLED_CONTENT: f32 = 0.38;
+
+/// What a chip is for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ChipKind {
+    /// An action related to what is on screen.
     #[default]
     Assist,
-    /// Filter chip — narrows content selection (toggleable, has check when selected).
+    /// A filter, on or off.
     Filter,
-    /// Input chip — represents a user-provided piece of information (e.g. a tag).
-    /// Has a close/remove button.
+    /// Something the user entered, often removable.
     Input,
-    /// Suggestion chip — a dynamically generated shortcut or recommendation.
+    /// A proposed reply or search.
     Suggestion,
 }
 
-/// A Material Design 3 **Chip**.
-///
-/// Chips are compact elements that represent an input, attribute, or action.
-/// MD3 defines four chip types:
-///
-/// - **Assist** — guides the user toward a related action
-/// - **Filter** — narrows content using tags (toggleable)
-/// - **Input** — represents user input (tag, contact, etc.), removable
-/// - **Suggestion** — dynamically generated shortcuts
-///
-/// # Layout
-///
-/// ```text
-/// ┌───────────────────────┐
-/// │  🎵  Music          ✕ │  ← Input chip with icon and close button
-/// └───────────────────────┘
-///
-/// ┌──────────────────┐
-/// │  ✓ Nearby        │  ← Filter chip (selected)
-/// └──────────────────┘
-/// ```
-///
-/// # Examples
-///
-/// ```rust,ignore
-/// use gpui_pocket_ui::material::chip::{Chip, ChipType};
-/// use gpui_pocket_ui::material::theme::MaterialTheme;
-///
-/// let theme = MaterialTheme::dark();
-///
-/// // Assist chip
-/// let assist = Chip::new("Add to calendar", theme)
-///     .chip_type(ChipType::Assist)
-///     .icon("📅")
-///     .on_click(|_, _, _| {});
-///
-/// // Filter chip (toggleable)
-/// let filter = Chip::new("Nearby", theme)
-///     .chip_type(ChipType::Filter)
-///     .selected(true)
-///     .on_click(|_, _, _| {});
-///
-/// // Input chip with remove
-/// let input = Chip::new("John Doe", theme)
-///     .chip_type(ChipType::Input)
-///     .icon("👤")
-///     .on_remove(|_, _, _| {});
-///
-/// // Suggestion chip
-/// let suggestion = Chip::new("Try this", theme)
-///     .chip_type(ChipType::Suggestion)
-///     .on_click(|_, _, _| {});
-/// ```
+/// A small action, filter or entry.
+#[derive(IntoElement)]
 pub struct Chip {
-    theme: MaterialTheme,
-    chip_type: ChipType,
-    label: String,
-    icon: Option<String>,
-    selected: bool,
+    id: ElementId,
+    label: SharedString,
+    kind: ChipKind,
+    selected: Option<bool>,
+    icon: Option<SharedString>,
     disabled: bool,
-    on_click: Option<ClickHandler>,
-    on_remove: Option<ClickHandler>,
-    id: Option<gpui::ElementId>,
-    elevated: bool,
+    on_click: Option<OnClick>,
+    remove: Option<(SharedString, OnClick)>,
+}
+
+/// What one chip is drawn with.
+#[derive(Clone, Copy)]
+struct Paint {
+    fill: Option<Hsla>,
+    text: Hsla,
+    icon: Hsla,
+    outline: Option<Hsla>,
 }
 
 impl Chip {
-    /// Create a new chip with the given label.
-    pub fn new(label: impl Into<String>, theme: MaterialTheme) -> Self {
+    /// An assist chip that shows `label`.
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
-            theme,
-            chip_type: ChipType::Assist,
+            id: id.into(),
             label: label.into(),
+            kind: ChipKind::Assist,
+            selected: None,
             icon: None,
-            selected: false,
             disabled: false,
             on_click: None,
-            on_remove: None,
-            id: None,
-            elevated: false,
+            remove: None,
         }
     }
 
-    /// Set the chip type.
-    pub fn chip_type(mut self, chip_type: ChipType) -> Self {
-        self.chip_type = chip_type;
+    /// What it is for.
+    pub fn kind(mut self, kind: ChipKind) -> Self {
+        self.kind = kind;
         self
     }
 
-    /// Set a leading icon.
-    pub fn icon(mut self, icon: impl Into<String>) -> Self {
-        self.icon = Some(icon.into());
-        self
-    }
-
-    /// Set the selected state (relevant for Filter and Input chips).
+    /// Make it a toggle, on or off. A selected filter chip shows a tick.
     pub fn selected(mut self, selected: bool) -> Self {
-        self.selected = selected;
+        self.selected = Some(selected);
         self
     }
 
-    /// Mark as disabled.
+    /// An SVG drawn before the label. The label alone is spoken.
+    pub fn leading_icon(mut self, path: impl Into<SharedString>) -> Self {
+        self.icon = Some(path.into());
+        self
+    }
+
+    /// Shown greyed, and neither pressed nor focused.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
-    /// Set the main click handler (tap on the chip body).
+    /// Runs on release, by touch, enter, space or a screen reader.
     pub fn on_click(
         mut self,
-        handler: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.on_click = Some(Box::new(handler));
+        self.on_click = Some(Rc::new(on_click));
         self
     }
 
-    /// Set the remove handler (only visible on Input chips).
+    /// Add a cross that removes the chip; `label` is what a screen reader says
+    /// for it. Its id is the chip's followed by `-remove`.
     pub fn on_remove(
         mut self,
-        handler: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
+        label: impl Into<SharedString>,
+        on_remove: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.on_remove = Some(Box::new(handler));
+        self.remove = Some((label.into(), Rc::new(on_remove)));
         self
     }
 
-    /// Set an explicit element ID.
-    pub fn id(mut self, id: impl Into<gpui::ElementId>) -> Self {
-        self.id = Some(id.into());
-        self
-    }
-
-    /// Use the elevated style (shadow/border for extra emphasis).
-    pub fn elevated(mut self, elevated: bool) -> Self {
-        self.elevated = elevated;
-        self
+    fn paint(&self, c: &Colors) -> Paint {
+        let on = self.selected == Some(true);
+        let (text, icon) = match self.kind {
+            _ if on => (c.on_secondary_container, c.on_secondary_container),
+            ChipKind::Assist => (c.on_surface, c.primary),
+            ChipKind::Filter | ChipKind::Suggestion => (c.on_surface_variant, c.primary),
+            ChipKind::Input => (c.on_surface_variant, c.on_surface_variant),
+        };
+        let paint = Paint {
+            fill: on.then_some(c.secondary_container),
+            text,
+            icon,
+            outline: (!on).then_some(c.outline_variant),
+        };
+        if !self.disabled {
+            return paint;
+        }
+        Paint {
+            fill: paint.fill.map(|_| c.on_surface.opacity(DISABLED_FILL)),
+            text: c.on_surface.opacity(DISABLED_CONTENT),
+            icon: c.on_surface.opacity(DISABLED_CONTENT),
+            outline: paint.outline.map(|_| c.on_surface.opacity(DISABLED_FILL)),
+        }
     }
 }
 
-impl IntoElement for Chip {
-    type Element = <Stateful<gpui::Div> as IntoElement>::Element;
+fn surface(element: Div, paint: Paint) -> Div {
+    element
+        .rounded(px(RADIUS))
+        .when_some(paint.fill, |element, fill| element.bg(fill))
+        .when_some(paint.outline, |element, outline| {
+            element.border_1().border_color(outline)
+        })
+}
 
-    #[expect(clippy::too_many_lines, reason = "baseline")]
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
-
-        // Determine colors based on type and selection state (all Hsla for type consistency)
-        let (bg, border, fg): (Hsla, Hsla, Hsla) = if self.disabled {
-            (
-                TRANSPARENT,
-                gpui::hsla(0.0, 0.0, 0.5, 0.12),
-                gpui::hsla(0.0, 0.0, 0.5, 0.38),
-            )
-        } else if self.selected {
-            (
-                color(t.secondary_container),
-                color(t.secondary_container), // no border when selected
-                color(t.on_secondary_container),
-            )
+/// The label and its icon, drawn without the chip around them.
+fn content(
+    label: SharedString,
+    icon: Option<SharedString>,
+    removable: bool,
+    disabled: bool,
+    paint: Paint,
+) -> Div {
+    div()
+        .relative()
+        .flex()
+        .items_center()
+        .gap(px(GAP))
+        .min_w_0()
+        .min_h(px(HEIGHT))
+        .pl(px(if icon.is_some() {
+            ICON_PADDING
         } else {
-            (TRANSPARENT, color(t.outline), color(t.on_surface_variant))
-        };
+            PADDING
+        }))
+        .pr(px(if removable { 0.0 } else { PADDING }))
+        .py(px(PADDING_Y))
+        .rounded(px(RADIUS))
+        .when(!disabled, |element| {
+            element.child(state_layer(paint.text).rounded(px(RADIUS)))
+        })
+        .children(icon.map(|path| glyph(path, paint.icon, Some(ICON))))
+        .child(
+            div()
+                .min_w_0()
+                .text_color(paint.text)
+                .text_size(rems(LABEL_SIZE))
+                .line_height(rems(LABEL_LINE))
+                .font_weight(FontWeight::MEDIUM)
+                .child(label),
+        )
+}
 
-        let elem_id = self
-            .id
-            .unwrap_or_else(|| gpui::ElementId::Name("chip".into()));
-
-        let mut chip = div()
-            .id(elem_id)
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(8.0))
-            .h(px(32.0))
-            .rounded(px(8.0))
-            .text_sm()
-            .cursor_pointer();
-
-        // Background
-        if self.selected || self.elevated {
-            chip = chip.bg(bg);
-        }
-
-        // Border (not when selected/filled)
-        if !self.selected {
-            chip = chip.border_1().border_color(border);
-        }
-
-        // Elevated style (shadow simulation)
-        if self.elevated && !self.selected {
-            chip = chip
-                .bg(rgb(t.surface_container_low))
-                .border_1()
-                .border_color(gpui::hsla(0.0, 0.0, 0.0, 0.08));
-        }
-
-        // Disabled opacity
-        if self.disabled {
-            chip = chip.opacity(0.38);
-        }
-
-        // Text color
-        chip = chip.text_color(fg);
-
-        // Padding — depends on whether there is a leading icon and/or trailing remove
-        let has_icon = self.icon.is_some();
-        let has_remove = self.on_remove.is_some() && self.chip_type == ChipType::Input;
-        let show_check = self.selected && self.chip_type == ChipType::Filter;
-
-        if has_icon || show_check {
-            chip = chip.pl(px(8.0));
-        } else {
-            chip = chip.pl(px(16.0));
-        }
-
-        if has_remove {
-            chip = chip.pr(px(8.0));
-        } else {
-            chip = chip.pr(px(16.0));
-        }
-
-        // Leading check mark (Filter chips when selected)
-        if show_check {
-            chip = chip.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .w(px(18.0))
-                    .text_size(px(14.0))
-                    .child("✓"),
-            );
-        }
-
-        // Leading icon
-        if let Some(icon_text) = self.icon {
-            chip = chip.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .w(px(18.0))
-                    .text_size(px(16.0))
-                    .child(icon_text),
-            );
-        }
-
-        // Label
-        chip = chip.child(self.label);
-
-        // Trailing remove button (Input chips only)
-        if has_remove {
-            let mut remove_btn = div()
-                .id("chip-remove")
+/// The cross of a removable chip.
+fn cross(
+    id: SharedString,
+    (label, on_remove): (SharedString, OnClick),
+    disabled: bool,
+    paint: Paint,
+    ring: Hsla,
+) -> impl IntoElement {
+    pressable(id, Role::Button, label, disabled, ring, Some(on_remove))
+        .flex_none()
+        .rounded(px(RADIUS))
+        .child(
+            div()
+                .relative()
                 .flex()
                 .items_center()
                 .justify_center()
-                .size(px(18.0))
+                .size(px(HEIGHT))
                 .rounded_full()
-                .text_size(px(12.0))
-                .text_color(rgb(t.on_surface_variant))
-                .cursor_pointer()
-                .child("✕");
+                .when(!disabled, |element| element.child(state_layer(paint.text)))
+                .child(glyph(CLOSE.into(), paint.text, Some(ICON))),
+        )
+}
 
-            if let Some(handler) = self.on_remove {
-                remove_btn = remove_btn.on_mouse_down(MouseButton::Left, handler);
-            }
+/// The two targets of a removable chip on one drawn chip, as high as its label.
+fn joined(body: impl IntoElement, cross: impl IntoElement, paint: Paint) -> Div {
+    let back = surface(div(), paint)
+        .absolute()
+        .left_0()
+        .right_0()
+        .top(px((TARGET - HEIGHT) / 2.0))
+        .bottom(px((TARGET - HEIGHT) / 2.0));
+    div()
+        .relative()
+        .flex()
+        .items_center()
+        .max_w_full()
+        .child(back)
+        .child(body)
+        .child(cross)
+}
 
-            chip = chip.child(remove_btn);
+impl RenderOnce for Chip {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let paint = self.paint(&colors);
+        let removable = self.remove.is_some();
+        let icon = if self.kind == ChipKind::Filter && self.selected == Some(true) {
+            Some(CHECK.into())
+        } else {
+            self.icon
+        };
+        let mut drawn = content(self.label.clone(), icon, removable, self.disabled, paint);
+        if !removable {
+            drawn = surface(drawn, paint);
         }
+        let remove_id = SharedString::from(format!("{}-remove", self.id));
+        let body = pressable(
+            self.id,
+            Role::Button,
+            self.label,
+            self.disabled,
+            colors.primary,
+            self.on_click,
+        )
+        .rounded(px(RADIUS))
+        .when_some(self.selected, |element, selected| {
+            element.aria_toggled(if selected {
+                Toggled::True
+            } else {
+                Toggled::False
+            })
+        })
+        .child(drawn);
 
-        // Main click handler
-        if let Some(handler) = self.on_click {
-            if !self.disabled {
-                chip = chip.on_mouse_down(MouseButton::Left, handler);
+        match self.remove {
+            None => body.into_any_element(),
+            Some(remove) => {
+                let cross = cross(remove_id, remove, self.disabled, paint, colors.primary);
+                joined(body.min_w_0(), cross, paint).into_any_element()
             }
         }
+    }
+}
 
-        chip.into_element()
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Render, TestAppContext};
+
+    use super::*;
+    use crate::material::conformance::{check, node};
+    use crate::test_support::{Count, open, press, tap, tree};
+
+    #[gpui::test]
+    fn follows_the_press_rules(cx: &mut TestAppContext) {
+        check(cx, "Button", std::convert::identity, |id, label, off, n| {
+            Chip::new(id, label)
+                .disabled(off)
+                .on_click(move |_, _, _| n.add())
+                .into_any_element()
+        });
+    }
+
+    struct Entry {
+        clicks: Count,
+        removed: Count,
+    }
+
+    impl Render for Entry {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let (clicks, removed) = (self.clicks.clone(), self.removed.clone());
+            div().flex().child(
+                Chip::new("ada", "Ada")
+                    .kind(ChipKind::Input)
+                    .selected(true)
+                    .on_click(move |_, _, _| clicks.add())
+                    .on_remove("Remove Ada", move |_, _, _| removed.add()),
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn the_cross_is_its_own_48_dp_control(cx: &mut TestAppContext) {
+        let (clicks, removed) = (Count::default(), Count::default());
+        let (_, cx) = open(cx, |_, _| Entry {
+            clicks: clicks.clone(),
+            removed: removed.clone(),
+        });
+        let cross = cx.debug_bounds("ada-remove").unwrap().size;
+        assert!(cross.width >= px(48.0) && cross.height >= px(48.0));
+
+        tap(cx, "ada-remove");
+        assert_eq!((clicks.get(), removed.get()), (0, 1));
+        press(cx, "tab");
+        press(cx, "enter");
+        press(cx, "tab");
+        press(cx, "enter");
+        assert_eq!((clicks.get(), removed.get()), (1, 2));
+
+        let nodes = tree(cx);
+        assert_eq!(node(&nodes, "Ada")["toggled"], "True");
+        assert_eq!(node(&nodes, "Remove Ada")["role"], "Button");
     }
 }
