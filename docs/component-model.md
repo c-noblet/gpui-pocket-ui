@@ -1,0 +1,59 @@
+# How to build a Component
+
+Copy `src/material/button.rs` (a control) or `src/material/dialog.rs` with its tests (an overlay).
+
+## Shape
+
+1. One module per Component, kinds of it as a `Variant` enum. No second copy with another name.
+2. A `#[derive(IntoElement)]` struct with `impl RenderOnce`. An overlay is a builder with `From<_> for Overlay`.
+3. `new(id, label)` takes both. No default id, no unnamed Component. Options are chained.
+4. Stateless: the app owns every value and passes it in. An entity is only for text input, drag and timers.
+5. Handlers: `on_click(Fn(&ClickEvent, &mut Window, &mut App))` and the like, so that `cx.listener` works.
+6. No theme argument. In `render`, `let colors = Theme::colors(window, cx)`.
+
+## Rules
+
+- **Colours**: only fields of `Colors`, with opacity where Material 3 says so. No literal colour. A new pair of text and background, or a new shape on a surface, goes into the contrast test of `src/theme.rs` (4.5:1, 3:1).
+- **Press**: everything pressable is a `pressable(id, role, label, disabled, colors.primary, on_click)`. Never `on_mouse_down` for an action.
+- **State**: `aria_toggled` or `aria_selected` on the pressable. What gpui cannot say (expanded) goes in the label: "Settings, collapsed".
+- **Pressed**: the drawn part is `relative()` and takes `state_layer(content)` as its first child, unless disabled.
+- **Disabled**: `pressable` handles focus and the tree; draw fill `on_surface` at 0.12 and content at 0.38.
+- **Text**: size and line height in `rems` (pixels of the Material type scale / 16). No fixed width or height around text: use `min_w`, `min_h`, `max_w`, let it wrap (`min_w_0` on the flex child).
+- **Target**: at least `TARGET` (48 dp) each way. What is drawn may be smaller inside it.
+- **Strings**: the Component writes none. Labels, also of icons, come from the app.
+- **Icons**: `Icon::new(path, label)` when it is the whole content, a bare path next to text. SVG only, no emoji, no glyph such as "✓". A new shipped icon is a Material Symbol added to `src/icon.rs`.
+- **Overlay** (dialog, sheet, drawer, menu, search view): the app holds an `OverlayState`; the Component becomes an `Overlay` with a label, a role, a `Placement` and an `on_dismiss`. Never draw your own scrim or bind Back.
+- **Back** is the key `back`.
+- **Numbers** from Material 3 are named constants, with the specification's page linked in the module doc.
+- **Code**: every public item has `///`. Functions within 60 lines. Remove the old API and update the gallery in the same commit. A file with a modification notice keeps it.
+
+## Host tests
+
+`src/test_support.rs`: `open`, `tap`, `touch_tap`, `swipe`, `press`, `tree`, `Count`. Controls are found by id (`cx.debug_bounds("id")`). `simulate_keystrokes` never clicks: use `press`.
+
+Every pressable Component has:
+
+1. Clicks on mouse or finger release, not on press.
+2. A swipe that starts on it scrolls and does not click.
+3. Every target is at least 48 dp.
+4. `tab` reaches it, `enter` and `space` click; a disabled one is skipped.
+5. `tree`: role, label, toggled or selected; a disabled one has no `Click`.
+6. A long label in a 240 dp box stays inside it and grows at `set_rem_size(px(32.0))`.
+
+A Component with text and no action has 6 and `tree`. An overlay has:
+
+1. `back` and `escape` close it.
+2. The focus goes in and comes back.
+3. `tab` and `shift-tab` stay inside.
+4. The page behind takes no touch and is hidden (`a11y::probe`).
+5. The scrim closes it when allowed, and only then.
+6. It keeps clear of the safe area and the keyboard.
+7. At 200 % text in a 320 dp window it stays inside.
+
+## Ready
+
+A Component is Ready, and only then labelled so in the README, when:
+
+- it follows every rule above and its host tests pass;
+- the gallery shows each variant and each state, driven by labels;
+- on a phone, in the gallery: touch, scrolling over it, a keyboard (tab, enter, Back), TalkBack (name, role, state, activation), light and dark, system font size at its largest.

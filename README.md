@@ -41,6 +41,41 @@ gpui-pocket-ui = { git = "https://github.com/c-noblet/gpui-pocket-ui", branch = 
 
 The crate is not on crates.io. It needs `gpui` 0.3.0.
 
+At startup, give the theme (`Theme::default()` is the Material 3 baseline) and the icons,
+next to the app's own assets:
+
+```rust,ignore
+Application::with_platform(platform)
+    .with_assets(gpui_pocket_ui::icon::Assets::new(MyAssets)) // or Assets::new(())
+    .run(|cx| {
+        gpui_pocket_ui::init(gpui_pocket_ui::theme::Theme::default(), cx);
+        // open the window
+    });
+```
+
+Put an `OverlayHost` at the root of the window for dialogs:
+`OverlayHost::new(page).overlay(Dialog::new(&self.dialog, "Title", cx.listener(Self::keep)))`.
+
+Android's font size setting is not applied: neither `gpui` 0.3.0 nor `gpui-pocket` reads it.
+The buttons and the dialog size their text in rems, so `window.set_rem_size` scales them.
+
+On iOS `gpui-pocket` gives `gpui` no insets, so overlays do not avoid the safe area or the
+keyboard there.
+
+How a Component is built: `docs/component-model.md`.
+
+## Gallery links
+
+On Android, `pocketui://<page>` opens a page of the gallery directly:
+
+```sh
+adb shell am start -S -a android.intent.action.VIEW -d pocketui://buttons \
+  io.github.c_noblet.gpui_pocket_ui.gallery/io.github.c_noblet.gpui_pocket.GpuiActivity
+```
+
+The pages are `buttons`, `chips`, `selection`, `menus`, `navigation`, `lists`, `dialogs`,
+`feedback`, `shared`, `glass` and `form`.
+
 ## Gallery
 
 `gallery/` is an app that shows the Components. With the Android SDK, the NDK and `cargo-ndk`:
