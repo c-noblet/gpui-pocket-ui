@@ -17,6 +17,7 @@ pub mod icon;
 pub mod material;
 pub mod overlay;
 pub mod pressable;
+mod sideways;
 #[cfg(test)]
 mod test_support;
 pub mod theme;

@@ -64,12 +64,21 @@ pub(crate) fn touch_tap(cx: &mut VisualTestContext, id: &'static str) {
 
 /// A finger that goes down at `from`, moves vertically by `by` and lifts.
 pub(crate) fn swipe(cx: &mut VisualTestContext, from: Point<Pixels>, by: Pixels) {
+    drag(cx, from, point(px(0.0), by));
+}
+
+/// A finger that goes down at `from`, moves by `by` and lifts.
+pub(crate) fn drag(cx: &mut VisualTestContext, from: Point<Pixels>, by: Point<Pixels>) {
     touch(cx, TouchPhase::Started, from);
     for step in 1..=4u8 {
-        let moved = point(px(0.0), by * (f32::from(step) / 4.0));
-        touch(cx, TouchPhase::Moved, from + moved);
+        let share = f32::from(step) / 4.0;
+        touch(
+            cx,
+            TouchPhase::Moved,
+            from + point(by.x * share, by.y * share),
+        );
     }
-    touch(cx, TouchPhase::Ended, from + point(px(0.0), by));
+    touch(cx, TouchPhase::Ended, from + by);
 }
 
 /// A key pressed and released. `simulate_keystrokes` does not release, and a

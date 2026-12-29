@@ -202,3 +202,76 @@ fn stays_inside_240_dp(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(cx.debug_bounds("price-end").unwrap().right() <= px(240.0));
 }
+
+#[gpui::test]
+fn a_sideways_swipe_anywhere_on_the_track_takes_the_handle(cx: &mut TestAppContext) {
+    let (page, cx) = page(cx);
+    let y = cx.debug_bounds("volume").unwrap().center().y;
+    let far = point(px(40.0), y);
+
+    crate::test_support::drag(cx, far, point(px(150.0), px(8.0)));
+
+    assert_eq!(value(&page, cx), 50.0);
+    // Again, while the first swipe would still coast.
+    let nearer = point(px(44.0), y);
+    crate::test_support::drag(cx, nearer, point(px(311.0), px(-8.0)));
+    assert_eq!(value(&page, cx), 90.0);
+    let scrolled = page.read_with(cx, |page, _| page.scroll.offset().y);
+    assert_eq!(scrolled, px(0.0));
+}
+
+struct Marked(f32);
+
+impl Render for Marked {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().w(px(400.0)).pt(px(80.0)).child(
+            Slider::new("volume", "Volume")
+                .bounds(0.0, 100.0)
+                .step(10.0)
+                .ticks()
+                .value_label(|value| format!("{value:.0} %").into())
+                .value(self.0)
+                .on_change(cx.listener(|this, value, _, cx| {
+                    this.0 = *value;
+                    cx.notify();
+                })),
+        )
+    }
+}
+
+#[gpui::test]
+fn the_value_is_labelled_while_it_is_dragged_or_moved_by_keys(cx: &mut TestAppContext) {
+    let (_, cx) = open(cx, |_, _| Marked(50.0));
+    assert!(cx.debug_bounds("slider-value").is_none());
+    let handle = cx.debug_bounds("volume").unwrap().center();
+
+    touch(cx, TouchPhase::Started, handle);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("slider-value").is_some());
+    touch(cx, TouchPhase::Ended, handle);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("slider-value").is_none());
+
+    press(cx, "tab");
+    press(cx, "right");
+    cx.run_until_parked();
+    let label = cx.debug_bounds("slider-value").unwrap();
+    assert!(label.bottom() <= handle.y - px(20.0), "{label:?}");
+}
+
+#[test]
+fn a_tick_sits_under_the_handle_of_its_value() {
+    let scale = Scale {
+        min: 0.0,
+        max: 1.0,
+        step: Some(0.25),
+    };
+    let bounds = Bounds::new(point(px(0.0), px(0.0)), size(px(316.0), px(48.0)));
+    for values in [Values::One(0.25), Values::Two(0.25, 0.75)] {
+        for handle in 0..values.count() {
+            let tick = tick_at(scale.fraction(values.get(handle)), 316.0, scale, values);
+            let middle = scale.middle(bounds, values, handle);
+            assert!((tick - middle).abs() < 0.01, "{tick} {middle}");
+        }
+    }
+}

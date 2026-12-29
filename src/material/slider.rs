@@ -12,8 +12,13 @@
 //! ```
 //!
 //! A tap on the track moves the handle there. A handle is dragged by its own
-//! 48 dp; a swipe elsewhere on the track scrolls the page. Arrows, home and end
-//! move a focused handle, and a screen reader moves it with its scroll gestures.
+//! 48 dp in any direction. Elsewhere on the track, a finger that sets off sideways
+//! takes the nearest handle with it, and one that sets off up or down scrolls the
+//! page: gpui locks a swipe to the axis it starts along. Arrows, home and end move a
+//! focused handle, and a screen reader moves it with its scroll gestures.
+//!
+//! `ticks` marks each step, and `value_label` shows the value in the app's words over
+//! a handle that is dragged or has the keyboard focus.
 //!
 //! <https://m3.material.io/components/sliders/specs>
 //! Numbers from `SliderTokens` of androidx.compose.material3 (Apache-2.0):
@@ -23,13 +28,15 @@ use std::rc::Rc;
 
 use gpui::accesskit::{Action, Orientation, Role};
 use gpui::{
-    App, Bounds, DispatchPhase, Div, ElementId, Entity, Hitbox, HitboxBehavior, Hsla, KeyDownEvent,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString,
-    Stateful, TouchDragEvent, TouchPhase, Window, canvas, div, prelude::*, px, transparent_black,
+    App, Bounds, DispatchPhase, Div, ElementId, Entity, FocusHandle, FontWeight, Hitbox,
+    HitboxBehavior, Hsla, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    Pixels, Point, ScrollEvent, SharedString, Stateful, TouchDragEvent, TouchPhase, Window, canvas,
+    div, fill, point, prelude::*, px, rems, size, transparent_black,
 };
 
 use crate::a11y::{Flag, flag};
 use crate::pressable::TARGET;
+use crate::sideways::Sideways;
 use crate::theme::{Colors, Theme};
 
 const TRACK: f32 = 16.0;
@@ -44,6 +51,12 @@ const RING: f32 = 2.0;
 const PRESSES: f32 = 20.0;
 const DISABLED_ACTIVE: f32 = 0.38;
 const DISABLED_INACTIVE: f32 = 0.12;
+/// Side of a tick: `StopIndicatorSize`.
+const TICK: f32 = 4.0;
+/// More steps than this are not marked: the ticks would touch.
+const MOST_TICKS: f32 = 100.0;
+/// Text size and line of the value label, `LabelLarge`, in rems.
+const LABEL: (f32, f32) = (0.875, 1.25);
 
 /// The handles of one slider: one value, or the two ends of a range.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -135,6 +148,7 @@ struct Drag {
 }
 
 type OnValues = Rc<dyn Fn(Values, &mut Window, &mut App)>;
+type Format = Rc<dyn Fn(f32) -> SharedString>;
 
 /// What the two sliders are, once their values are known.
 struct Parts {
@@ -144,6 +158,8 @@ struct Parts {
     scale: Scale,
     disabled: bool,
     on_change: Option<OnValues>,
+    ticks: bool,
+    value_label: Option<Format>,
 }
 
 impl Parts {
@@ -159,6 +175,8 @@ impl Parts {
             },
             disabled: false,
             on_change: None,
+            ticks: false,
+            value_label: None,
         }
     }
 
@@ -174,7 +192,7 @@ impl Parts {
 /// What a pointer needs to move a handle.
 #[derive(Clone)]
 struct Gesture {
-    drag: Entity<Option<Drag>>,
+    drag: Entity<State>,
     values: Values,
     scale: Scale,
     on_change: OnValues,
@@ -208,11 +226,14 @@ impl Gesture {
             from_x: f32::from(x),
             from_value,
         };
-        self.drag.update(cx, |state, _| *state = Some(drag));
+        self.drag.update(cx, |state, cx| {
+            state.drag = Some(drag);
+            cx.notify();
+        });
     }
 
     fn move_to(&self, x: Pixels, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-        let Some(drag) = *self.drag.read(cx) else {
+        let Some(drag) = self.drag.read(cx).drag else {
             return;
         };
         let by = (f32::from(x) - drag.from_x) / Scale::travel(bounds, self.values.count());
@@ -221,7 +242,12 @@ impl Gesture {
     }
 
     fn end(&self, cx: &mut App) {
-        self.drag.update(cx, |state, _| *state = None);
+        self.drag.update(cx, |state, cx| {
+            if state.drag.take().is_some() {
+                // The value label goes.
+                cx.notify();
+            }
+        });
     }
 
     /// A mouse, or the tap of a finger: down anywhere jumps there.
@@ -242,7 +268,36 @@ impl Gesture {
 
     fn listen(self, hitbox: Hitbox, window: &mut Window) {
         self.clone().on_finger(hitbox.clone(), window);
+        self.clone().on_swipe(hitbox.clone(), window);
         self.on_mouse(hitbox, window);
+    }
+
+    /// A finger that set off sideways away from the handles.
+    #[expect(clippy::arithmetic_side_effects, reason = "lengths in floats")]
+    fn on_swipe(self, area: Hitbox, window: &mut Window) {
+        window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+            if phase != DispatchPhase::Bubble {
+                return;
+            }
+            let step = self.drag.update(cx, |state, _| {
+                state
+                    .swipe
+                    .step(event, |_| area.should_handle_scroll(window))
+            });
+            let Some(step) = step else {
+                return;
+            };
+            cx.stop_propagation();
+            if step.first {
+                let (handle, _) = self.nearest(area.bounds, step.from);
+                let middle = self.scale.middle(area.bounds, self.values, handle);
+                self.start(handle, px(middle), self.values.get(handle), cx);
+            }
+            self.move_to(step.from.x + step.by, area.bounds, window, cx);
+            if step.last {
+                self.end(cx);
+            }
+        });
     }
 
     fn on_finger(self, area: Hitbox, window: &mut Window) {
@@ -292,7 +347,7 @@ impl Gesture {
 }
 
 /// The focusable handle, with its node for a screen reader.
-fn handle(parts: &Parts, index: usize, colors: &Colors) -> Stateful<Div> {
+fn handle(parts: &Parts, index: usize, focus: &FocusHandle, colors: &Colors) -> Stateful<Div> {
     let id = parts.handle_id(index);
     let selector = id.clone();
     let (scale, current) = (parts.scale, parts.values.get(index));
@@ -318,8 +373,9 @@ fn handle(parts: &Parts, index: usize, colors: &Colors) -> Stateful<Div> {
     if parts.disabled {
         return flag(base, Flag::Disabled);
     }
+    let base = base.track_focus(focus);
     let Some(on_change) = parts.on_change.clone() else {
-        return base.tab_index(0);
+        return base;
     };
     let values = parts.values;
     let set = Rc::new(move |value: f32, window: &mut Window, cx: &mut App| {
@@ -329,8 +385,7 @@ fn handle(parts: &Parts, index: usize, colors: &Colors) -> Stateful<Div> {
         }
     });
     let (down, up, keys) = (set.clone(), set.clone(), set);
-    base.tab_index(0)
-        .focus_visible(move |style| style.border_color(ring))
+    base.focus_visible(move |style| style.border_color(ring))
         .on_key_down(move |event: &KeyDownEvent, window, cx| {
             let to = match event.keystroke.key.as_str() {
                 "left" | "down" => current - scale.nudge(),
@@ -384,8 +439,110 @@ fn segment(share: f32, color: Hsla) -> Div {
         .bg(color)
 }
 
+/// What the handles have between frames.
+struct State {
+    drag: Option<Drag>,
+    swipe: Sideways,
+    focus: [FocusHandle; 2],
+}
+
+/// The value of one handle in the app's words, over it.
+fn value_label(text: SharedString, colors: &Colors) -> Div {
+    let drawn = div()
+        .debug_selector(|| "slider-value".into())
+        .flex_none()
+        .whitespace_nowrap()
+        .px(px(12.0))
+        .py(px(4.0))
+        .rounded_full()
+        .bg(colors.inverse_surface)
+        .text_color(colors.inverse_on_surface)
+        .text_size(rems(LABEL.0))
+        .line_height(rems(LABEL.1))
+        .font_weight(FontWeight::MEDIUM)
+        .child(text);
+    div()
+        .absolute()
+        .bottom(px(TARGET))
+        .left(px(-TARGET * 2.0))
+        .right(px(-TARGET * 2.0))
+        .flex()
+        .justify_center()
+        .child(drawn)
+}
+
+/// Where the tick of `fraction` is, from the left of a track `width` wide: along the
+/// same line as the handles, which take room in the track.
+fn tick_at(fraction: f32, width: f32, scale: Scale, values: Values) -> f32 {
+    let slots = if values.count() > 1 { 2.0 * SLOT } else { SLOT };
+    let along = SLOT / 2.0 + fraction * (width - slots).max(0.0);
+    let Values::Two(low, high) = values else {
+        return along;
+    };
+    let (low, high) = (scale.fraction(low), scale.fraction(high));
+    let between = if high > low {
+        ((fraction - low) / (high - low)).clamp(0.0, 1.0)
+    } else if fraction > low {
+        1.0
+    } else {
+        0.0
+    };
+    along + SLOT * between
+}
+
+/// A dot at each step, in the colour of the other part of the track.
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "lengths in floats and at most a hundred ticks"
+)]
+fn ticks(parts: &Parts, colors: &Colors) -> Option<impl IntoElement> {
+    let (scale, values) = (parts.scale, parts.values);
+    let step = scale.step.filter(|step| parts.ticks && *step > 0.0)?;
+    let steps = ((scale.max - scale.min) / step).round();
+    if !(1.0..=MOST_TICKS).contains(&steps) {
+        return None;
+    }
+    let (active, inactive, _) = paint(parts.disabled, colors);
+    let draw = move |bounds: Bounds<Pixels>, window: &mut Window| {
+        let width = f32::from(bounds.size.width);
+        let (low, high) = match values {
+            Values::One(value) => (0.0, scale.fraction(value)),
+            Values::Two(low, high) => (scale.fraction(low), scale.fraction(high)),
+        };
+        for tick in 0..=steps as u16 {
+            let fraction = f32::from(tick) / steps;
+            let x = tick_at(fraction, width, scale, values);
+            let hidden = (0..values.count()).any(|handle| {
+                let value = scale.fraction(values.get(handle));
+                (x - tick_at(value, width, scale, values)).abs() < SLOT / 2.0
+            });
+            if hidden {
+                continue;
+            }
+            let on_active = fraction >= low && fraction <= high;
+            let color = if on_active { inactive } else { active };
+            let corner = point(
+                bounds.left() + px(x - TICK / 2.0),
+                bounds.center().y - px(TICK / 2.0),
+            );
+            let dot = Bounds::new(corner, size(px(TICK), px(TICK)));
+            window.paint_quad(fill(dot, color).corner_radii(px(TICK / 2.0)));
+        }
+    };
+    Some(
+        canvas(
+            |_, _, _| {},
+            move |bounds, (), window, _| draw(bounds, window),
+        )
+        .absolute()
+        .size_full(),
+    )
+}
+
 /// The room of one handle in the track, with its bar.
-fn slot(parts: &Parts, index: usize, colors: &Colors) -> Div {
+fn slot(parts: &Parts, index: usize, focus: &FocusHandle, shown: bool, colors: &Colors) -> Div {
     let (_, _, bar) = paint(parts.disabled, colors);
     div()
         .relative()
@@ -402,11 +559,26 @@ fn slot(parts: &Parts, index: usize, colors: &Colors) -> Div {
                 .rounded_full()
                 .bg(bar),
         )
-        .child(handle(parts, index, colors))
+        .child(handle(parts, index, focus, colors))
+        .children(
+            parts
+                .value_label
+                .as_ref()
+                .filter(|_| shown && !parts.disabled)
+                .map(|format| value_label(format(parts.values.get(index)), colors)),
+        )
 }
 
-fn track(parts: &Parts, gesture: Option<Gesture>, colors: &Colors) -> Div {
+fn track(
+    parts: &Parts,
+    gesture: Option<Gesture>,
+    focus: &[FocusHandle; 2],
+    shown: [bool; 2],
+    colors: &Colors,
+) -> Div {
     let (active, inactive, _) = paint(parts.disabled, colors);
+    let [first_focus, second_focus] = focus;
+    let [first_shown, second_shown] = shown;
     let track = div()
         .relative()
         .flex()
@@ -416,37 +588,49 @@ fn track(parts: &Parts, gesture: Option<Gesture>, colors: &Colors) -> Div {
         .h(px(TARGET))
         .child(pointer_area(gesture));
     let first = parts.scale.fraction(parts.values.get(0));
-    match parts.values {
+    let low = slot(parts, 0, first_focus, first_shown, colors);
+    let track = match parts.values {
         Values::One(_) => track
             .child(segment(first, active))
-            .child(slot(parts, 0, colors))
+            .child(low)
             .child(segment(1.0 - first, inactive)),
         Values::Two(..) => {
             let second = parts.scale.fraction(parts.values.get(1));
             track
                 .child(segment(first, inactive))
-                .child(slot(parts, 0, colors))
+                .child(low)
                 .child(segment(second - first, active))
-                .child(slot(parts, 1, colors))
+                .child(slot(parts, 1, second_focus, second_shown, colors))
                 .child(segment(1.0 - second, inactive))
         }
-    }
+    };
+    track.children(ticks(parts, colors))
 }
 
 fn render(parts: Parts, window: &mut Window, cx: &mut App) -> impl IntoElement {
     let colors = Theme::colors(window, cx);
-    let drag = window.use_keyed_state(ElementId::Name(parts.id.clone()), cx, |_, _| None::<Drag>);
+    let state = window.use_keyed_state(ElementId::Name(parts.id.clone()), cx, |_, cx| State {
+        drag: None,
+        swipe: Sideways::default(),
+        focus: [(); 2].map(|()| cx.focus_handle().tab_index(0).tab_stop(true)),
+    });
+    let focus = state.read(cx).focus.clone();
+    let dragged = state.read(cx).drag.map(|drag| drag.handle);
+    let keyboard = window.last_input_was_keyboard();
+    let shown = [0, 1].map(|i| {
+        dragged == Some(i) || keyboard && focus.get(i).is_some_and(|f| f.is_focused(window))
+    });
     let gesture = parts
         .on_change
         .clone()
         .filter(|_| !parts.disabled)
         .map(|on_change| Gesture {
-            drag,
+            drag: state,
             values: parts.values,
             scale: parts.scale,
             on_change,
         });
-    track(&parts, gesture, &colors)
+    track(&parts, gesture, &focus, shown, &colors)
 }
 
 /// The builders the two sliders share.
@@ -462,6 +646,19 @@ macro_rules! slider_methods {
         /// Only values this far apart, counted from the lowest.
         pub fn step(mut self, step: f32) -> Self {
             self.parts.scale.step = Some(step);
+            self
+        }
+
+        /// Mark each step with a dot, up to a hundred steps.
+        pub fn ticks(mut self) -> Self {
+            self.parts.ticks = true;
+            self
+        }
+
+        /// Show what `format` says of a value over the handle that is dragged or has
+        /// the keyboard focus. The Component writes no text of its own.
+        pub fn value_label(mut self, format: impl Fn(f32) -> SharedString + 'static) -> Self {
+            self.parts.value_label = Some(Rc::new(format));
             self
         }
 

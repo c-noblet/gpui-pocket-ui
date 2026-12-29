@@ -14,6 +14,7 @@ pub(crate) struct State {
     plan: usize,
     sync: bool,
     volume: Option<f32>,
+    brightness: Option<f32>,
     range: Option<(f32, f32)>,
 }
 
@@ -46,11 +47,26 @@ fn price(state: &State, cx: &mut Context<Router>) -> Div {
         )
 }
 
+fn marked(state: &State, cx: &mut Context<Router>) -> Slider {
+    Slider::new("marked", "Brightness")
+        .bounds(0.0, 100.0)
+        .step(10.0)
+        .ticks()
+        .value_label(|value| format!("{value:.0} %").into())
+        .value(state.brightness.unwrap_or(30.0))
+        .on_change(cx.listener(|this, to, _, cx| {
+            this.selection.brightness = Some(*to);
+            cx.notify();
+        }))
+}
+
 fn sliders(state: &State, cx: &mut Context<Router>) -> Div {
     column()
         .p_0()
         .child(volume(state, cx))
         .child(price(state, cx))
+        .child("With ticks and a value label")
+        .child(marked(state, cx))
         .child("Disabled")
         .child(
             Slider::new("slider-off", "Disabled slider")
