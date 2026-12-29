@@ -16,7 +16,7 @@ missing roles and labels, fixed colours and API changes.
 | Checkbox, radio | `material` | Draft |
 | Switch | `material` | Draft |
 | Slider, range slider | `material` | Draft |
-| Text field, text input | `material` | Draft |
+| Text field | `material` | Draft |
 | Search bar, search view | `material` | Draft |
 | Menu | `material` | Draft |
 | Top app bar, bottom app bar | `material` | Draft |

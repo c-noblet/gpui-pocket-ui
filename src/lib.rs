@@ -26,4 +26,5 @@ pub mod theme;
 pub fn init(theme: theme::Theme, cx: &mut gpui::App) {
     cx.set_global(theme);
     focus::bind(cx);
+    material::text_field::bind_keys(cx);
 }

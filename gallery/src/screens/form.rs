@@ -3,11 +3,10 @@
 //! Form example screen — demonstrates Material Design 3 input components
 //! composed into a realistic form layout with interactive state.
 
-use gpui::{Context, MouseDownEvent, div, prelude::*, px, rgb};
-use gpui_pocket::KeyboardType;
+use gpui::{Context, div, prelude::*, px, rgb};
 use gpui_pocket_ui::material::{
     Button, Card, Checkbox, CircularProgressIndicator, MaterialTheme, Radio, RadioGroup, Slider,
-    Switch, TextField, TextInput, Variant,
+    Switch, Variant,
 };
 use std::cell::RefCell;
 
@@ -25,12 +24,6 @@ pub struct FormState {
     pub experience: f32,
     pub terms_accepted: bool,
     pub newsletter: bool,
-    // Text input fields (with cursor/selection state)
-    pub full_name: TextField,
-    pub email: TextField,
-    pub phone: TextField,
-    /// Which field is currently focused (None = no field focused).
-    pub focused_field: Option<u8>, // 0=name, 1=email, 2=phone
 }
 
 impl Default for FormState {
@@ -44,10 +37,6 @@ impl Default for FormState {
             experience: 0.3,
             terms_accepted: false,
             newsletter: false,
-            full_name: TextField::new("Jane Doe"),
-            email: TextField::new("jane@example.com"),
-            phone: TextField::new("+1 (555) 123-4567"),
-            focused_field: None,
         }
     }
 }
@@ -77,135 +66,11 @@ impl Default for FormScreenState {
 
 thread_local! {
     pub(crate) static FORM_STATE: RefCell<FormScreenState> = RefCell::new(FormScreenState::default());
-
-    /// Pending text from the software keyboard, accumulated between frames.
-    /// Each entry is a string fragment (or "\x08" for backspace, "\x1b[D" etc. for cursor).
-    #[expect(clippy::missing_const_for_thread_local, reason = "baseline")]
-    static PENDING_TEXT: RefCell<Vec<String>> = RefCell::new(Vec::new());
-
-    /// Which field was tapped (set by on_tap_notify, consumed in drain_pending_text).
-    #[expect(clippy::missing_const_for_thread_local, reason = "baseline")]
-    static TAPPED_FIELD: RefCell<Option<u8>> = RefCell::new(None);
-
-    /// X coordinate of the last tap on a text field (for cursor positioning).
-    #[expect(clippy::missing_const_for_thread_local, reason = "baseline")]
-    static TAPPED_X: RefCell<Option<f32>> = RefCell::new(None);
-}
-
-/// Install the keyboard callback that pushes typed text into PENDING_TEXT.
-fn install_keyboard_callback() {
-    gpui_pocket::set_text_input_callback(Some(Box::new(|text: &str| {
-        PENDING_TEXT.with(|pending| {
-            pending.borrow_mut().push(text.to_string());
-        });
-    })));
-    // Mark dirty so the next frame picks up the focused field change.
-    gpui_pocket::TEXT_INPUT_DIRTY.store(true, std::sync::atomic::Ordering::Release);
-}
-
-/// Approximate average character width in logical pixels for tap-to-cursor.
-const AVG_CHAR_WIDTH: f32 = 8.0;
-/// Approximate left padding of the text within the input field.
-const TEXT_START_X: f32 = 12.0;
-
-/// Dismiss the form keyboard, clearing focus and selection state.
-///
-/// Intended for use from `mod.rs` during `navigate_to` / `go_back`.
-pub fn dismiss_form_keyboard() {
-    FORM_STATE.with(|s| {
-        let mut state = s.borrow_mut();
-        if state.form.focused_field.is_some() {
-            state.form.focused_field = None;
-            state.form.full_name.selection = None;
-            state.form.email.selection = None;
-            state.form.phone.selection = None;
-            gpui_pocket::hide_keyboard();
-            gpui_pocket::set_text_input_callback(None);
-        }
-    });
-}
-
-/// Returns true if the form currently has a focused field (for use from mod.rs).
-pub fn has_focused_field() -> bool {
-    FORM_STATE.with(|s| s.borrow().form.focused_field.is_some())
-}
-
-/// Drain pending keyboard text and apply it to the focused field.
-/// Also processes pending field-tap signals and tap-to-position.
-pub fn drain_pending_text() {
-    // Apply any pending field focus from on_tap_notify
-    TAPPED_FIELD.with(|field| {
-        if let Some(idx) = field.borrow_mut().take() {
-            FORM_STATE.with(|s| {
-                s.borrow_mut().form.focused_field = Some(idx);
-            });
-        }
-    });
-
-    // Process tap position for cursor placement
-    TAPPED_X.with(|x_cell| {
-        if let Some(x) = x_cell.borrow_mut().take() {
-            FORM_STATE.with(|s| {
-                let mut state = s.borrow_mut();
-                let field = match state.form.focused_field {
-                    Some(0) => &mut state.form.full_name,
-                    Some(1) => &mut state.form.email,
-                    Some(2) => &mut state.form.phone,
-                    _ => return,
-                };
-                field.set_cursor_from_x(x, TEXT_START_X, AVG_CHAR_WIDTH);
-            });
-        }
-    });
-
-    PENDING_TEXT.with(|pending| {
-        let texts: Vec<String> = pending.borrow_mut().drain(..).collect();
-
-        // Count consecutive backspaces — if many arrive in one frame the user
-        // is holding the delete key, so clear the field entirely.
-        let backspace_count = texts.iter().filter(|t| t.as_str() == "\x08").count();
-
-        FORM_STATE.with(|s| {
-            let mut state = s.borrow_mut();
-            if backspace_count >= 6 {
-                let field = match state.form.focused_field {
-                    Some(0) => &mut state.form.full_name,
-                    Some(1) => &mut state.form.email,
-                    Some(2) => &mut state.form.phone,
-                    _ => return,
-                };
-                field.text.clear();
-                field.cursor = 0;
-                field.selection = None;
-            } else {
-                for text in texts {
-                    let field = match state.form.focused_field {
-                        Some(0) => &mut state.form.full_name,
-                        Some(1) => &mut state.form.email,
-                        Some(2) => &mut state.form.phone,
-                        _ => continue,
-                    };
-                    match text.as_str() {
-                        "\x08" => field.delete_at_cursor(),
-                        "\x1b[D" => field.move_cursor_left(),
-                        "\x1b[C" => field.move_cursor_right(),
-                        "\x1b[H" => field.move_cursor_to_start(),
-                        "\x1b[F" => field.move_cursor_to_end(),
-                        other => field.insert_at_cursor(other),
-                    }
-                }
-            }
-        });
-    });
 }
 
 /// Render the Material Form example screen with interactive controls.
 #[expect(clippy::shadow_unrelated, clippy::too_many_lines, reason = "baseline")]
 pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
-    log::info!("Form: render() called");
-    // Drain any pending keyboard input into the focused field.
-    drain_pending_text();
-
     let dark = router.dark_mode;
     let theme = MaterialTheme::from_appearance(dark);
     let sub_text: u32 = if dark {
@@ -223,16 +88,6 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
         experience,
         terms_accepted,
         newsletter,
-        full_name_text,
-        full_name_cursor,
-        full_name_selection,
-        email_text,
-        email_cursor,
-        email_selection,
-        phone_text,
-        phone_cursor,
-        phone_selection,
-        focused_field,
         pull_distance,
         refreshing,
     ) = FORM_STATE.with(|s| {
@@ -247,16 +102,6 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
             f.experience,
             f.terms_accepted,
             f.newsletter,
-            f.full_name.text.clone(),
-            f.full_name.cursor,
-            f.full_name.normalized_selection(),
-            f.email.text.clone(),
-            f.email.cursor,
-            f.email.normalized_selection(),
-            f.phone.text.clone(),
-            f.phone.cursor,
-            f.phone.normalized_selection(),
-            f.focused_field,
             state.pull_distance,
             state.refreshing,
         )
@@ -307,74 +152,6 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
                     }),
             )
         })
-        // ── Section: Personal Info ───────────────────────────────────────
-        .child(section_header("Personal Information", sub_text))
-        .child(
-            Card::outlined(theme).full_width().child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_4()
-                    .p_4()
-                    .child(
-                        TextInput::<Router>::new("input-name", theme)
-                            .label("Full Name")
-                            .value(&full_name_text)
-                            .cursor(full_name_cursor)
-                            .selection(full_name_selection)
-                            .placeholder("Enter your name")
-                            .keyboard_type(KeyboardType::Default)
-                            .focused(focused_field == Some(0))
-                            .on_tap_notify(|event: &MouseDownEvent| {
-                                log::info!("Form: name field tapped");
-                                TAPPED_FIELD.with(|f| *f.borrow_mut() = Some(0));
-                                TAPPED_X
-                                    .with(|x| *x.borrow_mut() = Some(event.position.x.as_f32()));
-                                install_keyboard_callback();
-                                gpui_pocket::show_keyboard_with_type(KeyboardType::Default);
-                            })
-                            .render(cx),
-                    )
-                    .child(
-                        TextInput::<Router>::new("input-email", theme)
-                            .label("Email")
-                            .value(&email_text)
-                            .cursor(email_cursor)
-                            .selection(email_selection)
-                            .placeholder("user@example.com")
-                            .keyboard_type(KeyboardType::EmailAddress)
-                            .focused(focused_field == Some(1))
-                            .on_tap_notify(|event: &MouseDownEvent| {
-                                log::info!("Form: email field tapped");
-                                TAPPED_FIELD.with(|f| *f.borrow_mut() = Some(1));
-                                TAPPED_X
-                                    .with(|x| *x.borrow_mut() = Some(event.position.x.as_f32()));
-                                install_keyboard_callback();
-                                gpui_pocket::show_keyboard_with_type(KeyboardType::EmailAddress);
-                            })
-                            .render(cx),
-                    )
-                    .child(
-                        TextInput::<Router>::new("input-phone", theme)
-                            .label("Phone")
-                            .value(&phone_text)
-                            .cursor(phone_cursor)
-                            .selection(phone_selection)
-                            .placeholder("+1 (555) 000-0000")
-                            .keyboard_type(KeyboardType::Phone)
-                            .focused(focused_field == Some(2))
-                            .on_tap_notify(|event: &MouseDownEvent| {
-                                log::info!("Form: phone field tapped");
-                                TAPPED_FIELD.with(|f| *f.borrow_mut() = Some(2));
-                                TAPPED_X
-                                    .with(|x| *x.borrow_mut() = Some(event.position.x.as_f32()));
-                                install_keyboard_callback();
-                                gpui_pocket::show_keyboard_with_type(KeyboardType::Phone);
-                            })
-                            .render(cx),
-                    ),
-            ),
-        )
         // ── Section: Preferences ─────────────────────────────────────────
         .child(section_header("Preferences", sub_text))
         .child(
@@ -592,20 +369,6 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> impl IntoElement {
                             .value(0.5)
                             .disabled(true),
                     ),
-            ),
-        )
-        // ── Validation states ────────────────────────────────────────────
-        .child(section_header("Validation States", sub_text))
-        .child(
-            Card::outlined(theme).full_width().child(
-                div().flex().flex_col().gap_3().p_4().child(
-                    TextInput::<Router>::new("input-username-err", theme)
-                        .label("Username")
-                        .value("ab")
-                        .error(true)
-                        .error_text("Username must be at least 3 characters")
-                        .render(cx),
-                ),
             ),
         )
         // ── Footer ───────────────────────────────────────────────────────

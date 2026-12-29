@@ -87,7 +87,7 @@ pub(crate) fn check(
     one
 }
 
-fn targets_and_pointers(
+pub(crate) fn targets_and_pointers(
     cx: &mut VisualTestContext,
     clicks: &Count,
     target: fn(&'static str) -> &'static str,

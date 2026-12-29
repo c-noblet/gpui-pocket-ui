@@ -1,0 +1,316 @@
+//! How the field is put together on screen, and what it tells a screen reader.
+
+use gpui::accesskit::{self, Live, Role};
+use gpui::{
+    Context, Div, ElementId, Entity, Hsla, MouseButton, MouseDownEvent, SharedString, Stateful,
+    Window, deferred, div, prelude::*, px, rems,
+};
+
+use super::layout::{FieldText, Ink};
+use super::overlay::Overlay;
+use super::{Kind, TextField, Variant};
+use crate::a11y::{Flag, flag};
+use crate::icon::glyph;
+use crate::material::button::Button;
+use crate::pressable::TARGET;
+use crate::theme::{Colors, Theme};
+
+/// Smallest height of the box (`TextFieldDefaults.MinHeight`).
+const HEIGHT: f32 = 56.0;
+/// Room beside and above the text (`TextFieldPadding`).
+const PADDING: f32 = 16.0;
+/// Room between an icon's 48 dp box and the text: 16 dp less the 12 dp around a 24 dp icon.
+const ICON_GAP: f32 = 4.0;
+/// Corner of the filled and outlined boxes (`CornerExtraSmall`).
+const RADIUS: f32 = 4.0;
+/// Room between the box and the label above it or the line below it.
+const OUTSIDE_GAP: f32 = 4.0;
+/// Room before the label and the supporting line.
+const LABEL_INSET: f32 = 4.0;
+/// Size and line of the label and of the supporting line (body small), in rems.
+const SMALL_SIZE: f32 = 0.75;
+const SMALL_LINE: f32 = 1.0;
+/// Opacity of a disabled container, outline and content.
+const DISABLED_CONTAINER: f32 = 0.04;
+const DISABLED_OUTLINE: f32 = 0.12;
+const DISABLED_CONTENT: f32 = 0.38;
+
+/// What one field is drawn with.
+#[derive(Debug, Clone, Copy)]
+struct Paint {
+    fill: Option<Hsla>,
+    /// The line under a filled field, or the outline.
+    line: Hsla,
+    thick: bool,
+    label: Hsla,
+    supporting: Hsla,
+    icon: Hsla,
+    ink: Ink,
+}
+
+impl Paint {
+    fn new(variant: Variant, focused: bool, error: bool, c: &Colors) -> Self {
+        let line = match variant {
+            _ if error => c.error,
+            _ if focused => c.primary,
+            Variant::Filled => c.on_surface_variant,
+            Variant::Outlined => c.outline,
+        };
+        let accent = if error { c.error } else { c.primary };
+        Self {
+            fill: match variant {
+                Variant::Filled => Some(c.surface_container_highest),
+                Variant::Outlined => None,
+            },
+            line,
+            thick: focused,
+            label: if focused || error {
+                accent
+            } else {
+                c.on_surface_variant
+            },
+            supporting: if error { c.error } else { c.on_surface_variant },
+            icon: c.on_surface_variant,
+            ink: Ink {
+                text: c.on_surface,
+                placeholder: c.on_surface_variant,
+                accent,
+            },
+        }
+    }
+
+    fn disabled(self, variant: Variant, c: &Colors) -> Self {
+        let content = c.on_surface.opacity(DISABLED_CONTENT);
+        Self {
+            fill: self.fill.map(|_| c.on_surface.opacity(DISABLED_CONTAINER)),
+            line: match variant {
+                Variant::Filled => content,
+                Variant::Outlined => c.on_surface.opacity(DISABLED_OUTLINE),
+            },
+            thick: false,
+            label: content,
+            supporting: content,
+            icon: content,
+            ink: Ink {
+                text: content,
+                placeholder: content,
+                accent: content,
+            },
+        }
+    }
+}
+
+/// The label above the box, or the line under it.
+fn small(text: SharedString, color: Hsla) -> Div {
+    div()
+        .min_w_0()
+        .px(px(LABEL_INSET))
+        .text_size(rems(SMALL_SIZE))
+        .line_height(rems(SMALL_LINE))
+        .text_color(color)
+        .child(text)
+}
+
+/// The line or outline, drawn over the box so that a thicker one moves nothing.
+fn edge(variant: Variant, paint: Paint) -> Div {
+    let edge = div().absolute().border_color(paint.line);
+    match variant {
+        Variant::Filled => {
+            let edge = edge.left_0().right_0().bottom_0();
+            if paint.thick {
+                edge.border_b_2()
+            } else {
+                edge.border_b_1()
+            }
+        }
+        Variant::Outlined => {
+            let edge = edge.inset_0().rounded(px(RADIUS));
+            if paint.thick {
+                edge.border_2()
+            } else {
+                edge.border_1()
+            }
+        }
+    }
+}
+
+impl TextField {
+    /// The node of the field: what has the focus, takes the keys and is read.
+    fn input(&self, ink: Ink, cx: &mut Context<Self>) -> Stateful<Div> {
+        let entity = cx.entity();
+        let selector = self.id.clone();
+        let role = match self.kind {
+            Kind::Line => Role::TextInput,
+            Kind::Multiline => Role::MultilineTextInput,
+            Kind::Secret => Role::PasswordInput,
+        };
+        let name = match &self.error {
+            Some(error) => format!("{}, {error}", self.label).into(),
+            None => self.label.clone(),
+        };
+        let input = div()
+            .id("input")
+            .debug_selector(move || selector.to_string())
+            .role(role)
+            .aria_label(name)
+            .when(!self.is_secret(), |element| {
+                element.aria_value(self.editor.text().to_owned())
+            })
+            .flex_1()
+            .min_w_0()
+            .py(px(PADDING))
+            .child(FieldText {
+                field: entity.clone(),
+                ink,
+            });
+        if self.disabled {
+            return flag(input, Flag::Disabled);
+        }
+        let read_only = self.read_only;
+        let input = input
+            .track_focus(&self.focus)
+            .on_a11y_action(accesskit::Action::Click, move |_, window, app| {
+                entity.update(app, |field, field_cx| field.focus(window, field_cx));
+            })
+            .when(read_only, |element| {
+                element.a11y_synthetic_children(|tree| tree.parent_node().set_read_only())
+            });
+        Self::jump_keys(Self::arrow_keys(Self::edit_keys(input, cx), cx), cx)
+    }
+
+    /// The box, with its icons; a touch anywhere in it but on the button reaches the text.
+    fn boxed(&self, paint: Paint, input: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        let boxed = div()
+            .id("box")
+            .relative()
+            .w_full()
+            .min_h(px(HEIGHT))
+            .flex()
+            .items_center()
+            .gap(px(ICON_GAP))
+            .when_some(paint.fill, |element, fill| element.bg(fill))
+            .child(edge(self.variant, paint));
+        let boxed = match self.variant {
+            Variant::Filled => boxed.rounded_t(px(RADIUS)),
+            Variant::Outlined => boxed.rounded(px(RADIUS)),
+        };
+        let boxed = match &self.leading {
+            Some(path) => boxed.child(
+                div()
+                    .flex_none()
+                    .size(px(TARGET))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(glyph(path.clone(), paint.icon, None)),
+            ),
+            None => boxed.pl(px(PADDING)),
+        };
+        let boxed = boxed.child(input);
+        let boxed = match self.trailing_button() {
+            Some(button) => boxed.child(button),
+            None => boxed.pr(px(PADDING)),
+        };
+        if self.disabled {
+            return boxed;
+        }
+        Self::pointers(boxed, cx)
+    }
+
+    fn trailing_button(&self) -> Option<Div> {
+        let trailing = self.trailing.as_ref()?;
+        let id = ElementId::Name(format!("{}-trailing", self.id).into());
+        let mut button = Button::icon(id, trailing.icon.clone()).disabled(self.disabled);
+        button.set_on_click(trailing.on_click.clone());
+        Some(
+            div()
+                .flex_none()
+                // The button is not the text: no caret moves and no keyboard opens.
+                .block_mouse_except_scroll()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(button),
+        )
+    }
+
+    fn pointers(boxed: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        boxed
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::press))
+            .on_mouse_move(cx.listener(Self::pointer_moved))
+            .on_mouse_up(MouseButton::Left, cx.listener(Self::release))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::release))
+            .on_mouse_down_out(cx.listener(|field, event: &MouseDownEvent, _, cx| {
+                let on_overlay = field
+                    .handles_shown
+                    .iter()
+                    .map(|handle| handle.map(|handle| handle.bounds))
+                    .chain([field.bar_bounds])
+                    .any(|bounds| bounds.is_some_and(|b| b.contains(&event.position)));
+                if !on_overlay && (field.bar || field.handles) {
+                    field.close_overlay();
+                    cx.notify();
+                }
+            }))
+            .on_scroll(cx.listener(Self::scroll_by))
+    }
+
+    /// The error, else the line of help.
+    fn below(&self, color: Hsla) -> Option<Stateful<Div>> {
+        let error = self.error.is_some();
+        let text = self.error.clone().or_else(|| self.supporting.clone())?;
+        Some(
+            div()
+                .id("supporting")
+                .role(Role::Label)
+                .aria_label(text.clone())
+                .when(error, |element| {
+                    element.a11y_synthetic_children(|tree| {
+                        tree.parent_node().set_live(Live::Polite);
+                    })
+                })
+                .child(small(text, color)),
+        )
+    }
+
+    /// Settle what the focus changed since the last frame.
+    fn sync_focus(&mut self, focused: bool) {
+        if !focused {
+            // Left for something else: no bar, no handles, no composition to come back to.
+            self.close_overlay();
+            self.editor.unmark();
+            self.configured = false;
+        } else if !self.configured {
+            // Focused by another route (tab, accessibility): this runs before the platform is
+            // told that a text input has the focus.
+            self.configure_keyboard();
+        }
+    }
+
+    fn overlay(&self, entity: Entity<Self>) -> Option<gpui::Deferred> {
+        (self.bar || self.handles).then(|| deferred(Overlay::new(entity)))
+    }
+}
+
+impl Render for TextField {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let focused = !self.disabled && self.focus.is_focused(window);
+        self.sync_focus(focused);
+        let mut paint = Paint::new(self.variant, focused, self.error.is_some(), &colors);
+        if self.disabled {
+            paint = paint.disabled(self.variant, &colors);
+        }
+        let input = self.input(paint.ink, cx);
+        div()
+            .id(self.id.clone())
+            .w_full()
+            .min_w_0()
+            .flex_none()
+            .flex()
+            .flex_col()
+            .gap(px(OUTSIDE_GAP))
+            .child(small(self.label.clone(), paint.label))
+            .child(self.boxed(paint, input, cx))
+            .children(self.below(paint.supporting))
+            .children(self.overlay(cx.entity()))
+    }
+}

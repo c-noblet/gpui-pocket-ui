@@ -10,8 +10,13 @@ readme = "README.md"
 
 [dependencies]
 gpui = { version = "=0.3.0", default-features = false }
-gpui-pocket = { git = "https://github.com/c-noblet/gpui-pocket", branch = "main", default-features = false }
+gpui-pocket = { git = "https://github.com/c-noblet/gpui-pocket", branch = "main", default-features = false, features = [
+    "clipboard",
+] }
 log = "0.4"
+# The text field: graphemes for the caret, dictionary word breaks (Japanese) for selection.
+unicode-segmentation = "1"
+icu_segmenter = "2"
 
 [dev-dependencies]
 gpui = { version = "=0.3.0", default-features = false, features = ["test-support"] }

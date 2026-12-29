@@ -1,337 +1,369 @@
-// Modified by the shared fork (c-noblet/gpui-mobile).
-
-//! Text field data model with cursor position and selection support.
+//! Material 3 text field: one line, several lines or a secret, filled or outlined. It is an
+//! entity, because the keyboard, the selection and a long press need one.
 //!
-//! `TextField` wraps a `String` with cursor and selection state, providing
-//! methods for inserting/deleting at the cursor, moving the cursor, and
-//! positioning the cursor from a tap coordinate.
+//! ```rust,ignore
+//! let name = cx.new(|cx| TextField::new("name", "Name", cx).supporting("As on your card"));
+//! cx.subscribe(&name, |this, field, event: &TextFieldEvent, cx| match event {
+//!     TextFieldEvent::Changed => this.check(field.read(cx).text(), cx),
+//!     TextFieldEvent::Submitted => {}
+//! })
+//! .detach();
+//! ```
+//!
+//! Give the field a parent with a width: it takes all of it.
+//!
+//! <https://m3.material.io/components/text-fields/specs>
+//!
+//! The numbers come from the source of androidx.compose.material3 (Apache-2.0): the tokens
+//! [`FilledTextFieldTokens`], [`OutlinedTextFieldTokens`] and [`TextFieldDefaults`].
+//!
+//! [`FilledTextFieldTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledTextFieldTokens.kt
+//! [`OutlinedTextFieldTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/OutlinedTextFieldTokens.kt
+//! [`TextFieldDefaults`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/TextFieldDefaults.kt
+//!
+//! Nothing here logs, and a secret is drawn as marks: it reaches neither the accessibility
+//! tree nor the clipboard. Copy and paste use the system clipboard of gpui-pocket.
 
-/// A text field with cursor and optional selection state.
-///
-/// All byte offsets (`cursor`, `selection`) are kept on character boundaries
-/// via `snap_to_char_boundary()`.
-#[derive(Debug, Clone)]
+mod commands;
+mod gestures;
+mod ime;
+mod keyboard;
+mod layout;
+mod model;
+mod overlay;
+#[cfg(test)]
+mod tests;
+mod view;
+
+use std::ops::Range;
+use std::rc::Rc;
+
+use gpui::{
+    App, Bounds, ClickEvent, Context, ElementId, EventEmitter, FocusHandle, Focusable, Pixels,
+    Point, SharedString, Task, TextInputAction, Window,
+};
+pub use gpui_pocket::KeyboardType;
+
+use crate::icon::Icon;
+use crate::pressable::OnClick;
+
+use gestures::{Drag, Handle};
+use layout::Frame;
+use model::Editor;
+
+pub(crate) use commands::bind_keys;
+
+/// What the field takes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Kind {
+    /// One line; Enter submits.
+    #[default]
+    Line,
+    /// Several lines; Enter breaks the line.
+    Multiline,
+    /// One masked line that nothing can read back.
+    Secret,
+}
+
+/// How the field looks.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Variant {
+    /// A filled box with a line under it, the label above.
+    #[default]
+    Filled,
+    /// An outlined box, the label above.
+    Outlined,
+}
+
+/// What the app hears from a field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextFieldEvent {
+    /// The user changed the text.
+    Changed,
+    /// Enter, or the action key of the keyboard, in a field of one line.
+    Submitted,
+}
+
+/// The names of the buttons over a selection, in the app's language.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Labels {
+    /// Move the selection to the clipboard.
+    pub cut: SharedString,
+    /// Copy the selection.
+    pub copy: SharedString,
+    /// Replace the selection with the clipboard.
+    pub paste: SharedString,
+    /// Select the whole text.
+    pub select_all: SharedString,
+}
+
+impl Default for Labels {
+    fn default() -> Self {
+        Self {
+            cut: "Cut".into(),
+            copy: "Copy".into(),
+            paste: "Paste".into(),
+            select_all: "Select all".into(),
+        }
+    }
+}
+
+/// A button at the end of the field.
+struct Trailing {
+    icon: Icon,
+    on_click: OnClick,
+}
+
+/// A text field. Make one with `cx.new`.
 pub struct TextField {
-    /// The text content.
-    pub text: String,
-    /// Byte offset of the cursor (always on a char boundary).
-    pub cursor: usize,
-    /// Optional selection as `(anchor, cursor)` byte offsets.
-    /// `anchor` is where the selection started, `cursor` is where it ends.
-    pub selection: Option<(usize, usize)>,
+    id: ElementId,
+    label: SharedString,
+    kind: Kind,
+    variant: Variant,
+    keyboard: KeyboardType,
+    placeholder: Option<SharedString>,
+    supporting: Option<SharedString>,
+    error: Option<SharedString>,
+    leading: Option<SharedString>,
+    trailing: Option<Trailing>,
+    labels: Labels,
+    disabled: bool,
+    read_only: bool,
+    editor: Editor,
+    focus: FocusHandle,
+    frame: Frame,
+    scroll: Point<Pixels>,
+    /// The caret must be scrolled into view at the next frame.
+    reveal: bool,
+    bar: bool,
+    handles: bool,
+    /// Where the overlay drew the start and end handles, and the bar.
+    handles_shown: [Option<Handle>; 2],
+    bar_bounds: Option<Bounds<Pixels>>,
+    drag: Option<Drag>,
+    /// The word a long press took, while the finger is down.
+    word: Option<Range<usize>>,
+    /// Where the mouse was pressed, while it is down.
+    pressed: Option<Point<Pixels>>,
+    hold: Task<()>,
+    /// The keyboard has been told what this field wants since it took the focus.
+    configured: bool,
+}
+
+impl EventEmitter<TextFieldEvent> for TextField {}
+
+impl Focusable for TextField {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
 }
 
 impl TextField {
-    /// Create a new text field with the cursor at the end.
-    pub fn new(text: impl Into<String>) -> Self {
-        let text = text.into();
-        let cursor = text.len();
+    /// A filled field of one line. `label` names it on screen and to screen readers.
+    pub fn new(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         Self {
-            text,
-            cursor,
-            selection: None,
+            id: id.into(),
+            label: label.into(),
+            kind: Kind::Line,
+            variant: Variant::Filled,
+            keyboard: KeyboardType::Default,
+            placeholder: None,
+            supporting: None,
+            error: None,
+            leading: None,
+            trailing: None,
+            labels: Labels::default(),
+            disabled: false,
+            read_only: false,
+            editor: Editor::new(true),
+            focus: cx.focus_handle().tab_index(0).tab_stop(true),
+            frame: Frame::default(),
+            scroll: Point::default(),
+            reveal: false,
+            bar: false,
+            handles: false,
+            handles_shown: [None; 2],
+            bar_bounds: None,
+            drag: None,
+            word: None,
+            pressed: None,
+            hold: Task::ready(()),
+            configured: false,
         }
     }
 
-    /// Insert text at the cursor position. If there is a selection, it is
-    /// replaced by the inserted text.
-    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
-    pub fn insert_at_cursor(&mut self, s: &str) {
-        if let Some((min, max)) = self.normalized_selection() {
-            // Replace selection
-            self.text.replace_range(min..max, s);
-            self.cursor = min + s.len();
-            self.selection = None;
-        } else {
-            self.text.insert_str(self.cursor, s);
-            self.cursor += s.len();
-        }
-        self.cursor = self.snap_to_char_boundary(self.cursor);
+    /// What it takes; one line by default.
+    pub fn kind(mut self, kind: Kind) -> Self {
+        let text = self.editor.text().to_owned();
+        self.kind = kind;
+        self.editor = Editor::new(kind != Kind::Multiline);
+        self.editor.set_text(&text);
+        self
     }
 
-    /// Delete at the cursor: removes selection if any, otherwise one character
-    /// before the cursor (backspace behavior).
-    pub fn delete_at_cursor(&mut self) {
-        if let Some((min, max)) = self.normalized_selection() {
-            self.text.replace_range(min..max, "");
-            self.cursor = min;
-            self.selection = None;
-        } else if self.cursor > 0 {
-            let prev = self.prev_char_boundary(self.cursor);
-            self.text.replace_range(prev..self.cursor, "");
-            self.cursor = prev;
-        }
+    /// How it looks.
+    pub fn variant(mut self, variant: Variant) -> Self {
+        self.variant = variant;
+        self
     }
 
-    /// Move cursor one character to the left, clearing any selection.
-    pub fn move_cursor_left(&mut self) {
-        self.selection = None;
-        if self.cursor > 0 {
-            self.cursor = self.prev_char_boundary(self.cursor);
-        }
+    /// Which keyboard it asks for.
+    pub fn keyboard(mut self, keyboard: KeyboardType) -> Self {
+        self.keyboard = keyboard;
+        self
     }
 
-    /// Move cursor one character to the right, clearing any selection.
-    pub fn move_cursor_right(&mut self) {
-        self.selection = None;
-        if self.cursor < self.text.len() {
-            self.cursor = self.next_char_boundary(self.cursor);
-        }
+    /// Shown while the field is empty.
+    pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
+        self.placeholder = Some(placeholder.into());
+        self
     }
 
-    /// Move cursor to the start of the text.
-    pub fn move_cursor_to_start(&mut self) {
-        self.selection = None;
-        self.cursor = 0;
+    /// A line of help under the field.
+    pub fn supporting(mut self, text: impl Into<SharedString>) -> Self {
+        self.supporting = Some(text.into());
+        self
     }
 
-    /// Move cursor to the end of the text.
-    pub fn move_cursor_to_end(&mut self) {
-        self.selection = None;
-        self.cursor = self.text.len();
+    /// An SVG drawn before the text. It says nothing to screen readers.
+    pub fn leading_icon(mut self, path: impl Into<SharedString>) -> Self {
+        self.leading = Some(path.into());
+        self
     }
 
-    /// Select all text. Cursor moves to end, anchor at start.
-    pub fn select_all(&mut self) {
-        self.selection = Some((0, self.text.len()));
-        self.cursor = self.text.len();
+    /// A button at the end of the field.
+    pub fn trailing(
+        mut self,
+        icon: Icon,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.trailing = Some(Trailing {
+            icon,
+            on_click: Rc::new(on_click),
+        });
+        self
     }
 
-    /// Approximate the cursor position from a tap's X coordinate.
-    ///
-    /// `x` is the tap position relative to the input field's left edge.
-    /// `avg_char_width` is the approximate width of one character in pixels.
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "baseline"
-    )]
-    pub fn set_cursor_from_x(&mut self, x: f32, text_start_x: f32, avg_char_width: f32) {
-        self.selection = None;
-        if avg_char_width <= 0.0 {
+    /// The names of the buttons over a selection; English by default.
+    pub fn labels(mut self, labels: Labels) -> Self {
+        self.labels = labels;
+        self
+    }
+
+    /// The text it starts with.
+    pub fn with_text(mut self, text: &str) -> Self {
+        self.editor.set_text(text);
+        self
+    }
+
+    /// Greyed, and neither focused nor read.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Focused, selected and copied, but not changed.
+    pub fn read_only(mut self, read_only: bool) -> Self {
+        self.read_only = read_only;
+        self
+    }
+
+    /// What is typed. For a secret, this is the only way to read it.
+    pub fn text(&self) -> &str {
+        self.editor.text()
+    }
+
+    /// Replace the text, caret at the end. [`TextFieldEvent::Changed`] is not sent.
+    pub fn set_text(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.editor.set_text(text);
+        self.edited(window, cx);
+    }
+
+    /// Show `error` in place of the supporting text and add it to what names the field.
+    pub fn set_error(&mut self, error: Option<SharedString>, cx: &mut Context<Self>) {
+        self.error = error;
+        cx.notify();
+    }
+
+    /// Change the line of help.
+    pub fn set_supporting(&mut self, text: Option<SharedString>, cx: &mut Context<Self>) {
+        self.supporting = text;
+        cx.notify();
+    }
+
+    /// See [`TextField::disabled`].
+    pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
+        self.disabled = disabled;
+        self.close_overlay();
+        cx.notify();
+    }
+
+    /// See [`TextField::read_only`].
+    pub fn set_read_only(&mut self, read_only: bool, cx: &mut Context<Self>) {
+        self.read_only = read_only;
+        self.close_overlay();
+        cx.notify();
+    }
+
+    /// Take the focus and bring the keyboard up, also after Back closed it.
+    pub fn focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.disabled {
             return;
         }
-        let relative_x = (x - text_start_x).max(0.0);
-        let char_index = (relative_x / avg_char_width).round() as usize;
-
-        // Convert char index to byte offset
-        let byte_offset = self
-            .text
-            .char_indices()
-            .nth(char_index)
-            .map(|(i, _)| i)
-            .unwrap_or(self.text.len());
-
-        self.cursor = byte_offset.min(self.text.len());
-    }
-
-    /// Return the normalized selection as `(min, max)` byte offsets,
-    /// or `None` if there is no selection.
-    pub fn normalized_selection(&self) -> Option<(usize, usize)> {
-        self.selection.map(|(a, b)| {
-            let min = a.min(b);
-            let max = a.max(b);
-            (min.min(self.text.len()), max.min(self.text.len()))
-        })
-    }
-
-    /// Return the text before the cursor.
-    pub fn text_before_cursor(&self) -> &str {
-        &self.text[..self.cursor.min(self.text.len())]
-    }
-
-    /// Return the text after the cursor.
-    pub fn text_after_cursor(&self) -> &str {
-        &self.text[self.cursor.min(self.text.len())..]
-    }
-
-    // ── Internal helpers ────────────────────────────────────────────────
-
-    /// Snap a byte offset to the nearest valid char boundary (rounding down).
-    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
-    fn snap_to_char_boundary(&self, offset: usize) -> usize {
-        let offset = offset.min(self.text.len());
-        let mut i = offset;
-        while i > 0 && !self.text.is_char_boundary(i) {
-            i -= 1;
+        // Before the focus: the platform opens the keyboard with what it was last told.
+        self.configure_keyboard();
+        window.focus(&self.focus, cx);
+        if self.editable() {
+            window.request_virtual_keyboard();
         }
-        i
     }
 
-    /// Find the byte offset of the previous character boundary.
-    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
-    fn prev_char_boundary(&self, offset: usize) -> usize {
-        let mut i = offset.saturating_sub(1);
-        while i > 0 && !self.text.is_char_boundary(i) {
-            i -= 1;
-        }
-        i
+    fn editable(&self) -> bool {
+        !self.disabled && !self.read_only
     }
 
-    /// Find the byte offset of the next character boundary.
-    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
-    fn next_char_boundary(&self, offset: usize) -> usize {
-        let mut i = offset + 1;
-        while i < self.text.len() && !self.text.is_char_boundary(i) {
-            i += 1;
-        }
-        i.min(self.text.len())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn new_places_cursor_at_end() {
-        let f = TextField::new("hello");
-        assert_eq!(f.cursor, 5);
-        assert_eq!(f.selection, None);
+    fn is_secret(&self) -> bool {
+        self.kind == Kind::Secret
     }
 
-    #[test]
-    fn insert_at_end() {
-        let mut f = TextField::new("hello");
-        f.insert_at_cursor(" world");
-        assert_eq!(f.text, "hello world");
-        assert_eq!(f.cursor, 11);
-    }
-
-    #[test]
-    fn insert_at_middle() {
-        let mut f = TextField::new("helo");
-        f.cursor = 2; // between 'e' and 'l'
-        f.insert_at_cursor("l");
-        assert_eq!(f.text, "hello");
-        assert_eq!(f.cursor, 3);
-    }
-
-    #[test]
-    fn backspace_at_middle() {
-        let mut f = TextField::new("hello");
-        f.cursor = 3; // after 'l'
-        f.delete_at_cursor();
-        assert_eq!(f.text, "helo");
-        assert_eq!(f.cursor, 2);
-    }
-
-    #[test]
-    fn backspace_at_start_is_noop() {
-        let mut f = TextField::new("hello");
-        f.cursor = 0;
-        f.delete_at_cursor();
-        assert_eq!(f.text, "hello");
-        assert_eq!(f.cursor, 0);
-    }
-
-    #[test]
-    fn delete_selection() {
-        let mut f = TextField::new("hello world");
-        f.selection = Some((5, 11)); // " world"
-        f.delete_at_cursor();
-        assert_eq!(f.text, "hello");
-        assert_eq!(f.cursor, 5);
-        assert_eq!(f.selection, None);
-    }
-
-    #[test]
-    fn select_all_then_delete() {
-        let mut f = TextField::new("hello");
-        f.select_all();
-        assert_eq!(f.selection, Some((0, 5)));
-        f.delete_at_cursor();
-        assert_eq!(f.text, "");
-        assert_eq!(f.cursor, 0);
-    }
-
-    #[test]
-    fn insert_replaces_selection() {
-        let mut f = TextField::new("hello world");
-        f.selection = Some((6, 11)); // "world"
-        f.insert_at_cursor("rust");
-        assert_eq!(f.text, "hello rust");
-        assert_eq!(f.cursor, 10);
-        assert_eq!(f.selection, None);
-    }
-
-    #[test]
-    fn cursor_movement_clamping() {
-        let mut f = TextField::new("hi");
-        f.cursor = 0;
-        f.move_cursor_left(); // should stay at 0
-        assert_eq!(f.cursor, 0);
-
-        f.cursor = 2;
-        f.move_cursor_right(); // should stay at 2
-        assert_eq!(f.cursor, 2);
-    }
-
-    #[test]
-    fn cursor_left_right() {
-        let mut f = TextField::new("abc");
-        f.cursor = 1;
-        f.move_cursor_right();
-        assert_eq!(f.cursor, 2);
-        f.move_cursor_left();
-        assert_eq!(f.cursor, 1);
-    }
-
-    #[test]
-    fn home_and_end() {
-        let mut f = TextField::new("hello");
-        f.cursor = 3;
-        f.move_cursor_to_start();
-        assert_eq!(f.cursor, 0);
-        f.move_cursor_to_end();
-        assert_eq!(f.cursor, 5);
-    }
-
-    #[test]
-    fn utf8_boundary_safety() {
-        // "cafe\u{0301}" = "café" — the accent is a combining character (2 bytes)
-        let mut f = TextField::new("caf\u{00e9}!"); // é is 2 bytes
-        assert_eq!(f.text.len(), 6); // c(1) a(1) f(1) é(2) !(1)
-        f.cursor = 4; // after é
-        f.move_cursor_left();
-        assert_eq!(f.cursor, 3); // before é
-        f.move_cursor_right();
-        assert_eq!(f.cursor, 5); // after é
-        f.delete_at_cursor(); // delete é
-        assert_eq!(f.text, "caf!");
-    }
-
-    #[test]
-    fn tap_to_position() {
-        let mut f = TextField::new("hello");
-        // Assume avg_char_width = 10.0, text_start_x = 0.0
-        f.set_cursor_from_x(25.0, 0.0, 10.0); // ~2.5 chars → rounds to 3
-        assert_eq!(f.cursor, 3);
-
-        f.set_cursor_from_x(0.0, 0.0, 10.0);
-        assert_eq!(f.cursor, 0);
-
-        f.set_cursor_from_x(100.0, 0.0, 10.0); // beyond end
-        assert_eq!(f.cursor, 5);
-    }
-
-    #[test]
-    fn normalized_selection_orders_correctly() {
-        let mut f = TextField::new("hello");
-        f.selection = Some((4, 1)); // backwards selection
-        let (min, max) = f.normalized_selection().unwrap();
-        assert_eq!(min, 1);
-        assert_eq!(max, 4);
-    }
-
-    #[test]
-    fn text_slices() {
-        let f = TextField {
-            text: "hello world".to_string(),
-            cursor: 5,
-            selection: None,
+    fn configure_keyboard(&mut self) {
+        let action = match self.kind {
+            Kind::Line | Kind::Secret => TextInputAction::Done,
+            Kind::Multiline => TextInputAction::Enter,
         };
-        assert_eq!(f.text_before_cursor(), "hello");
-        assert_eq!(f.text_after_cursor(), " world");
+        keyboard::configure(self.keyboard, self.is_secret(), action);
+        self.configured = true;
+    }
+
+    fn edited(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.reveal = true;
+        self.close_overlay();
+        window.notify_text_input_changed(&self.focus);
+        cx.notify();
+    }
+
+    /// [`TextField::edited`], by the user.
+    fn typed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.edited(window, cx);
+        cx.emit(TextFieldEvent::Changed);
+    }
+
+    fn moved(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.reveal = true;
+        window.notify_text_selection_changed(&self.focus);
+        cx.notify();
+    }
+
+    fn close_overlay(&mut self) {
+        self.bar = false;
+        self.handles = false;
+        self.drag = None;
+        self.word = None;
+        self.handles_shown = [None; 2];
+        self.bar_bounds = None;
     }
 }

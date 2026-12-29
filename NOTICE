@@ -17,6 +17,10 @@ Credit goes to the Origin Project and its contributors:
 
 A file taken from the Origin Project and changed says so at its top.
 
+The text field in `src/material/text_field.rs` and `src/material/text_field/`
+was written by the maintainer of this repository for an app of their own, and is
+licensed here under the Apache License, Version 2.0.
+
 The gallery bundles Noto Color Emoji, Copyright Google Inc., under the SIL Open
 Font License 1.1. The notice and the licence are in the font's own metadata.
 

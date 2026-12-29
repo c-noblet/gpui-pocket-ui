@@ -10,6 +10,7 @@ pub mod buttons;
 pub mod chips;
 pub mod dialogs;
 pub mod feedback;
+pub mod fields;
 pub mod form;
 pub mod glass;
 pub mod lists;
@@ -21,8 +22,7 @@ pub mod shared;
 use crate::common;
 
 use gpui::{
-    App, Context, Edges, FocusHandle, KeyBinding, MouseButton, MouseDownEvent, Pixels, Window,
-    actions, div, prelude::*, px,
+    App, Context, Edges, FocusHandle, KeyBinding, Pixels, Window, actions, div, prelude::*, px,
 };
 use gpui_pocket::{StatusBarContentStyle, SystemChromeStyle, set_system_chrome};
 use gpui_pocket_ui::material::{Button, Dialog, MaterialTheme, TopAppBar, Variant};
@@ -69,10 +69,11 @@ pub enum Screen {
     Shared,
     Glass,
     Form,
+    Fields,
 }
 
 impl Screen {
-    const PAGES: [Screen; 11] = [
+    const PAGES: [Screen; 12] = [
         Screen::Buttons,
         Screen::Chips,
         Screen::Selection,
@@ -84,6 +85,7 @@ impl Screen {
         Screen::Shared,
         Screen::Glass,
         Screen::Form,
+        Screen::Fields,
     ];
 
     /// Title shown in the app bar and on the index.
@@ -101,6 +103,7 @@ impl Screen {
             Screen::Shared => "Shared",
             Screen::Glass => "Glass",
             Screen::Form => "Form",
+            Screen::Fields => "Text fields",
         }
     }
 
@@ -119,6 +122,7 @@ impl Screen {
             Screen::Shared => "shared",
             Screen::Glass => "glass",
             Screen::Form => "form",
+            Screen::Fields => "fields",
         }
     }
 
@@ -153,6 +157,7 @@ pub struct Router {
     pub(crate) favourite: bool,
     pub(crate) selection: selection::State,
     pub(crate) chips: chips::State,
+    pub(crate) fields: fields::State,
 }
 
 impl Router {
@@ -170,11 +175,11 @@ impl Router {
             favourite: false,
             selection: selection::State::default(),
             chips: chips::State::default(),
+            fields: fields::State::new(cx),
         }
     }
 
     fn show(&mut self, screen: Screen, window: &mut Window, cx: &mut Context<Self>) {
-        form::dismiss_form_keyboard();
         self.current_screen = screen;
         // The control that had the focus may be gone with its page.
         window.focus(&self.focus, cx);
@@ -260,24 +265,15 @@ impl Router {
             Screen::Shared => shared::render(theme, dark).into_any_element(),
             Screen::Glass => glass::render(theme, dark).into_any_element(),
             Screen::Form => form::render(self, cx).into_any_element(),
+            Screen::Fields => fields::render(&self.fields, theme).into_any_element(),
         }
     }
 
-    fn render_scroll(&self, content: gpui::AnyElement, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_scroll(&self, content: gpui::AnyElement) -> impl IntoElement {
         div()
             .id(("screen", self.current_screen as usize))
             .flex_1()
             .overflow_y_scroll()
-            // Dismiss the keyboard on a tap outside the text fields.
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|_, _: &MouseDownEvent, _, cx| {
-                    if form::has_focused_field() {
-                        form::dismiss_form_keyboard();
-                        cx.notify();
-                    }
-                }),
-            )
             .child(content)
     }
 
@@ -351,9 +347,10 @@ impl Render for Router {
             .bg(colors.surface)
             .text_color(colors.on_surface)
             .pt(insets.top)
-            .pb(insets.bottom)
+            // Keep clear of the keyboard too.
+            .pb(insets.bottom.max(window.insets().ime.bottom))
             .child(self.render_app_bar(theme, cx))
-            .child(self.render_scroll(content, cx));
+            .child(self.render_scroll(content));
 
         OverlayHost::new(page).overlay(self.dialog(cx))
     }
@@ -397,6 +394,14 @@ mod tests {
         cx.run_until_parked();
         back(cx);
         assert!(!cx.update(|window, app| window.is_action_available(&Back, app)));
+    }
+
+    #[gpui::test]
+    fn the_fields_page_draws(cx: &mut TestAppContext) {
+        cx.update(|cx| gpui_pocket_ui::init(Theme::default(), cx));
+        let (_, cx) = cx.add_window_view(|window, cx| Router::new(Screen::Fields, window, cx));
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("field-read-only").is_some());
     }
 
     #[test]

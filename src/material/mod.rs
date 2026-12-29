@@ -60,6 +60,7 @@
 //! | [`radio`] | Radio, RadioGroup |
 //! | [`switch`] | Switch |
 //! | [`slider`] | Slider, RangeSlider |
+//! | [`text_field`] | TextField |
 //!
 //! ### Containers & Content
 //!
@@ -126,7 +127,6 @@ pub mod radio;
 pub mod slider;
 pub mod switch;
 pub mod text_field;
-pub mod text_input;
 mod toggle;
 
 // ── Feedback & overlays ──────────────────────────────────────────────────────
@@ -215,5 +215,4 @@ pub use progress_indicator::{CircularProgressIndicator, LinearProgressIndicator}
 pub use search_bar::{SearchBar, SearchView};
 pub use simple_dialog::SimpleDialog;
 pub use snackbar::snackbar;
-pub use text_field::TextField;
-pub use text_input::TextInput;
+pub use text_field::{TextField, TextFieldEvent};
