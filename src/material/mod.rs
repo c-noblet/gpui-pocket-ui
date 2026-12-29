@@ -110,6 +110,7 @@ pub mod scaffold;
 
 // ── Navigation ───────────────────────────────────────────────────────────────
 pub mod app_bar;
+mod destination;
 pub mod navigation_bar;
 pub mod navigation_drawer;
 pub mod navigation_rail;
@@ -171,7 +172,8 @@ pub use scaffold::Scaffold;
 // ═══════════════════════════════════════════════════════════════════════════════
 
 pub use app_bar::{TopAppBar, TopAppBarVariant};
-pub use navigation_bar::{NavigationBarBuilder, NavigationItem};
+pub use destination::Destination;
+pub use navigation_bar::NavigationBar;
 pub use navigation_drawer::{DrawerItem, NavigationDrawer};
 pub use navigation_rail::NavigationRail;
 pub use tab_bar::TabBar;

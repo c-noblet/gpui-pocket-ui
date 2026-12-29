@@ -1,23 +1,47 @@
 //! App bars, navigation, tabs and scaffold.
 
-use gpui::{Div, div, prelude::*, px};
-use gpui_pocket_ui::icon::{CHECK, Icon, MENU, MORE, SEARCH};
+use gpui::{Context, Div, div, prelude::*, px};
+use gpui_pocket_ui::icon::{CHECK, CLOSE, Icon, MENU, MORE, SEARCH};
 use gpui_pocket_ui::material::{
-    BottomAppBar, Button, MaterialTheme, NavigationBarBuilder, NavigationRail, Scaffold, TabBar,
-    TopAppBar, TopAppBarVariant, Variant,
+    BottomAppBar, Button, Destination, MaterialTheme, NavigationBar, NavigationRail, Scaffold,
+    TabBar, TopAppBar, TopAppBarVariant, Variant,
 };
 
+use super::Router;
 use crate::common::{column, section_label};
 
+/// What the page changes.
+#[derive(Default)]
+pub(crate) struct State {
+    place: usize,
+}
+
+/// A destination that the page selects.
+fn place(
+    router: &Router,
+    cx: &mut Context<Router>,
+    id: &'static str,
+    label: &'static str,
+    icon: &'static str,
+    index: usize,
+) -> Destination {
+    Destination::new(id, label, icon)
+        .selected(router.navigation.place == index)
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.navigation.place = index;
+            cx.notify();
+        }))
+}
+
 /// The page.
-pub fn render(theme: MaterialTheme, dark: bool) -> Div {
+pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -> Div {
     bars(column(), theme)
         .child(section_label("Navigation bar", theme))
         .child(
-            NavigationBarBuilder::new(dark)
-                .item("🏠", "Home", true, |_, _, _| {})
-                .item("★", "Saved", false, |_, _, _| {})
-                .build(),
+            NavigationBar::new("nav-bar", "Places")
+                .destination(place(router, cx, "bar-home", "Home", MENU, 0))
+                .destination(place(router, cx, "bar-find", "Find", SEARCH, 1).badge("3"))
+                .destination(Destination::new("bar-off", "Closed", CLOSE).disabled(true)),
         )
         .child(section_label("Tab bar", theme))
         .child(

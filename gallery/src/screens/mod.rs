@@ -174,6 +174,7 @@ pub struct Router {
     pub(crate) fields: fields::State,
     pub(crate) overlays: overlays::State,
     pub(crate) lists: lists::State,
+    pub(crate) navigation: navigation::State,
 }
 
 impl Router {
@@ -194,6 +195,7 @@ impl Router {
             fields: fields::State::new(cx),
             overlays: overlays::State::new(cx),
             lists: lists::State::default(),
+            navigation: navigation::State::default(),
         }
     }
 
@@ -276,7 +278,7 @@ impl Router {
             Screen::Chips => chips::render(self, theme, cx).into_any_element(),
             Screen::Selection => selection::render(self, theme, cx).into_any_element(),
             Screen::Menus => menus::render(self, theme, cx).into_any_element(),
-            Screen::Navigation => navigation::render(theme, dark).into_any_element(),
+            Screen::Navigation => navigation::render(self, theme, cx).into_any_element(),
             Screen::Lists => lists::render(self, theme, cx).into_any_element(),
             Screen::Dialogs => dialogs::render(self, theme, cx).into_any_element(),
             Screen::Feedback => feedback::render(theme, dark).into_any_element(),

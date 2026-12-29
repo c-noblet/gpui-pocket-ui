@@ -1,212 +1,143 @@
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Material navigation bar component — bottom navigation with icon + label items.
-//!
-//! The navigation bar provides access to primary destinations in an app.
-//! Material Design 3 navigation bars feature:
-//!
-//! - 3–5 icon + label destinations arranged horizontally
-//! - An **active indicator** pill behind the selected item's icon
-//! - Distinct colours for active and inactive items
-//!
-//! ## Functional API
-//!
-//! The primary API uses [`NavigationBarBuilder`] which accepts
-//! [`NavigationItem`]s, each carrying its own on-click handler. This
-//! design is fully compatible with GPUI's `cx.listener` pattern — each
-//! item's handler can be created via `cx.listener(move |this, ...| { ... })`.
+//! The Material 3 navigation bar: three to five places of the app, at the bottom.
 //!
 //! ```rust,ignore
-//! use gpui_pocket_ui::material::NavigationBarBuilder;
-//!
-//! let bar = NavigationBarBuilder::new(dark)
-//!     .item("🏠", "Home", current == Screen::Home, cx.listener(move |this, _, _, cx| {
-//!         this.navigate_to(Screen::Home);
-//!         cx.notify();
-//!     }))
-//!     .item("⚙️", "Settings", current == Screen::Settings, cx.listener(move |this, _, _, cx| {
-//!         this.navigate_to(Screen::Settings);
-//!         cx.notify();
-//!     }))
-//!     .build();
+//! NavigationBar::new("places", "Places")
+//!     .destination(Destination::new("inbox", "Inbox", INBOX).selected(true).on_click(inbox))
+//!     .destination(Destination::new("sent", "Sent", SENT).on_click(sent));
 //! ```
+//!
+//! <https://m3.material.io/components/navigation-bar/specs>
+//!
+//! The numbers come from the source of androidx.compose.material3 (Apache-2.0):
+//! [`NavigationBarTokens`], [`NavigationBarVerticalItemTokens`] and [`NavigationBar.kt`].
+//!
+//! [`NavigationBarTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/NavigationBarTokens.kt
+//! [`NavigationBarVerticalItemTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/NavigationBarVerticalItemTokens.kt
+//! [`NavigationBar.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationBar.kt
 
-use gpui::{AnyElement, MouseButton, MouseDownEvent, Window, div, prelude::*, px, rgb};
+use gpui::accesskit::Role;
+use gpui::{App, ElementId, SharedString, Window, div, prelude::*, px};
 
-// ── Navigation item descriptor ───────────────────────────────────────────────
+use super::destination::Destination;
+use crate::theme::Theme;
 
-/// Describes a single destination in a material navigation bar.
-///
-/// Each item has an icon, a label, an active flag, and an on-click handler.
-/// The handler signature matches what GPUI's `on_mouse_down` expects, so
-/// you can use `cx.listener(...)` directly.
-#[allow(clippy::type_complexity, reason = "baseline")]
-struct NavigationItemEntry {
-    /// Icon text — an emoji or short string displayed above the label.
-    icon: String,
-    /// Label text — a short description displayed below the icon.
-    label: String,
-    /// Whether this item is the currently active destination.
-    active: bool,
-    /// Click handler invoked when the item is tapped.
-    on_click: Box<dyn Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static>,
+/// Height of the bar.
+const HEIGHT: f32 = 80.0;
+/// Room between two destinations.
+const GAP: f32 = 8.0;
+
+/// The places of the app. The app owns which one is selected.
+#[derive(IntoElement)]
+pub struct NavigationBar {
+    id: ElementId,
+    label: SharedString,
+    destinations: Vec<Destination>,
 }
 
-// ── Public NavigationItem for non-interactive use ────────────────────────────
-
-/// A simple descriptor for a navigation bar item (icon + label).
-///
-/// For the interactive builder API, use [`NavigationBarBuilder::item`] directly.
-#[derive(Debug, Clone)]
-pub struct NavigationItem {
-    /// Icon text — an emoji or short string displayed above the label.
-    pub icon: String,
-    /// Label text — a short description displayed below the icon.
-    pub label: String,
-}
-
-impl NavigationItem {
-    /// Create a new navigation item with the given icon and label.
-    pub fn new(icon: impl Into<String>, label: impl Into<String>) -> Self {
+impl NavigationBar {
+    /// `label` names the bar to screen readers.
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
-            icon: icon.into(),
+            id: id.into(),
             label: label.into(),
-        }
-    }
-}
-
-// ── Builder ──────────────────────────────────────────────────────────────────
-
-/// Builder for a Material Design 3 bottom navigation bar.
-///
-/// Construct with [`NavigationBarBuilder::new`], add items with
-/// [`item`](NavigationBarBuilder::item), and finalise with
-/// [`build`](NavigationBarBuilder::build).
-///
-/// # Example
-///
-/// ```rust,ignore
-/// use gpui_pocket_ui::material::NavigationBarBuilder;
-///
-/// let bar = NavigationBarBuilder::new(true) // dark mode
-///     .item("🏠", "Home", true, cx.listener(move |this, _, _, cx| {
-///         this.navigate_to(Screen::Home);
-///         cx.notify();
-///     }))
-///     .item("🔢", "Counter", false, cx.listener(move |this, _, _, cx| {
-///         this.navigate_to(Screen::Counter);
-///         cx.notify();
-///     }))
-///     .build();
-/// ```
-pub struct NavigationBarBuilder {
-    dark: bool,
-    items: Vec<NavigationItemEntry>,
-}
-
-impl NavigationBarBuilder {
-    /// Create a new navigation bar builder.
-    ///
-    /// - `dark` — whether to use dark-mode colours (MD3 colour system)
-    pub fn new(dark: bool) -> Self {
-        Self {
-            dark,
-            items: Vec::new(),
+            destinations: Vec::new(),
         }
     }
 
-    /// Add a navigation item with an icon, label, active state, and
-    /// click handler.
-    ///
-    /// The `on_click` parameter accepts anything that satisfies
-    /// `Fn(&MouseDownEvent, &mut Window, &mut App) + 'static`, which
-    /// is exactly what `cx.listener(...)` returns. You can also pass
-    /// a plain closure.
-    ///
-    /// # Parameters
-    ///
-    /// - `icon` — emoji or short text displayed as the item's icon
-    /// - `label` — text displayed below the icon
-    /// - `active` — whether this item is the currently selected destination
-    /// - `on_click` — handler invoked when the item is tapped
-    pub fn item(
-        mut self,
-        icon: impl Into<String>,
-        label: impl Into<String>,
-        active: bool,
-        on_click: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.items.push(NavigationItemEntry {
-            icon: icon.into(),
-            label: label.into(),
-            active,
-            on_click: Box::new(on_click),
-        });
+    /// Add a destination.
+    pub fn destination(mut self, destination: Destination) -> Self {
+        self.destinations.push(destination);
         self
     }
+}
 
-    /// Build the navigation bar element.
-    ///
-    /// Consumes the builder and returns an element ready to be added as
-    /// a child of a GPUI div.
-    pub fn build(self) -> impl IntoElement {
-        let dark = self.dark;
-        let surface = if dark { 0x211f26_u32 } else { 0xf3edf7 };
-        let active_indicator = if dark { 0x4a4458_u32 } else { 0xe8def8 };
-        let active_color = if dark { 0xe6e1e5_u32 } else { 0x1c1b1f };
-        let inactive_color = if dark { 0x938f99_u32 } else { 0x49454f };
+impl RenderOnce for NavigationBar {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let selector = self.id.clone();
+        let destinations = self
+            .destinations
+            .into_iter()
+            .map(|destination| destination.draw(HEIGHT, &colors).flex_1());
 
-        let mut children: Vec<AnyElement> = Vec::with_capacity(self.items.len());
-
-        for (index, entry) in self.items.into_iter().enumerate() {
-            let fg = if entry.active {
-                active_color
-            } else {
-                inactive_color
-            };
-
-            let el = div()
-                .id(gpui::ElementId::Name(format!("nav-item-{index}").into()))
-                .flex()
-                .flex_col()
-                .items_center()
-                .gap(px(4.0))
-                .flex_1()
-                .cursor_pointer()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .px_5()
-                        .py(px(4.0))
-                        .rounded(px(16.0))
-                        .when(entry.active, |d| d.bg(rgb(active_indicator)))
-                        .text_xl()
-                        .text_color(rgb(fg))
-                        .child(entry.icon),
-                )
-                .child(div().text_xs().text_color(rgb(fg)).child(entry.label))
-                .on_mouse_down(MouseButton::Left, entry.on_click);
-
-            children.push(el.into_any_element());
-        }
-
-        let mut bar = div()
+        div()
+            .id(self.id)
+            .debug_selector(move || selector.to_string())
+            .role(Role::Navigation)
+            .aria_label(self.label)
             .flex()
-            .flex_row()
-            .items_center()
+            .flex_none()
             .w_full()
-            .py_3()
-            .bg(rgb(surface));
-
-        for child in children {
-            bar = bar.child(child);
-        }
-
-        bar
+            .gap(px(GAP))
+            .bg(colors.surface_container)
+            .children(destinations)
     }
 }
 
-// ── Static demo bar (for component showcase) ─────────────────────────────────
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::icon::{CHECK, SEARCH};
+    use crate::material::conformance;
+    use crate::test_support::{open, tree};
+    use gpui::{Context, Render, TestAppContext};
+
+    fn bar_of(id: &'static str) -> &'static str {
+        match id {
+            "one" => "bar-one",
+            "off" => "bar-off",
+            "two" => "bar-two",
+            _ => "bar-long",
+        }
+    }
+
+    #[gpui::test]
+    fn a_destination_follows_the_control_rules(cx: &mut TestAppContext) {
+        conformance::check(
+            cx,
+            "Tab",
+            |id| id,
+            |id, label, disabled, clicks| {
+                NavigationBar::new(bar_of(id), "Places")
+                    .destination(
+                        Destination::new(id, label, CHECK)
+                            .disabled(disabled)
+                            .on_click(move |_, _, _| clicks.add()),
+                    )
+                    .into_any_element()
+            },
+        );
+    }
+
+    struct Page;
+
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().w(px(360.0)).child(
+                NavigationBar::new("bar", "Places")
+                    .destination(
+                        Destination::new("inbox", "Inbox", CHECK)
+                            .selected(true)
+                            .badge("3"),
+                    )
+                    .destination(Destination::new("find", "Find", SEARCH)),
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn destinations_share_the_width_and_say_where_the_app_is(cx: &mut TestAppContext) {
+        let (_, cx) = open(cx, |_, _| Page);
+
+        assert_eq!(cx.debug_bounds("bar").unwrap().size.height, px(80.0));
+        let inbox = cx.debug_bounds("inbox").unwrap().size.width;
+        assert_eq!(inbox, cx.debug_bounds("find").unwrap().size.width);
+        let nodes = tree(cx);
+        assert_eq!(conformance::node(&nodes, "Places")["role"], "Navigation");
+        assert_eq!(conformance::node(&nodes, "Inbox, 3")["selected"], true);
+        assert_eq!(conformance::node(&nodes, "Find")["selected"], false);
+    }
+}
