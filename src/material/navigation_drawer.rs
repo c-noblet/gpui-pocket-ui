@@ -17,6 +17,9 @@
 //!
 //! A standing drawer is 360 dp wide, and narrower when its parent is.
 //!
+//! A modal drawer follows a swipe towards its edge, begun on it or on the scrim, and
+//! closes past half its width or when flung. Back, escape and the scrim close it too.
+//!
 //! <https://m3.material.io/components/navigation-drawer/specs>
 //!
 //! The numbers come from the source of androidx.compose.material3 (Apache-2.0):
@@ -26,15 +29,18 @@
 //! [`NavigationDrawer.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationDrawer.kt
 
 use std::rc::Rc;
+use std::time::Instant;
 
 use gpui::accesskit::Role;
 use gpui::{
-    App, ClickEvent, DismissEvent, ElementId, SharedString, Window, div, prelude::*, px, rems,
+    App, ClickEvent, DismissEvent, DispatchPhase, ElementId, Entity, Pixels, ScrollEvent,
+    SharedString, Window, canvas, div, prelude::*, px, rems,
 };
 
 use super::badge::{BadgeVariant, mark};
 use super::row::{Look, Row};
-use crate::overlay::{Overlay, OverlayState, Placement};
+use crate::overlay::{OnDismiss, Overlay, OverlayState, Placement};
+use crate::sideways::{Sideways, Step};
 use crate::theme::Theme;
 
 /// The widest drawer.
@@ -52,6 +58,78 @@ const ITEM_END: f32 = 24.0;
 const ICON_GAP: f32 = 12.0;
 /// Label and headline size and line, in rems so that they follow the text size.
 const TEXT: (f32, f32) = (0.875, 1.25);
+/// How far of its width a swipe takes a modal drawer before it closes, or how fast it
+/// goes in dp a second: `DrawerPositionalThreshold` and `DrawerVelocityThreshold`.
+const CLOSE_AT: f32 = 0.5;
+const FLING: f32 = 400.0;
+
+/// What a modal drawer keeps between frames.
+#[derive(Default)]
+struct Swipe {
+    swipe: Sideways,
+    /// How far towards the start edge it is drawn.
+    offset: Pixels,
+    width: Pixels,
+    /// When the swipe began, and where it was then.
+    since: Option<(Instant, Pixels)>,
+}
+
+impl Swipe {
+    /// Take one step, and say whether it closes the drawer.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "lengths and times in floats"
+    )]
+    fn follow(&mut self, step: Step, now: Instant) -> bool {
+        let to = (-step.by).max(px(0.0));
+        if step.first {
+            self.since = Some((now, to));
+        }
+        self.offset = to;
+        if !step.last {
+            return false;
+        }
+        self.offset = px(0.0);
+        let fast = self.since.take().is_some_and(|(then, from)| {
+            let seconds = now.duration_since(then).as_secs_f32();
+            seconds > 0.0 && f32::from(to - from) / seconds >= FLING
+        });
+        fast || to > self.width * CLOSE_AT
+    }
+}
+
+/// Follows the sideways swipes while a modal drawer is open: the drawer and the scrim
+/// beside it cover the whole window.
+fn follow(state: Entity<Swipe>, on_dismiss: OnDismiss) -> impl IntoElement {
+    canvas(
+        {
+            let state = state.clone();
+            move |bounds, _, cx| state.update(cx, |state, _| state.width = bounds.size.width)
+        },
+        move |_, (), window, _| {
+            window.on_mouse_event(move |event: &ScrollEvent, phase, window, app| {
+                if phase != DispatchPhase::Bubble {
+                    return;
+                }
+                let now = app.background_executor().now();
+                let closes = state.update(app, |state, cx| {
+                    let step = state.swipe.step(event, |_| true)?;
+                    cx.notify();
+                    Some(state.follow(step, now))
+                });
+                let Some(closes) = closes else {
+                    return;
+                };
+                app.stop_propagation();
+                if closes {
+                    on_dismiss(&DismissEvent, window, app);
+                }
+            });
+        },
+    )
+    .absolute()
+    .inset_0()
+}
 
 /// One destination of a [`NavigationDrawer`].
 #[derive(IntoElement)]
@@ -142,6 +220,10 @@ impl RenderOnce for DrawerItem {
     }
 }
 
+#[expect(
+    clippy::large_enum_variant,
+    reason = "a drawer holds a few destinations"
+)]
 enum Entry {
     Item(DrawerItem),
     Headline(SharedString),
@@ -154,7 +236,8 @@ pub struct NavigationDrawer {
     id: ElementId,
     label: SharedString,
     entries: Vec<Entry>,
-    modal: bool,
+    /// Set for a modal one.
+    on_dismiss: Option<OnDismiss>,
 }
 
 impl NavigationDrawer {
@@ -164,7 +247,7 @@ impl NavigationDrawer {
             id: id.into(),
             label: label.into(),
             entries: Vec::new(),
-            modal: false,
+            on_dismiss: None,
         }
     }
 
@@ -193,13 +276,15 @@ impl NavigationDrawer {
         state: &OverlayState,
         on_dismiss: impl Fn(&DismissEvent, &mut Window, &mut App) + 'static,
     ) -> Overlay {
-        self.modal = true;
+        let on_dismiss: OnDismiss = Rc::new(on_dismiss);
+        self.on_dismiss = Some(on_dismiss.clone());
         let label = self.label.clone();
-        Overlay::new(state, label, self, Rc::new(on_dismiss)).placement(Placement::Start)
+        Overlay::new(state, label, self, on_dismiss).placement(Placement::Start)
     }
 }
 
 impl RenderOnce for NavigationDrawer {
+    #[expect(clippy::arithmetic_side_effects, reason = "lengths in floats")]
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
         let entries = self.entries.into_iter().map(|entry| match entry {
@@ -234,9 +319,14 @@ impl RenderOnce for NavigationDrawer {
             .overflow_y_scroll()
             .p(px(PADDING))
             .children(entries);
-        if self.modal {
+        if let Some(on_dismiss) = self.on_dismiss {
+            let swipe = window.use_keyed_state("drawer-swipe", cx, |_, _| Swipe::default());
+            let offset = swipe.read(cx).offset;
             // The overlay has the role and the name.
             drawer
+                .relative()
+                .left(-offset)
+                .child(follow(swipe, on_dismiss))
                 .flex_1()
                 .rounded_r(px(RADIUS))
                 .bg(colors.surface_container_low)
