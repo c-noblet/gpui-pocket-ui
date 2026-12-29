@@ -1,208 +1,162 @@
 // Modified by gpui-pocket-ui (c-noblet/gpui-pocket-ui).
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
-//! Material Design 3 full-screen dialog.
+//! The Material 3 full screen dialog: a task of its own, with a cross, a title, one action
+//! and what the app puts under them.
+//!
+//! ```rust,ignore
+//! OverlayHost::new(page).overlay(
+//!     FullScreenDialog::new(&self.event, "New event", "Close", cx.listener(Self::keep))
+//!         .action("Save", cx.listener(Self::save))
+//!         .child(self.name.clone()),
+//! )
+//! ```
+//!
+//! <https://m3.material.io/components/dialogs/specs>
+//!
+//! androidx.compose.material3 has no full screen dialog. The top bar takes the numbers of
+//! its small app bar (Apache-2.0), [`AppBarSmallTokens`].
+//!
+//! [`AppBarSmallTokens`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/AppBarSmallTokens.kt
 
-use gpui::{AnyElement, MouseButton, MouseDownEvent, Stateful, Window, div, prelude::*, px};
+use std::rc::Rc;
 
-use super::theme::{MaterialTheme, ShapeScale, color};
+use gpui::{
+    AnyElement, App, ClickEvent, DismissEvent, SharedString, Window, div, prelude::*, px, rems,
+};
 
-type ClickHandler = Box<dyn Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static>;
+use crate::icon::{self, Icon};
+use crate::material::button::{Button, Variant};
+use crate::overlay::{OnDismiss, Overlay, OverlayState, Placement};
+use crate::pressable::OnClick;
+use crate::theme::Theme;
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Full-Screen Dialog
-// ═══════════════════════════════════════════════════════════════════════════════
+/// The smallest height of the top bar.
+const BAR: f32 = 64.0;
+/// Room at the ends of the top bar.
+const BAR_PADDING: f32 = 4.0;
+/// Padding of what is under the bar.
+const PADDING: f32 = 24.0;
+/// Title size and line, in rems so that they follow the text size.
+const TITLE_SIZE: f32 = 1.375;
+const TITLE_LINE: f32 = 1.75;
 
-/// A Material Design 3 **full-screen dialog**.
-///
-/// Full-screen dialogs fill the entire screen, containing a top app bar
-/// with close and save actions, and a scrollable body. They are used for
-/// complex forms or content creation tasks on mobile.
-///
-/// # MD3 Specification
-///
-/// - Container: surface, full viewport
-/// - Top app bar: close icon (leading), title (center), save action (trailing)
-/// - Body: scrollable content area
-///
-/// # Example
-///
-/// ```rust,ignore
-/// FullScreenDialog::new(theme)
-///     .title("New Event")
-///     .close_button(cx.listener(|this, _, _, cx| { ... }))
-///     .save_button("Save", cx.listener(|this, _, _, cx| { ... }))
-///     .child(my_form)
-/// ```
-pub struct FullScreenDialog {
-    theme: MaterialTheme,
-    title: Option<String>,
-    close_handler: Option<ClickHandler>,
-    save_label: Option<String>,
-    save_handler: Option<ClickHandler>,
+/// A dialog over the whole window. Give it to an `OverlayHost`.
+pub struct FullScreenDialog<'a> {
+    state: &'a OverlayState,
+    content: Content,
+}
+
+#[derive(IntoElement)]
+struct Content {
+    title: SharedString,
+    close: SharedString,
+    on_dismiss: OnDismiss,
+    action: Option<(SharedString, OnClick)>,
     children: Vec<AnyElement>,
-    id: Option<gpui::ElementId>,
 }
 
-impl FullScreenDialog {
-    /// Create a new full-screen dialog builder.
-    pub fn new(theme: MaterialTheme) -> Self {
+impl<'a> FullScreenDialog<'a> {
+    /// `close` is what a screen reader says for the cross. `on_dismiss` runs for the
+    /// cross, Back and escape; it closes `state`, or asks first.
+    pub fn new(
+        state: &'a OverlayState,
+        title: impl Into<SharedString>,
+        close: impl Into<SharedString>,
+        on_dismiss: impl Fn(&DismissEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
         Self {
-            theme,
-            title: None,
-            close_handler: None,
-            save_label: None,
-            save_handler: None,
-            children: Vec::new(),
-            id: None,
+            state,
+            content: Content {
+                title: title.into(),
+                close: close.into(),
+                on_dismiss: Rc::new(on_dismiss),
+                action: None,
+                children: Vec::new(),
+            },
         }
     }
 
-    /// Set the dialog title shown in the top app bar.
-    pub fn title(mut self, title: impl Into<String>) -> Self {
-        self.title = Some(title.into());
-        self
-    }
-
-    /// Set the close button handler (typically navigates back or dismisses).
-    pub fn close_button(
+    /// The action at the end of the top bar.
+    pub fn action(
         mut self,
-        handler: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
+        label: impl Into<SharedString>,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.close_handler = Some(Box::new(handler));
+        self.content.action = Some((label.into(), Rc::new(on_click)));
         self
     }
 
-    /// Set the save/confirm action button in the top app bar.
-    pub fn save_button(
-        mut self,
-        label: impl Into<String>,
-        handler: impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        self.save_label = Some(label.into());
-        self.save_handler = Some(Box::new(handler));
-        self
-    }
-
-    /// Add a child element to the dialog body.
+    /// Add something under the top bar. It scrolls.
     pub fn child(mut self, child: impl IntoElement) -> Self {
-        self.children.push(child.into_any_element());
-        self
-    }
-
-    /// Add multiple children to the dialog body.
-    pub fn children(mut self, children: impl IntoIterator<Item = impl IntoElement>) -> Self {
-        for child in children {
-            self.children.push(child.into_any_element());
-        }
-        self
-    }
-
-    /// Set a custom element ID.
-    pub fn id(mut self, id: impl Into<gpui::ElementId>) -> Self {
-        self.id = Some(id.into());
+        self.content.children.push(child.into_any_element());
         self
     }
 }
 
-impl IntoElement for FullScreenDialog {
-    type Element = <Stateful<gpui::Div> as IntoElement>::Element;
+impl From<FullScreenDialog<'_>> for Overlay {
+    fn from(dialog: FullScreenDialog<'_>) -> Self {
+        let title = dialog.content.title.clone();
+        let on_dismiss = dialog.content.on_dismiss.clone();
+        Overlay::new(dialog.state, title, dialog.content, on_dismiss)
+            .placement(Placement::Full)
+            .scrim_dismisses(false)
+            .backdrop(|colors| colors.surface)
+    }
+}
 
-    #[expect(clippy::too_many_lines, reason = "baseline")]
-    fn into_element(self) -> Self::Element {
-        let t = self.theme;
+impl RenderOnce for Content {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let on_dismiss = self.on_dismiss;
+        let close = Button::icon("full-dialog-close", Icon::new(icon::CLOSE, self.close))
+            .on_click(move |_, over, app| on_dismiss(&DismissEvent, over, app));
+        let action = self.action.map(|(label, on_click)| {
+            let mut button = Button::new("full-dialog-action", label).variant(Variant::Text);
+            button.set_on_click(on_click);
+            button
+        });
 
-        let surface = color(t.surface);
-        let on_surface = color(t.on_surface);
-        let primary_color = color(t.primary);
-        let surface_container = color(t.surface_container);
-
-        let elem_id = self
-            .id
-            .unwrap_or_else(|| gpui::ElementId::Name("fullscreen-dialog".into()));
-
-        // ── Top app bar ──────────────────────────────────────────────────
-
-        let mut top_bar = div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .w_full()
-            .h(px(56.0))
-            .px(px(16.0))
-            .bg(surface_container);
-
-        // Close button (leading)
-        if let Some(close_handler) = self.close_handler {
-            top_bar = top_bar.child(
-                div()
-                    .id("fs-dialog-close")
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .w(px(40.0))
-                    .h(px(40.0))
-                    .rounded(px(20.0))
-                    .cursor_pointer()
-                    .text_lg()
-                    .text_color(on_surface)
-                    .child("✕")
-                    .on_mouse_down(MouseButton::Left, close_handler),
-            );
-        }
-
-        // Title (center)
-        top_bar = top_bar.child(
-            div()
-                .flex_1()
-                .text_lg()
-                .text_color(on_surface)
-                .pl(px(16.0))
-                .child(self.title.unwrap_or_default()),
-        );
-
-        // Save action (trailing)
-        if let Some(save_handler) = self.save_handler {
-            let label = self.save_label.unwrap_or_else(|| "Save".into());
-            top_bar = top_bar.child(
-                div()
-                    .id("fs-dialog-save")
-                    .px(px(24.0))
-                    .py(px(10.0))
-                    .rounded(px(ShapeScale::FULL))
-                    .bg(primary_color)
-                    .text_color(color(t.on_primary))
-                    .text_sm()
-                    .cursor_pointer()
-                    .child(label)
-                    .on_mouse_down(MouseButton::Left, save_handler),
-            );
-        }
-
-        // ── Body ─────────────────────────────────────────────────────────
-
-        let mut body = div()
-            .id("fs-dialog-body")
+        div()
             .flex()
             .flex_col()
             .flex_1()
-            .overflow_y_scroll()
-            .p(px(24.0));
-
-        for child in self.children {
-            body = body.child(child);
-        }
-
-        // ── Container ────────────────────────────────────────────────────
-
-        div()
-            .id(elem_id)
-            .size_full()
-            .flex()
-            .flex_col()
-            .bg(surface)
-            .child(top_bar)
-            .child(body)
-            .into_element()
+            .min_h_0()
+            .bg(colors.surface)
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .min_h(px(BAR))
+                    .px(px(BAR_PADDING))
+                    .child(close)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .px(px(BAR_PADDING))
+                            .text_size(rems(TITLE_SIZE))
+                            .line_height(rems(TITLE_LINE))
+                            .text_color(colors.on_surface)
+                            .child(self.title),
+                    )
+                    .children(action.map(|button| div().flex_none().max_w_1_2().child(button))),
+            )
+            .child(
+                div()
+                    .id("full-dialog-body")
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .p(px(PADDING))
+                    .text_color(colors.on_surface)
+                    .children(self.children),
+            )
     }
 }
+
+#[cfg(test)]
+mod tests;

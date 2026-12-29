@@ -1,7 +1,7 @@
 //! Dialogs and bottom sheet.
 
-use gpui::{Context, Div, div, prelude::*, px};
-use gpui_pocket_ui::material::{Button, FullScreenDialog, MaterialTheme, bottom_sheet};
+use gpui::{Context, Div, div, prelude::*};
+use gpui_pocket_ui::material::{Button, MaterialTheme, bottom_sheet};
 
 use super::{Router, overlays};
 use crate::common::{column, section_label};
@@ -29,14 +29,9 @@ pub fn render(router: &Router, theme: MaterialTheme, cx: &mut Context<Router>) -
         )
         .child(router.overlays.chosen)
         .child(section_label("Full screen dialog", theme))
-        .child(
-            div().h(px(240.0)).child(
-                FullScreenDialog::new(theme)
-                    .title("New event")
-                    .close_button(|_, _, _| {})
-                    .save_button("Save", |_, _, _| {}),
-            ),
-        )
+        .child(div().flex().child(
+            Button::new("open-event", "New event").on_click(overlays::opens(cx, |s| &mut s.event)),
+        ))
         .child(section_label("Bottom sheet", theme))
         .child(bottom_sheet(router.dark_mode))
 }

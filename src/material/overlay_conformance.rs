@@ -28,6 +28,10 @@ impl Rules {
     pub(crate) fn anchored(role: &'static str) -> Self {
         Self { role, scrim: true }
     }
+
+    pub(crate) fn full(role: &'static str) -> Self {
+        Self { role, scrim: false }
+    }
 }
 
 struct Page {

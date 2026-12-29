@@ -1,7 +1,9 @@
 //! What the pages open over the window: it has to sit at the root, in the `OverlayHost`.
 
-use gpui::{App, Context, Window};
-use gpui_pocket_ui::material::{DialogOption, Menu, MenuAnchor, MenuItem, SimpleDialog};
+use gpui::{App, Context, Window, prelude::*};
+use gpui_pocket_ui::material::{
+    DialogOption, FullScreenDialog, Menu, MenuAnchor, MenuItem, SimpleDialog,
+};
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 
 use super::Router;
@@ -12,6 +14,7 @@ pub(crate) struct State {
     pub(crate) menu_anchor: MenuAnchor,
     wrap_lines: bool,
     pub(crate) account: OverlayState,
+    pub(crate) event: OverlayState,
     pub(crate) chosen: &'static str,
 }
 
@@ -22,6 +25,7 @@ impl State {
             menu_anchor: MenuAnchor::new(),
             wrap_lines: false,
             account: OverlayState::new(cx),
+            event: OverlayState::new(cx),
             chosen: "Nothing chosen yet",
         }
     }
@@ -102,7 +106,16 @@ fn account<'a>(state: &'a State, cx: &mut Context<Router>) -> SimpleDialog<'a> {
         )
 }
 
+fn event<'a>(state: &'a State, cx: &mut Context<Router>) -> FullScreenDialog<'a> {
+    let pick: Pick = |s| &mut s.event;
+    FullScreenDialog::new(&state.event, "New event", "Close", closes(cx, pick, None))
+        .action("Save", closes(cx, pick, Some("Event saved")))
+        .child(gpui::div().child("What the event needs goes here. ".repeat(40)))
+}
+
 /// Add every overlay of the gallery to `host`.
 pub(crate) fn host(host: OverlayHost, state: &State, cx: &mut Context<Router>) -> OverlayHost {
-    host.overlay(menu(state, cx)).overlay(account(state, cx))
+    host.overlay(menu(state, cx))
+        .overlay(account(state, cx))
+        .overlay(event(state, cx))
 }
