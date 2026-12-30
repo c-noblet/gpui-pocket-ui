@@ -207,6 +207,7 @@ impl RenderOnce for DrawerItem {
             text: TEXT,
             label,
             icons: label,
+            trailing: label,
             fill,
             ring: colors.primary,
         };

@@ -13,7 +13,7 @@ use crate::a11y::{Flag, flag};
 use crate::icon::glyph;
 use crate::material::button::Button;
 use crate::pressable::TARGET;
-use crate::theme::{Colors, Theme};
+use crate::theme::{Colors, Roles, Theme};
 
 /// Room beside the text (`TextFieldPadding`).
 const PADDING: f32 = 16.0;
@@ -51,14 +51,14 @@ struct Paint {
 }
 
 impl Paint {
-    fn new(variant: Variant, focused: bool, error: bool, c: &Colors) -> Self {
+    fn new(variant: Variant, focused: bool, error: bool, roles: Roles, c: &Colors) -> Self {
         let line = match variant {
             _ if error => c.error,
             Variant::Search if focused => c.secondary,
             Variant::Search => gpui::transparent_black(),
             _ if focused => c.primary,
-            Variant::Filled => c.on_surface_variant,
-            Variant::Outlined => c.outline,
+            Variant::Filled => (roles.field_line)(c),
+            Variant::Outlined => (roles.field_outline)(c),
         };
         let accent = if error { c.error } else { c.primary };
         Self {
@@ -78,7 +78,7 @@ impl Paint {
             icon: if variant == Variant::Search {
                 c.on_surface
             } else {
-                c.on_surface_variant
+                (roles.icon)(c)
             },
             ink: Ink {
                 text: c.on_surface,
@@ -348,7 +348,9 @@ impl Render for TextField {
         let colors = Theme::colors(window, cx);
         let focused = !self.disabled && self.focus.is_focused(window);
         self.sync_focus(focused);
-        let mut paint = Paint::new(self.variant, focused, self.error.is_some(), &colors);
+        let error = self.error.is_some();
+        let roles = Theme::roles(cx);
+        let mut paint = Paint::new(self.variant, focused, error, roles, &colors);
         if let Some(fill) = self.fill {
             paint.fill = Some(fill(&colors));
         }
@@ -371,5 +373,37 @@ impl Render for TextField {
             .child(self.touch_area(boxed, cx))
             .children(self.below(paint.supporting))
             .children(self.overlay(cx.entity()))
+    }
+}
+
+#[cfg(test)]
+mod paint_tests {
+    use super::*;
+
+    #[test]
+    fn a_leading_icon_takes_the_icon_role_but_not_in_a_search_bar() {
+        let c = Colors::light();
+        let roles = Roles {
+            icon: |colors| colors.tertiary,
+            ..Roles::default()
+        };
+        let icon = |variant| Paint::new(variant, false, false, roles, &c).icon;
+        assert_eq!(icon(Variant::Filled), c.tertiary);
+        assert_eq!(icon(Variant::Outlined), c.tertiary);
+        assert_eq!(icon(Variant::Search), c.on_surface);
+    }
+
+    #[test]
+    fn focus_and_error_keep_their_lines() {
+        let c = Colors::light();
+        let roles = Roles {
+            field_outline: |colors| colors.tertiary,
+            field_line: |colors| colors.tertiary,
+            ..Roles::default()
+        };
+        for variant in [Variant::Filled, Variant::Outlined] {
+            assert_eq!(Paint::new(variant, true, false, roles, &c).line, c.primary);
+            assert_eq!(Paint::new(variant, false, true, roles, &c).line, c.error);
+        }
     }
 }

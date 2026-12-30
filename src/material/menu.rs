@@ -129,7 +129,7 @@ impl MenuItem {
     }
 }
 
-fn look(colors: &Colors, disabled: bool) -> Look {
+fn look(colors: &Colors, icon: fn(&Colors) -> gpui::Hsla, disabled: bool) -> Look {
     let paint = |color: gpui::Hsla| {
         if disabled {
             colors.on_surface.opacity(DISABLED)
@@ -145,7 +145,8 @@ fn look(colors: &Colors, disabled: bool) -> Look {
         gap: ICON_GAP,
         text: TEXT,
         label: paint(colors.on_surface),
-        icons: paint(colors.on_surface_variant),
+        icons: paint(icon(colors)),
+        trailing: paint(colors.on_surface_variant),
         fill: None,
         ring: colors.primary,
     }
@@ -154,7 +155,7 @@ fn look(colors: &Colors, disabled: bool) -> Look {
 impl RenderOnce for MenuItem {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
-        let mut look = look(&colors, self.row.disabled);
+        let mut look = look(&colors, Theme::roles(cx).icon, self.row.disabled);
         if self.nested {
             look.start += NESTED;
         }

@@ -288,9 +288,21 @@ impl Button {
         paint
     }
 
+    /// [`Button::paint`], with the theme's role for the icon of a quiet icon button.
+    fn themed(&self, icon: fn(&Colors) -> Hsla, colors: &Colors) -> Paint {
+        let mut paint = self.paint(colors);
+        let quiet = matches!(self.variant, Variant::Text | Variant::Outlined);
+        let off = self.selected != Some(true) && !self.disabled && !self.destructive;
+        if self.icon_only && quiet && off {
+            paint.content = icon(colors);
+        }
+        paint
+    }
+
     /// What is drawn inside the target, with corners of `radius`.
-    fn drawn(&self, radius: f32, text: ButtonText, colors: &Colors) -> Div {
-        let paint = self.paint(colors);
+    fn drawn(&self, radius: f32, theme: &Theme, colors: &Colors) -> Div {
+        let paint = self.themed(theme.roles.icon, colors);
+        let text = theme.text.button.cleaned();
         let elevated = self.variant == Variant::Elevated && !self.disabled;
         let drawn = div()
             .relative()
@@ -330,7 +342,7 @@ impl RenderOnce for Button {
         } else {
             shapes.button
         };
-        let drawn = self.drawn(radius, Theme::text(cx).button, &colors);
+        let drawn = self.drawn(radius, &Theme::get(cx), &colors);
         let held = self.long_press.filter(|_| !self.disabled);
         let (on_click, hold) = match held {
             None => (self.on_click, None),
@@ -432,6 +444,27 @@ mod tests {
     use crate::icon::CLOSE;
     use crate::test_support::{Count, open, press, swipe, tap, touch_tap};
     use gpui::{Context, Modifiers, MouseButton, TestAppContext, TouchPhase};
+
+    #[test]
+    fn only_quiet_icon_buttons_take_the_icon_role() {
+        let c = Colors::light();
+        let role: fn(&Colors) -> Hsla = |colors| colors.tertiary;
+        let content = |button: Button| button.themed(role, &c).content;
+        let icon = || Button::icon("close", Icon::new(CLOSE, "Close"));
+        for variant in [Variant::Text, Variant::Outlined] {
+            assert_eq!(content(icon().variant(variant)), c.tertiary);
+            assert_eq!(content(icon().variant(variant).selected(false)), c.tertiary);
+        }
+        for button in [
+            icon().selected(true),
+            icon().disabled(true),
+            icon().destructive(),
+            icon().variant(Variant::Tonal),
+            Button::new("save", "Save").variant(Variant::Text),
+        ] {
+            assert_ne!(content(button), c.tertiary);
+        }
+    }
 
     struct Page {
         clicks: Count,

@@ -27,6 +27,8 @@ pub(crate) struct Look {
     pub(crate) text: (f32, f32),
     pub(crate) label: Hsla,
     pub(crate) icons: Hsla,
+    /// The text at the end.
+    pub(crate) trailing: Hsla,
     pub(crate) fill: Option<Hsla>,
     pub(crate) ring: Hsla,
 }
@@ -101,7 +103,7 @@ impl Row {
             .child(div().flex_1().min_w_0().child(self.label))
             .children(
                 self.trailing
-                    .map(|text| div().flex_none().text_color(look.icons).child(text)),
+                    .map(|text| div().flex_none().text_color(look.trailing).child(text)),
             )
             .children(self.badge.map(|(_, badge)| *badge))
             .children(self.end_icon.map(icon));

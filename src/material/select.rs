@@ -35,7 +35,7 @@ use super::text_field::{HEIGHT, MIN_HEIGHT};
 use crate::icon::{ARROW_DROP_DOWN, glyph};
 use crate::overlay::OverlayState;
 use crate::pressable::{OnClick, pressable, state_layer};
-use crate::theme::{Colors, Theme};
+use crate::theme::{Colors, Roles, Theme};
 
 /// Room beside and above the choice.
 const PADDING: f32 = 16.0;
@@ -183,14 +183,15 @@ impl Select {
         })
     }
 
-    fn colors(&self, c: &Colors) -> (Hsla, Hsla, Hsla) {
+    /// The outline, the label and supporting line, and the choice.
+    fn colors(&self, roles: Roles, c: &Colors) -> (Hsla, Hsla, Hsla) {
         if self.disabled {
             let content = c.on_surface.opacity(DISABLED_CONTENT);
             (c.on_surface.opacity(DISABLED_OUTLINE), content, content)
         } else if self.error.is_some() {
             (c.error, c.error, c.on_surface)
         } else {
-            (c.outline, c.on_surface_variant, c.on_surface)
+            ((roles.field_outline)(c), c.on_surface_variant, c.on_surface)
         }
     }
 }
@@ -207,8 +208,19 @@ fn small(text: SharedString, color: Hsla) -> gpui::Div {
 
 impl Select {
     /// The box with the choice and the arrow.
-    fn boxed(&self, chosen: Option<SharedString>, colors: &Colors, radius: f32) -> gpui::Div {
-        let (outline, quiet, ink) = self.colors(colors);
+    fn boxed(
+        &self,
+        chosen: Option<SharedString>,
+        roles: Roles,
+        colors: &Colors,
+        radius: f32,
+    ) -> gpui::Div {
+        let (outline, quiet, ink) = self.colors(roles, colors);
+        let arrow = if self.disabled || self.error.is_some() {
+            quiet
+        } else {
+            (roles.icon)(colors)
+        };
         let selector = format!("{}-box", self.id);
         div()
             .debug_selector(move || selector)
@@ -237,17 +249,18 @@ impl Select {
                     .text_color(ink)
                     .children(chosen),
             )
-            .child(glyph(ARROW_DROP_DOWN.into(), quiet, None))
+            .child(glyph(ARROW_DROP_DOWN.into(), arrow, None))
     }
 }
 
 impl RenderOnce for Select {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
-        let quiet = self.colors(&colors).1;
+        let roles = Theme::roles(cx);
+        let quiet = self.colors(roles, &colors).1;
         let radius = Theme::shapes(cx).field;
         let chosen = self.selected.and_then(|i| self.options.get(i)).cloned();
-        let boxed = self.boxed(chosen.clone(), &colors, radius);
+        let boxed = self.boxed(chosen.clone(), roles, &colors, radius);
         let name = match &self.error {
             Some(error) => format!("{}, {error}", self.label).into(),
             None => self.label.clone(),

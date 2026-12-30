@@ -114,6 +114,8 @@ pub mod menu;
 #[cfg(test)]
 mod overlay_conformance;
 pub mod progress_indicator;
+#[cfg(test)]
+mod role_tests;
 mod row;
 pub mod search_view;
 #[cfg(test)]

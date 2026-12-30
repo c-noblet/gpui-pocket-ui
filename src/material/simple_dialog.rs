@@ -117,6 +117,7 @@ impl RenderOnce for DialogOption {
             text: TEXT,
             label,
             icons,
+            trailing: icons,
             fill: None,
             ring: colors.primary,
         };

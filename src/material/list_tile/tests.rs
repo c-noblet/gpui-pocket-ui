@@ -62,3 +62,12 @@ fn a_still_tile_is_one_list_item_with_all_its_texts(cx: &mut TestAppContext) {
     assert_eq!(three["selected"], true);
     assert!(!three["on_action"].to_string().contains("Click"));
 }
+
+#[test]
+fn only_a_resting_tile_takes_the_icon_role() {
+    let c = Colors::light();
+    let role: fn(&Colors) -> gpui::Hsla = |colors| colors.tertiary;
+    assert_eq!(icons(false, false, role, &c), c.tertiary);
+    assert_eq!(icons(true, false, role, &c), c.on_secondary_container);
+    assert_ne!(icons(false, true, role, &c), c.tertiary);
+}

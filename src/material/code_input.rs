@@ -25,7 +25,7 @@ use gpui::{
 };
 
 use super::text_field::{KeyboardType, TextField, TextFieldEvent, Variant};
-use crate::theme::{Colors, Theme};
+use crate::theme::{Colors, Roles, Theme};
 
 /// Size of a box, at least.
 const WIDTH: f32 = 48.0;
@@ -146,7 +146,7 @@ impl CodeInput {
         cx.notify();
     }
 
-    fn boxes(&self, focused: bool, radius: f32, colors: &Colors) -> Div {
+    fn boxes(&self, focused: bool, radius: f32, roles: Roles, colors: &Colors) -> Div {
         let next = self.code.len().min(self.length.saturating_sub(1));
         let digits = self.code.chars().map(Some).chain(std::iter::repeat(None));
         div()
@@ -158,7 +158,7 @@ impl CodeInput {
                 } else if focused && index == next {
                     colors.primary
                 } else {
-                    colors.outline
+                    (roles.field_outline)(colors)
                 };
                 let drawn = div()
                     .flex()
@@ -215,7 +215,7 @@ impl Render for CodeInput {
                     .flex_col()
                     .gap(px(OUTSIDE_GAP))
                     .child(small(self.label.clone()))
-                    .child(self.boxes(focused, Theme::shapes(cx).field, &colors))
+                    .child(self.boxes(focused, Theme::shapes(cx).field, Theme::roles(cx), &colors))
                     // Over the boxes, so that a touch on them reaches it.
                     .child(
                         div()

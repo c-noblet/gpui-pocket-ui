@@ -124,3 +124,13 @@ fn a_choice_is_spoken_as_one_of_several(cx: &mut TestAppContext) {
     assert_eq!(small["role"], "MenuItemRadio");
     assert_eq!(small["toggled"], "True", "{small}");
 }
+
+#[test]
+fn the_icons_of_an_item_take_the_icon_role_and_the_trailing_text_does_not() {
+    let c = Colors::light();
+    let role: fn(&Colors) -> gpui::Hsla = |colors| colors.tertiary;
+    let resting = look(&c, role, false);
+    assert_eq!(resting.icons, c.tertiary);
+    assert_eq!(resting.trailing, c.on_surface_variant);
+    assert_ne!(look(&c, role, true).icons, c.tertiary);
+}

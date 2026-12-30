@@ -88,6 +88,7 @@ fn a_row_is_a_pressable(cx: &mut TestAppContext) {
         |id| id,
         |id, label, disabled, clicks| {
             let look = Look {
+                trailing: gpui::black(),
                 radius: 0.0,
                 height: ITEM,
                 start: ITEM_PADDING,

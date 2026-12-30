@@ -210,6 +210,15 @@ fn content(selected: bool, disabled: bool, colors: &Colors) -> (Hsla, Hsla) {
     }
 }
 
+/// The colour of the icons: `role` at rest, else that of the texts around the headline.
+fn icons(selected: bool, disabled: bool, role: fn(&Colors) -> Hsla, colors: &Colors) -> Hsla {
+    if selected || disabled {
+        content(selected, disabled, colors).1
+    } else {
+        role(colors)
+    }
+}
+
 fn text(size: (f32, f32), color: Hsla, text: SharedString) -> Div {
     div()
         .text_size(rems(size.0))
@@ -220,10 +229,11 @@ fn text(size: (f32, f32), color: Hsla, text: SharedString) -> Div {
 
 impl ListTile {
     /// The row, `inset` smaller on every side than the tile.
-    fn draw(self, inset: f32, colors: &Colors) -> Div {
+    fn draw(self, inset: f32, icon: fn(&Colors) -> Hsla, colors: &Colors) -> Div {
         let lines = self.lines();
         let selected = self.selected == Some(true);
         let (main, other) = content(selected, self.disabled, colors);
+        let icons = icons(selected, self.disabled, icon, colors);
         let fill = if selected {
             colors.secondary_container
         } else {
@@ -255,14 +265,14 @@ impl ListTile {
             .py(px(padding - inset))
             .rounded(px(radius(selected)))
             .bg(fill)
-            .children(self.leading_icon.map(|path| glyph(path, other, None)))
+            .children(self.leading_icon.map(|path| glyph(path, icons, None)))
             .children(self.leading.map(|element| div().flex_none().child(element)))
             .child(middle)
             .children(
                 self.trailing_text
                     .map(|t| text(SMALL, other, t).flex_none()),
             )
-            .children(self.trailing_icon.map(|path| glyph(path, other, None)))
+            .children(self.trailing_icon.map(|path| glyph(path, icons, None)))
             .children(
                 self.trailing
                     .map(|element| div().flex_none().child(element)),
@@ -277,6 +287,7 @@ fn radius(selected: bool) -> f32 {
 impl RenderOnce for ListTile {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
+        let icon = Theme::roles(cx).icon;
         let spoken = self.spoken();
         let id = self.id.clone();
         let (selected, disabled) = (self.selected, self.disabled);
@@ -293,7 +304,7 @@ impl RenderOnce for ListTile {
                 .flex()
                 .flex_none()
                 .w_full()
-                .child(self.draw(0.0, &colors));
+                .child(self.draw(0.0, icon, &colors));
             return if disabled {
                 flag(item, Flag::Disabled).into_any_element()
             } else {
@@ -302,7 +313,7 @@ impl RenderOnce for ListTile {
         };
 
         let (main, _) = content(selected == Some(true), disabled, &colors);
-        let drawn = self.draw(INSET, &colors).when(!disabled, |row| {
+        let drawn = self.draw(INSET, icon, &colors).when(!disabled, |row| {
             row.child(state_layer(main).rounded(px(radius)))
         });
         pressable(

@@ -127,6 +127,22 @@ the rows. It helps where the menu and what is under it have the same colour.
 theme.borders.menu = Some(|colors| colors.outline_variant);
 ```
 
+`Theme::roles` names the roles of `field_outline` (a resting outlined `TextField`,
+`Select` and `CodeInput`; `outline`), `field_line` (the line of a resting filled field; `on
+surface variant`) and `icon` (`on surface variant`). The icon role is that of text and
+outlined icon buttons (so those of a top app bar, of a field's trailing button and of a
+`NumberStepper`), of the leading icon of a text field, of the arrow of a `Select`, and of
+the icons of list tiles, expansion tiles and menu items. Focus, error, disabled, selected
+and destructive colours do not change, and neither do the icons of the search bar,
+navigation bar, rail and drawer, tabs, chips, simple dialog and search view. The defaults
+reach 3:1 against the baseline surfaces; an app that names others keeps that contrast
+itself, light and dark.
+
+```rust,ignore
+theme.roles.field_outline = |colors| colors.on_surface_variant;
+theme.roles.icon = |colors| colors.primary;
+```
+
 End a literal of `Theme`, and of the structs inside it, with `..Default::default()`: a later
 version may add a field.
 

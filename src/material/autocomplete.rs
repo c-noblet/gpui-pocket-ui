@@ -112,6 +112,7 @@ impl Autocomplete {
             text: TEXT,
             label: colors.on_surface,
             icons: colors.on_surface_variant,
+            trailing: colors.on_surface_variant,
             fill: None,
             ring: colors.primary,
         };

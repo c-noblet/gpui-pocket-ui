@@ -42,7 +42,9 @@ use gpui_pocket_ui::material::{
     Button, Dialog, Markdown, ScrollPage, SnackbarHost, TopAppBar, TopAppBarVariant, Variant,
 };
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
-use gpui_pocket_ui::theme::{Appearance, Borders, ButtonText, Colors, DialogTitle, Shapes, Theme};
+use gpui_pocket_ui::theme::{
+    Appearance, Borders, ButtonText, Colors, DialogTitle, Roles, Shapes, Theme,
+};
 
 actions!(
     gallery,
@@ -291,6 +293,27 @@ fn white_surfaces() -> Colors {
 /// One button of the index that changes the theme: its id, its label and the change.
 type Setting = (&'static str, &'static str, fn(&mut Theme));
 
+/// The setting for the roles of outlines and icons.
+fn role_setting(cx: &App) -> Setting {
+    let label = if Theme::roles(cx) == Roles::default() {
+        "Coloured outlines and icons"
+    } else {
+        "Material outlines and icons"
+    };
+    let toggle: fn(&mut Theme) = |theme| {
+        theme.roles = if theme.roles == Roles::default() {
+            Roles {
+                field_outline: |colors| colors.primary,
+                field_line: |colors| colors.primary,
+                icon: |colors| colors.primary,
+            }
+        } else {
+            Roles::default()
+        };
+    };
+    ("roles", label, toggle)
+}
+
 /// The settings for the menus and dialogs.
 fn surface_settings(cx: &App) -> [Setting; 2] {
     let borders = if Theme::get(cx).borders == Borders::default() {
@@ -462,6 +485,7 @@ impl Router {
         settings
             .into_iter()
             .chain(surface_settings(cx))
+            .chain([role_setting(cx)])
             .map(|(id, label, change)| {
                 Button::new(id, label)
                     .variant(Variant::Tonal)

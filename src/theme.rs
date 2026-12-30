@@ -297,6 +297,18 @@ const BUTTON_PADDING_Y: f32 = 8.0;
 const REM: f32 = 16.0;
 
 impl ButtonText {
+    /// Without the values no text can have.
+    pub(crate) fn cleaned(self) -> Self {
+        // `max` also turns NaN into 0.
+        let clean = |length: f32| length.max(0.0);
+        Self {
+            size: clean(self.size),
+            line: clean(self.line),
+            icon: clean(self.icon),
+            ..self
+        }
+    }
+
     pub(crate) fn size(&self) -> f32 {
         self.size / REM
     }
@@ -376,14 +388,9 @@ impl Texts {
     fn cleaned(self) -> Self {
         // `max` also turns NaN into 0.
         let clean = |length: f32| length.max(0.0);
-        let (button, title) = (self.button, self.dialog_title);
+        let title = self.dialog_title;
         Self {
-            button: ButtonText {
-                size: clean(button.size),
-                line: clean(button.line),
-                icon: clean(button.icon),
-                ..button
-            },
+            button: self.button.cleaned(),
             dialog_title: DialogTitle {
                 size: clean(title.size),
                 line: clean(title.line),
@@ -423,6 +430,44 @@ fn same_role(a: Option<fn(&Colors) -> Hsla>, b: Option<fn(&Colors) -> Hsla>) -> 
     }
 }
 
+/// The colour roles of the outlines of fields and of the icons.
+///
+/// The default roles reach 3:1 against every surface of the baseline schemes. An app that
+/// names others answers for that contrast, in both schemes.
+///
+/// Name the fields you set and end a literal with `..Default::default()`: more may come.
+#[derive(Debug, Clone, Copy)]
+pub struct Roles {
+    /// The outline of an outlined [`TextField`](crate::material::TextField) at rest, of a
+    /// [`Select`](crate::material::Select) and of a
+    /// [`CodeInput`](crate::material::CodeInput); `outline` by default.
+    pub field_outline: fn(&Colors) -> Hsla,
+    /// The line under a filled text field at rest; `on surface variant` by default.
+    pub field_line: fn(&Colors) -> Hsla,
+    /// The icons of text and outlined icon buttons (those of a top app bar are such), the
+    /// leading icon of a text field, the arrow of a select, the icons of a list tile and of
+    /// a menu item; `on surface variant` by default.
+    pub icon: fn(&Colors) -> Hsla,
+}
+
+impl Default for Roles {
+    fn default() -> Self {
+        Self {
+            field_outline: |colors| colors.outline,
+            field_line: |colors| colors.on_surface_variant,
+            icon: |colors| colors.on_surface_variant,
+        }
+    }
+}
+
+impl PartialEq for Roles {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::fn_addr_eq(self.field_outline, other.field_outline)
+            && std::ptr::fn_addr_eq(self.field_line, other.field_line)
+            && std::ptr::fn_addr_eq(self.icon, other.icon)
+    }
+}
+
 /// Which of the two schemes is shown.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Appearance {
@@ -435,7 +480,7 @@ pub enum Appearance {
     Dark,
 }
 
-/// The colours, shapes, borders and text styles of the app. Give it to [`crate::init`]; the default is the baseline.
+/// The colours, shapes, borders, roles and text styles of the app. Give it to [`crate::init`]; the default is the baseline.
 ///
 /// Change it later with `cx.set_global`, then `cx.refresh_windows()`. End a literal of it,
 /// and of the structs inside, with `..Default::default()`, so that a new field does not
@@ -454,6 +499,8 @@ pub struct Theme {
     pub text: Texts,
     /// The borders of the menus and the dialogs.
     pub borders: Borders,
+    /// The roles of the field outlines and of the icons.
+    pub roles: Roles,
 }
 
 impl Global for Theme {}
@@ -467,6 +514,7 @@ impl Default for Theme {
             shapes: Shapes::default(),
             text: Texts::default(),
             borders: Borders::default(),
+            roles: Roles::default(),
         }
     }
 }
@@ -485,6 +533,11 @@ impl Theme {
     /// The text styles a Component draws with.
     pub fn text(cx: &App) -> Texts {
         Self::get(cx).text.cleaned()
+    }
+
+    /// The roles a Component draws outlines and icons with.
+    pub fn roles(cx: &App) -> Roles {
+        Self::get(cx).roles
     }
 
     /// Whether this window shows the dark scheme.
@@ -609,6 +662,18 @@ mod tests {
             for (i, (text, back)) in text_pairs(&colors).into_iter().enumerate() {
                 let ratio = contrast(text, back);
                 assert!(ratio >= 4.5, "text pair {i}: {ratio}");
+            }
+        }
+    }
+
+    #[test]
+    fn baseline_field_outlines_and_icons_reach_3_to_1() {
+        let roles = Roles::default();
+        for colors in [Colors::light(), Colors::dark()] {
+            for surface in surfaces(&colors) {
+                for role in [roles.field_outline, roles.field_line, roles.icon] {
+                    assert!(contrast(role(&colors), surface) >= 3.0);
+                }
             }
         }
     }
