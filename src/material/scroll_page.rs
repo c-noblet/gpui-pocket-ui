@@ -4,7 +4,9 @@
 //! when the keyboard comes up.
 //!
 //! It fills what its parent, a flex column, leaves. Keep that parent clear of the keyboard:
-//! pad it with `window.insets().ime.bottom`.
+//! pad it with `window.insets().ime.bottom`. Android gives that inset on every version,
+//! below Android 11 when the activity has `windowSoftInputMode="adjustResize"`; iOS gives
+//! none.
 //!
 //! ```rust,ignore
 //! ScrollPage::new("settings").child(name_field).child(email_field)

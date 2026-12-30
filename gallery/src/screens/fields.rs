@@ -80,7 +80,24 @@ fn plain(cx: &mut Context<Router>) -> Vec<Entity<TextField>> {
                     .ok();
             })
     });
-    vec![name, email, note, password, query]
+    vec![name, email, note, password, query, again(cx)]
+}
+
+/// Enter sends the text and leaves the keyboard up.
+fn again(cx: &mut Context<Router>) -> Entity<TextField> {
+    let again = cx.new(|cx| {
+        TextField::new("field-again", "Shopping item", cx)
+            .supporting("Enter adds it and keeps the keyboard")
+            .keep_keyboard_on_submit()
+    });
+    cx.subscribe(&again, |router, field, event, cx| {
+        if *event == TextFieldEvent::Submitted {
+            router.fields.submitted = Some(field.read(cx).text().to_owned().into());
+            cx.notify();
+        }
+    })
+    .detach();
+    again
 }
 
 /// Error, disabled and read only.

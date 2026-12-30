@@ -419,6 +419,35 @@ fn done_on_the_keyboard_submits_and_closes_it(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_field_that_keeps_its_keyboard_submits_and_stays(cx: &mut TestAppContext) {
+    let mut app = setup(cx);
+    app.form.update(app.cx, |form, cx| {
+        let subscribe = |form: &mut Form, _, event: &TextFieldEvent, _: &mut Context<Form>| {
+            form.submits += usize::from(*event == TextFieldEvent::Submitted);
+        };
+        form.fields[1] = cx.new(|cx| TextField::new("kept", NAME, cx).keep_keyboard_on_submit());
+        cx.subscribe(&form.fields[1], subscribe).detach();
+        cx.notify();
+    });
+    draw(app.cx);
+    let at = app.at(1, 0);
+    app.tap_at(at);
+    app.type_text("milk");
+    probe::set_up(true);
+
+    app.press("enter");
+    app.keyboard_call(1, |field, window, cx| {
+        field.replace_text_in_range(None, "\n", window, cx);
+    });
+
+    assert_eq!(app.form.read_with(app.cx, |form, _| form.submits), 2);
+    assert!(probe::up());
+    let field = app.field(1);
+    assert!(focused(app.cx, &field));
+    assert_eq!(app.text(1), "milk");
+}
+
+#[gpui::test]
 fn a_field_focused_without_a_tap_sets_its_own_keyboard(cx: &mut TestAppContext) {
     let mut app = setup(cx);
     let at = app.at(1, 0);

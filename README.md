@@ -178,6 +178,10 @@ The placeholder of a field of one line, of a secret and of the search bar stays 
 line and ends with "…" when it does not fit; a multi-line field wraps it. Screen readers
 get the whole of it. The supporting and error lines always wrap.
 
+Enter in a field of one line sends `TextFieldEvent::Submitted` and closes the keyboard.
+`keep_keyboard_on_submit()` keeps the keyboard and the focus, for a list filled one item
+after the other.
+
 A `TextField` and a `Select` take `fill(|colors| ..)` (a background role, for an outlined field
 on a grey page), `hide_label()` (the label still names them to screen readers) and
 `height(dp)` (56 by default, 40 at least, with a touch area of 48 dp). `CodeInput` takes

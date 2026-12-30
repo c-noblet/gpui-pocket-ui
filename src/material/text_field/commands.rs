@@ -126,7 +126,7 @@ impl TextField {
         self.editor.unmark();
         cx.emit(TextFieldEvent::Submitted);
         // As with Done in other Android apps, the keyboard goes once the text is sent.
-        if keyboard::visible(window) {
+        if !self.keeps_keyboard && keyboard::visible(window) {
             keyboard::hide(window);
         }
     }

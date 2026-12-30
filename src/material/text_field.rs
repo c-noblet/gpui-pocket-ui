@@ -30,6 +30,11 @@
 //! Next to a [`Button`](crate::material::Button) of the same height, centre the row
 //! (`items_center`): the button keeps 4 dp of target around what it draws.
 //!
+//! **Enter.** In a field of one line, Enter and the keyboard's action key send
+//! [`TextFieldEvent::Submitted`] and close the keyboard.
+//! [`TextField::keep_keyboard_on_submit`] leaves it up, with the focus, for a field that is
+//! filled again and again.
+//!
 //! **Words.** A double tap, a long press and ctrl+arrows go by words. Without the crate's
 //! `word-dictionaries` feature, a run of Japanese, Chinese, Thai, Khmer, Lao or Burmese is
 //! taken as one word.
@@ -171,6 +176,8 @@ pub struct TextField {
     height: f32,
     disabled: bool,
     read_only: bool,
+    /// Submitting leaves the keyboard up.
+    keeps_keyboard: bool,
     editor: Editor,
     focus: FocusHandle,
     frame: Frame,
@@ -226,6 +233,7 @@ impl TextField {
             height: HEIGHT,
             disabled: false,
             read_only: false,
+            keeps_keyboard: false,
             editor: Editor::new(true),
             focus: cx.focus_handle().tab_index(0).tab_stop(true),
             frame: Frame::default(),
@@ -354,6 +362,13 @@ impl TextField {
         if read_only {
             self.editor.place(0);
         }
+        self
+    }
+
+    /// Enter sends [`TextFieldEvent::Submitted`] and leaves the keyboard and the focus
+    /// where they are. A multiline field submits nothing, so it changes nothing there.
+    pub fn keep_keyboard_on_submit(mut self) -> Self {
+        self.keeps_keyboard = true;
         self
     }
 
