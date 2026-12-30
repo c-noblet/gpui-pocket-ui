@@ -7,7 +7,7 @@ use gpui::accesskit::{Action, Role};
 use gpui::{App, Div, ElementId, SharedString, Stateful, Window, div, prelude::*, px};
 
 /// Height of the node of a [`spoken_action`].
-const SPOKEN: f32 = 4.0;
+pub(crate) const SPOKEN: f32 = 4.0;
 
 /// A button that only a screen reader finds, for an action that is otherwise a gesture:
 /// Android's adapter passes no long press and no custom action to it.

@@ -21,6 +21,9 @@
 //! White rows in a white card: give the card and the list the same role,
 //! `surface_container_lowest`, with [`Card::fill`] and `SwipeRow::fill`.
 //!
+//! [`Card::padding`] and [`Card::gap`] change the room inside and between parts; with
+//! both at 0, rows fill the card and touch.
+//!
 //! <https://m3.material.io/components/cards/specs>
 //!
 //! The numbers come from the source of androidx.compose.material3 (Apache-2.0):
@@ -84,6 +87,8 @@ pub struct Card {
     disabled: bool,
     on_click: Option<OnClick>,
     fill: Option<fn(&Colors) -> Hsla>,
+    padding: f32,
+    gap: f32,
 }
 
 impl Card {
@@ -97,6 +102,8 @@ impl Card {
             disabled: false,
             on_click: None,
             fill: None,
+            padding: PADDING,
+            gap: GAP,
         }
     }
 
@@ -109,6 +116,18 @@ impl Card {
     /// The role it is filled with, instead of that of its variant.
     pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
         self.fill = Some(fill);
+        self
+    }
+
+    /// The padding inside, in dp; 16 by default. A negative value counts as 0.
+    pub fn padding(mut self, padding: f32) -> Self {
+        self.padding = padding.max(0.0);
+        self
+    }
+
+    /// The room between two parts, in dp; 8 by default. A negative value counts as 0.
+    pub fn gap(mut self, gap: f32) -> Self {
+        self.gap = gap.max(0.0);
         self
     }
 
@@ -154,8 +173,6 @@ fn surface(variant: CardVariant, radius: f32, colors: &Colors) -> Div {
         .flex_col()
         .w_full()
         .min_w_0()
-        .gap(px(GAP))
-        .p(px(PADDING))
         .rounded(px(radius))
         .text_color(colors.on_surface);
     match variant {
@@ -193,6 +210,8 @@ impl RenderOnce for Card {
         let radius = Theme::shapes(cx).card;
         let drawn = surface(self.variant, radius, &colors)
             .when_some(self.fill, |card, fill| card.bg(fill(&colors)))
+            .gap(px(self.gap))
+            .p(px(self.padding))
             .when(pressed && !self.disabled, |card| {
                 card.child(state_layer(colors.on_surface).rounded(px(radius)))
             })
@@ -235,6 +254,8 @@ impl RenderOnce for Card {
 
 #[cfg(test)]
 mod tests {
+    #![expect(clippy::arithmetic_side_effects, reason = "test positions")]
+
     use super::*;
     use crate::material::conformance;
     use crate::test_support::{open, tree};
@@ -292,6 +313,88 @@ mod tests {
                 .w(px(240.0))
                 .child(Card::new("card", "Trip").title(long).body(long))
         }
+    }
+
+    struct Flush(bool);
+
+    impl Render for Flush {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let part = |id: &'static str| {
+                div()
+                    .debug_selector(move || id.into())
+                    .min_h(px(48.0))
+                    .child(id)
+            };
+            let card = Card::new("card", "Rows")
+                .child(part("first"))
+                .child(part("second"))
+                .variant(CardVariant::Outlined)
+                .on_click(|_, _, _| {});
+            let card = if self.0 {
+                card.padding(0.0).gap(0.0)
+            } else {
+                card
+            };
+            div().w(px(240.0)).child(card)
+        }
+    }
+
+    /// The radius of each quad of the size of `at`.
+    fn corners(cx: &mut gpui::VisualTestContext, width: gpui::Pixels) -> Vec<f32> {
+        cx.update(|window, _| {
+            let scale = window.scale_factor();
+            let quads = window.painted_quads();
+            quads
+                .iter()
+                .filter(|quad| quad.bounds.size.width.as_f32() / scale == f32::from(width))
+                .map(|quad| quad.corner_radii.top_left.as_f32() / scale)
+                .collect()
+        })
+    }
+
+    #[gpui::test]
+    fn padding_and_gap_are_16_and_8_until_changed(cx: &mut TestAppContext) {
+        let (_, plain) = open(cx, |_, _| Flush(false));
+        let first = plain.debug_bounds("first").unwrap();
+        let second = plain.debug_bounds("second").unwrap();
+        assert_eq!(second.top() - first.bottom(), px(GAP));
+        // The card is inside the focus ring of the pressable.
+        let inset = first.left() - plain.debug_bounds("card").unwrap().left();
+
+        let (_, cx) = open(cx, |_, _| Flush(true));
+        let first_flush = cx.debug_bounds("first").unwrap();
+        let touching = cx.debug_bounds("second").unwrap();
+        assert_eq!(first.left() - first_flush.left(), px(PADDING));
+        assert_eq!(touching.top(), first_flush.bottom());
+        assert_eq!(
+            inset - px(PADDING),
+            first_flush.left() - cx.debug_bounds("card").unwrap().left()
+        );
+
+        cx.update(|window, _| {
+            window.set_rem_size(px(32.0));
+            window.refresh();
+        });
+        cx.run_until_parked();
+        let card = cx.debug_bounds("card").unwrap();
+        assert!(card.right() <= px(240.0) && card.size.height >= px(96.0));
+
+        // The outlined card keeps its corners.
+        let part = cx.debug_bounds("first").unwrap();
+        let edge = crate::test_support::bordered(cx, crate::theme::Colors::light().outline_variant);
+        assert!(!edge.is_empty());
+        assert!(
+            edge.iter().all(|quad| quad.left() <= part.left()),
+            "{edge:?}"
+        );
+        let corners = corners(cx, part.size.width + px(2.0 * OUTLINE));
+        let radius = crate::theme::Shapes::default().card;
+        // gpui also paints straight strips of a rounded quad.
+        assert!(corners.contains(&radius), "{corners:?}");
+        let odd = corners
+            .iter()
+            .find(|&&corner| corner != radius && corner != 0.0);
+        assert_eq!(odd, None, "{corners:?}");
     }
 
     #[gpui::test]

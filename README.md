@@ -152,6 +152,13 @@ Card::new("mail", "Mail").fill(white).child(
 );
 ```
 
+`Card` takes `padding(dp)` (16 by default) and `gap(dp)` between its parts (8 by default);
+with both at 0, rows fill the card and touch. `SwipeRow::hide_actions_button()` removes the
+button at the end of the row: a screen reader still finds each action, but the app has to
+offer it elsewhere to keyboard and touch users. `ReorderList::hide_move_buttons()` is for
+rows with their own up and down buttons: the handle only drags and takes the arrow keys,
+and screen readers do not find it.
+
 Put an `OverlayHost` at the root of the window for dialogs:
 `OverlayHost::new(page).overlay(Dialog::new(&self.dialog, "Title", cx.listener(Self::keep)))`.
 

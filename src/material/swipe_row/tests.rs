@@ -120,3 +120,67 @@ fn the_button_gives_the_same_actions_to_keyboard_and_reader(cx: &mut TestAppCont
     assert_eq!((archived.get(), deleted.get()), (1, 0));
     assert!(cx.debug_bounds("archive").is_none(), "closed again");
 }
+
+struct Bare {
+    deleted: Count,
+}
+
+impl Render for Bare {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let deleted = self.deleted.clone();
+        let content = ListTile::new("tile", "Lunch with a name that takes several lines");
+        let row = SwipeRow::new("mail", "Actions for Lunch", content)
+            .hide_actions_button()
+            .start_action(SwipeAction::new(
+                "archive",
+                "Archive",
+                icon::CHECK,
+                |_, _, _| {},
+            ))
+            .end_action(SwipeAction::new(
+                "delete",
+                "Delete",
+                icon::CLOSE,
+                move |_, _, _| deleted.add(),
+            ));
+        div().w(px(280.0)).child(row)
+    }
+}
+
+#[gpui::test]
+fn without_its_button_the_row_keeps_the_swipes_and_the_reader(cx: &mut TestAppContext) {
+    let deleted = Count::default();
+    let (_, cx) = open(cx, |_, _| Bare {
+        deleted: deleted.clone(),
+    });
+    for rem in [16.0, 32.0] {
+        cx.update(|window, _| {
+            window.set_rem_size(px(rem));
+            window.refresh();
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("mail-more").is_none());
+        let tile = cx.debug_bounds("tile").unwrap();
+        assert_eq!(tile.size.width, px(280.0), "the room of the button");
+        assert!(cx.debug_bounds("mail").unwrap().right() <= px(280.0));
+    }
+
+    let nodes = tree(cx);
+    for label in ["Actions for Lunch, Archive", "Actions for Lunch, Delete"] {
+        let node = conformance::node(&nodes, label);
+        assert_eq!(node["role"], "Button");
+        assert!(node["on_action"].to_string().contains("Click"), "{node}");
+    }
+    assert!(
+        nodes
+            .iter()
+            .all(|node| node["label"] != "Actions for Lunch")
+    );
+    press(cx, "tab");
+    press(cx, "enter");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("delete").is_none(), "no strip");
+
+    pan(cx, -120.0, 0.0);
+    assert_eq!(deleted.get(), 1);
+}

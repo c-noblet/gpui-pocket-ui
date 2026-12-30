@@ -118,3 +118,61 @@ fn the_keyboard_moves_a_row(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(cx.debug_bounds("Milk-up").is_some());
 }
+
+struct Own {
+    moved: Rc<RefCell<Vec<(usize, usize)>>>,
+}
+
+impl Render for Own {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let moved = self.moved.clone();
+        let item = |name: &'static str| {
+            let tile = ListTile::new(SharedString::from(format!("tile-{name}")), name);
+            ReorderItem::new(name, format!("Reorder {name}"), tile)
+        };
+        let list = ReorderList::new("list", "Groceries", "Move up", "Move down")
+            .hide_move_buttons()
+            .item(item("Milk"))
+            .item(item("Bread"))
+            .on_move(move |&step, _, _| moved.borrow_mut().push(step));
+        div().w(px(280.0)).child(list)
+    }
+}
+
+#[gpui::test]
+fn with_its_own_buttons_the_handle_only_drags_and_takes_arrows(cx: &mut TestAppContext) {
+    let moved = Rc::new(RefCell::new(Vec::new()));
+    let (_, cx) = open(cx, |_, _| Own {
+        moved: moved.clone(),
+    });
+    cx.update(|window, _| {
+        window.set_rem_size(px(32.0));
+        window.refresh();
+    });
+    cx.run_until_parked();
+    let handle = cx.debug_bounds("Milk-handle").unwrap();
+    assert!(handle.size.width >= px(48.0) && handle.size.height >= px(48.0));
+    assert!(handle.right() <= px(280.0), "{handle:?}");
+
+    crate::a11y::probe::take();
+    tree(cx);
+    let hidden = crate::a11y::probe::take();
+    let hidden = hidden.iter().filter(|node| node.hidden);
+    assert!(hidden.count() >= 2, "both handles");
+
+    touch_tap(cx, "Milk-handle");
+    press(cx, "tab");
+    press(cx, "enter");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("Milk-down").is_none());
+    assert!(moved.borrow().is_empty());
+
+    press(cx, "down");
+    cx.run_until_parked();
+    assert_eq!(*moved.borrow(), [(0, 1)]);
+
+    let row = cx.debug_bounds("Milk").unwrap().size.height;
+    drag(cx, handle.center(), point(px(0.0), row * 1.2));
+    cx.run_until_parked();
+    assert_eq!(*moved.borrow(), [(0, 1), (0, 1)]);
+}

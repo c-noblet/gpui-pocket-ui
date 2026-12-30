@@ -75,6 +75,36 @@ fn in_a_card(cx: &mut Context<Router>) -> Card {
     )
 }
 
+/// Rows whose actions and moves the page offers elsewhere.
+fn without_buttons(router: &Router, cx: &mut Context<Router>) -> Card {
+    let content = ListTile::new("swiped-bare", "Message without a button");
+    let row = SwipeRow::new("bare-row", "Actions for the bare message", content)
+        .end_action(action(cx, ("bare-delete", 0), "Delete", CLOSE).destructive())
+        .hide_actions_button()
+        .fill(white);
+    let list = ReorderList::new("bare-list", "Groceries to drag", "Move up", "Move down")
+        .hide_move_buttons()
+        .fill(white)
+        .on_move(cx.listener(|this, &(from, to): &(usize, usize), _, cx| {
+            let item = this.rows.order.remove(from);
+            this.rows.order.insert(to, item);
+            cx.notify();
+        }));
+    let list = router.rows.order.iter().fold(list, |list, &name| {
+        list.item(ReorderItem::new(
+            name,
+            format!("Drag {name}"),
+            ListTile::new(SharedString::from(format!("bare-{name}")), name),
+        ))
+    });
+    Card::new("flush-card", "Rows that fill a card")
+        .padding(0.0)
+        .gap(0.0)
+        .fill(white)
+        .child(row)
+        .child(list)
+}
+
 /// The page.
 pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
     let done = router
@@ -98,6 +128,10 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
         }))
         .child(section_label("In a card"))
         .child(in_a_card(cx))
+        .child(section_label(
+            "Without the buttons, in a card without padding",
+        ))
+        .child(without_buttons(router, cx))
         .child(section_label("Reorderable list"))
         .child(reorder(router, cx))
 }

@@ -17,6 +17,11 @@
 //! **Keyboard and screen reader.** The button at the end of the row shows the same actions
 //! under it, and hides them.
 //!
+//! [`SwipeRow::hide_actions_button`] takes that button away and gives its room to the
+//! content. A screen reader then finds each action as a button named after the row and
+//! the action, such as "Actions for Lunch, Delete". **A keyboard, and a finger that does
+//! not swipe, have no way to the actions any more: the app has to offer them elsewhere.**
+//!
 //! The threshold is `SwipeToDismissBoxDefaults.positionalThreshold` of
 //! [`SwipeToDismissBox.kt`] of androidx.compose.material3 (Apache-2.0).
 //!
@@ -31,6 +36,7 @@ use gpui::{
 
 use super::button::{Button, Variant};
 use super::pan::{self, Track};
+use crate::a11y::{SPOKEN, spoken_action};
 use crate::icon::{self, Icon, glyph};
 use crate::pressable::OnClick;
 use crate::theme::{Colors, Theme};
@@ -86,6 +92,7 @@ pub struct SwipeRow {
     start: Option<SwipeAction>,
     end: Option<SwipeAction>,
     fill: Option<fn(&Colors) -> Hsla>,
+    button: bool,
 }
 
 impl SwipeRow {
@@ -103,6 +110,7 @@ impl SwipeRow {
             start: None,
             end: None,
             fill: None,
+            button: true,
         }
     }
 
@@ -111,6 +119,13 @@ impl SwipeRow {
     /// transparent at rest and takes it while it is swiped.
     pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
         self.fill = Some(fill);
+        self
+    }
+
+    /// No button at the end of the row, for a row whose actions the app also offers
+    /// elsewhere to keyboard and touch users. A screen reader still finds each one.
+    pub fn hide_actions_button(mut self) -> Self {
+        self.button = false;
         self
     }
 
@@ -191,17 +206,24 @@ fn offset(distance: Pixels, start: bool, end: bool) -> Pixels {
     distance.max(low).min(high)
 }
 
-/// What the row shows, with the button that shows its actions.
-fn front(id: ElementId, label: SharedString, content: AnyElement, open: &Entity<bool>) -> Div {
-    let toggle = open.clone();
-    let more = Button::icon((id.clone(), "more"), Icon::new(icon::MORE, label)).on_click(
-        move |_, _, app| {
-            toggle.update(app, |shown, context| {
-                *shown = !*shown;
-                context.notify();
-            });
-        },
-    );
+/// What the row shows, with the button that shows its actions when `label` names one.
+fn front(
+    id: ElementId,
+    label: Option<SharedString>,
+    content: AnyElement,
+    open: &Entity<bool>,
+) -> Div {
+    let more = label.map(|label| {
+        let toggle = open.clone();
+        Button::icon((id.clone(), "more"), Icon::new(icon::MORE, label)).on_click(
+            move |_, _, app| {
+                toggle.update(app, |shown, context| {
+                    *shown = !*shown;
+                    context.notify();
+                });
+            },
+        )
+    });
     div()
         .debug_selector(move || format!("{id}-front"))
         .relative()
@@ -209,7 +231,24 @@ fn front(id: ElementId, label: SharedString, content: AnyElement, open: &Entity<
         .items_center()
         .w_full()
         .child(div().flex_1().min_w_0().child(content))
-        .child(more)
+        .children(more)
+}
+
+/// The nodes a screen reader runs the actions with when the row has no button: one over
+/// the other, so that a finger that explores finds both.
+fn spoken(label: &SharedString, actions: [Option<&SwipeAction>; 2]) -> Vec<Stateful<Div>> {
+    let actions = actions.into_iter().flatten().zip([0.0, SPOKEN]);
+    actions
+        .map(|(action, bottom)| {
+            let run = action.run.clone();
+            spoken_action(
+                (action.id.clone(), "spoken"),
+                format!("{label}, {}", action.label),
+                move |window, cx| run(&ClickEvent::default(), window, cx),
+            )
+            .bottom(px(bottom))
+        })
+        .collect()
 }
 
 /// Paints the row: always `surface`, or what [`SwipeRow::fill`] names while it moves.
@@ -258,7 +297,8 @@ impl RenderOnce for SwipeRow {
         };
         let under = under.map(|action| behind(action, distance, &colors));
 
-        let front = front(self.id.clone(), self.actions_label, self.content, &open).left(distance);
+        let label = self.button.then(|| self.actions_label.clone());
+        let front = front(self.id.clone(), label, self.content, &open).left(distance);
         let front = painted(front, self.fill, distance != px(0.0), &colors);
         let row = div()
             .id((self.id.clone(), "swipe"))
@@ -266,7 +306,11 @@ impl RenderOnce for SwipeRow {
             .w_full()
             .overflow_hidden()
             .children(under)
-            .child(front);
+            .child(front)
+            .when(!self.button, |row| {
+                let actions = [self.start.as_ref(), self.end.as_ref()];
+                row.children(spoken(&self.actions_label, actions))
+            });
         let runs = [&self.start, &self.end].map(|side| side.as_ref().map(|a| a.run.clone()));
         let row = swiped(row, track, runs);
 
@@ -279,7 +323,7 @@ impl RenderOnce for SwipeRow {
             .flex_none()
             .w_full()
             .child(row)
-            .when(shown, |element| {
+            .when(shown && self.button, |element| {
                 element.child(strip([self.start, self.end], &open))
             })
     }

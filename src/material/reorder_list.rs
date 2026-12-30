@@ -21,6 +21,10 @@
 //! buttons under the row, and hides them. The up and down arrows on a focused handle move
 //! the row too.
 //!
+//! [`ReorderList::hide_move_buttons`] is for an app whose rows hold their own up and down
+//! buttons. Pressing the handle then does nothing, so screen readers are not told of it;
+//! dragging it and the arrow keys on it still work.
+//!
 //! The dragged row is lifted as `ItemDraggedContainerElevation` (level 4) of [`ListTokens`]
 //! of androidx.compose.material3 (Apache-2.0) says.
 //!
@@ -39,6 +43,7 @@ use gpui::{
 };
 
 use super::button::{Button, Variant};
+use crate::a11y::{Flag, flag};
 use crate::icon::{self, Icon};
 use crate::theme::{Colors, Theme};
 
@@ -84,6 +89,7 @@ pub struct ReorderList {
     items: Vec<ReorderItem>,
     on_move: Option<OnMove>,
     fill: Option<fn(&Colors) -> Hsla>,
+    buttons: bool,
 }
 
 impl ReorderList {
@@ -102,6 +108,7 @@ impl ReorderList {
             items: Vec::new(),
             on_move: None,
             fill: None,
+            buttons: true,
         }
     }
 
@@ -116,6 +123,13 @@ impl ReorderList {
     /// transparent at rest and take it during a drag.
     pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
         self.fill = Some(fill);
+        self
+    }
+
+    /// No move buttons under a row, and a handle that screen readers do not find: the
+    /// rows are to hold up and down buttons of the app's own.
+    pub fn hide_move_buttons(mut self) -> Self {
+        self.buttons = false;
         self
     }
 
@@ -147,6 +161,8 @@ struct Shared {
     places: Rc<RefCell<Vec<Bounds<Pixels>>>>,
     on_move: Option<OnMove>,
     fill: Option<fn(&Colors) -> Hsla>,
+    /// Whether pressing a handle shows the move buttons.
+    buttons: bool,
 }
 
 impl Shared {
@@ -158,6 +174,9 @@ impl Shared {
     }
 
     fn toggle(&self, item: &SharedString, cx: &mut App) {
+        if !self.buttons {
+            return;
+        }
         self.open.update(cx, |open, context| {
             *open = (open.as_ref() != Some(item)).then(|| item.clone());
             context.notify();
@@ -246,7 +265,7 @@ fn handle(shared: &Shared, index: usize, id: &SharedString, label: SharedString)
         Icon::new(icon::DRAG_HANDLE, label),
     )
     .on_click(move |_, _, app| pressed.toggle(&item, app));
-    div()
+    let grabbed = div()
         .id(SharedString::from(format!("{id}-grip")))
         .relative()
         .flex_none()
@@ -260,7 +279,12 @@ fn handle(shared: &Shared, index: usize, id: &SharedString, label: SharedString)
             keys.move_by(index, to, window, cx);
         })
         .child(button)
-        .child(grip(shared.clone(), index, id.clone()))
+        .child(grip(shared.clone(), index, id.clone()));
+    if shared.buttons {
+        grabbed
+    } else {
+        flag(grabbed.role(Role::Group), Flag::Hidden)
+    }
 }
 
 /// The two buttons that move a row without a gesture.
@@ -314,7 +338,7 @@ fn row(
         let height = places.get(moving.from).map_or(px(0.0), |p| p.size.height);
         aside(index, moving.from, to, height)
     });
-    let shown = shared.open.read(cx).as_ref() == Some(&item.id);
+    let shown = shared.buttons && shared.open.read(cx).as_ref() == Some(&item.id);
     let selector = item.id.clone();
     let front = div()
         .debug_selector(move || format!("{selector}-front"))
@@ -377,6 +401,7 @@ impl RenderOnce for ReorderList {
             places,
             on_move: self.on_move,
             fill: self.fill,
+            buttons: self.buttons,
         };
         let labels = [self.up, self.down];
         let rows: Vec<_> = self
