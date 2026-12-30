@@ -273,12 +273,12 @@ def snackbar(page):
 
 
 def steps_up(page):
-    node = find(page, "Guests", "View")
+    node = find(page, "Guests", "NumberPicker")
     button = find(page, "One guest more")
     if node is None or button is None:
         return
     tap(button)
-    now = find(page, "Guests", "View")
+    now = find(page, "Guests", "NumberPicker")
     if now is not None:
         report("pass" if now.text != node.text else "fail", page,
                f"Guests {node.text!r} -> {now.text!r}")
@@ -298,6 +298,13 @@ def chooses(page):
             report("pass" if now.text == "Medium" else "fail", page,
                    f"choosing Medium, the value reads {now.text!r}")
 
+
+# The tabs of each page, badge included.
+TABS = {
+    "navigation": ("Home", "Find, 3", "First", "Second, 3", "Overview", "Details of the trip",
+                   "Documents", "Participants"),
+    "content": ("Plan a trip", "Share it", "Keep it offline"),
+}
 
 # What each page does when tapped.
 ACTIONS = {
@@ -352,7 +359,11 @@ def check(slug):
                 bad += 1
             # A link inside a line of text cannot be 48 dp (WCAG 2.5.8, inline).
             link = n.name.endswith(", link")
-            if n.cls in ("View", "ViewGroup") and not link:
+            # Tabs say their role by a description, which uiautomator does not show, and a
+            # group that scrolls is a ViewGroup.
+            tab = n.cls == "View" and n.name in TABS.get(slug, ())
+            pages = n.cls == "ViewGroup" and n.scrollable
+            if n.cls in ("View", "ViewGroup") and not (link or tab or pages):
                 report("fail", slug, f"control without a role: {n.line()}")
                 bad += 1
             if not link and (n.x1 - n.x0 < TARGET or n.y1 - n.y0 < TARGET):
