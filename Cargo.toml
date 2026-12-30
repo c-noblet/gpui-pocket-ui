@@ -17,7 +17,7 @@ gpui-pocket = { git = "https://github.com/c-noblet/gpui-pocket", branch = "main"
 log = "0.4"
 # The text field: graphemes for the caret, dictionary word breaks (Japanese) for selection.
 unicode-segmentation = "1"
-icu_segmenter = "2"
+icu_segmenter = { version = "2", default-features = false, features = ["compiled_data"] }
 # The Markdown parser; its HTML writer is not needed.
 pulldown-cmark = { version = "0.13", default-features = false }
 
@@ -49,6 +49,9 @@ resvg = { version = "0.49", optional = true }
 image = { version = "0.25", default-features = false, features = ["png"], optional = true }
 
 [features]
+# Find words and line ends inside Japanese, Chinese, Thai, Khmer, Lao and Burmese text with
+# ICU's dictionaries and models. They cost 3.06 MB in an arm64 release.
+word-dictionaries = ["icu_segmenter/auto"]
 # Draw `$formulas$` in Markdown.
 math = ["dep:ratex-parser", "dep:ratex-layout", "dep:ratex-render", "dep:ratex-types", "dep:image"]
 # Draw ```mermaid blocks in Markdown.

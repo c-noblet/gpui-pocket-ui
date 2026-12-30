@@ -6,17 +6,27 @@
 
 use std::ops::Range;
 
-use icu_segmenter::WordSegmenter;
 use icu_segmenter::options::WordBreakInvariantOptions;
+use icu_segmenter::{WordSegmenter, WordSegmenterBorrowed};
 use unicode_segmentation::UnicodeSegmentation;
 
 /// What one mask character stands for in [`Editor::text_utf16`] of a secret.
 const MASK: char = '•';
 
-/// The word at `offset`, which must be a character boundary; dictionary breaks for Japanese.
-/// Empty on blank space away from a word.
+/// Where words end. Without the `word-dictionaries` feature, text that needs a dictionary or a
+/// model (Japanese, Chinese, Thai, Khmer, Lao, Burmese) is not cut into its words.
+fn word_segmenter() -> WordSegmenterBorrowed<'static> {
+    let options = WordBreakInvariantOptions::default();
+    #[cfg(feature = "word-dictionaries")]
+    return WordSegmenter::new_dictionary(options);
+    #[cfg(not(feature = "word-dictionaries"))]
+    return WordSegmenter::new_for_non_complex_scripts(options);
+}
+
+/// The word at `offset`, which must be a character boundary. Empty on blank space away from a
+/// word.
 pub(crate) fn word_at(text: &str, offset: usize) -> Range<usize> {
-    let segmenter = WordSegmenter::new_dictionary(WordBreakInvariantOptions::default());
+    let segmenter = word_segmenter();
     let mut start = 0;
     let mut previous = None;
     for (end, _) in segmenter.segment_str(text).iter_with_word_type() {
@@ -166,9 +176,9 @@ impl Editor {
         self.move_to(target.unwrap_or(self.text.len()), extend);
     }
 
-    /// The segments that are not blank, by dictionary.
+    /// The segments that are not blank.
     fn words(&self) -> impl Iterator<Item = Range<usize>> + '_ {
-        let segmenter = WordSegmenter::new_dictionary(WordBreakInvariantOptions::default());
+        let segmenter = word_segmenter();
         let ends: Vec<usize> = segmenter.segment_str(&self.text).collect();
         let mut start = 0;
         ends.into_iter().filter_map(move |end| {
@@ -185,8 +195,7 @@ impl Editor {
         }
     }
 
-    /// The word at `offset`, by dictionary so that Japanese has words too. Empty on blank space
-    /// that follows no word.
+    /// The word at `offset`. Empty on blank space that follows no word.
     pub(super) fn word_at(&self, offset: usize) -> Range<usize> {
         word_at(&self.text, self.floor(offset))
     }
@@ -521,20 +530,60 @@ mod tests {
         assert_eq!(e.text(), "a b c");
     }
 
+    /// What a double tap on the first `at` takes.
+    fn word(text: &str, at: &str) -> String {
+        let e = editor(text);
+        e.text()[e.word_at(text.find(at).expect("in text"))].to_owned()
+    }
+
+    /// Where ctrl+right takes the caret, from the start to the end.
+    fn stops(text: &str) -> Vec<usize> {
+        let mut e = editor(text);
+        e.place(0);
+        let mut stops = Vec::new();
+        while e.caret() < text.len() {
+            e.word_right(false);
+            stops.push(e.caret());
+        }
+        stops
+    }
+
+    #[cfg(feature = "word-dictionaries")]
     #[test]
-    fn a_word_is_found_in_french_and_japanese() {
-        let word = |text: &str, at: &str| {
+    fn dictionaries_find_japanese_chinese_and_thai_words() {
+        assert_eq!(word("東京に住んでいます", "京"), "東京");
+        assert_eq!(word("私は日本語を勉強します", "本"), "日本語");
+        assert_eq!(word("私は日本語を勉強します", "強"), "勉強");
+        assert_eq!(word("我喜欢学习中文。", "欢"), "喜欢");
+        assert_eq!(word("ฉันชอบกินข้าว", "ชอบ"), "ชอบ");
+        assert_eq!(stops("我喜欢学习中文。").len(), 5);
+    }
+
+    #[cfg(not(feature = "word-dictionaries"))]
+    #[test]
+    fn without_dictionaries_a_run_of_japanese_chinese_or_thai_is_one_word() {
+        for text in ["東京に住んでいます", "私は日本語を勉強します", "ฉันชอบกินข้าว"]
+        {
+            let middle = text.char_indices().nth(4).expect("long enough").0;
             let e = editor(text);
-            e.text()[e.word_at(text.find(at).expect("in text"))].to_owned()
-        };
+            assert_eq!(e.word_at(middle), 0..text.len(), "{text}");
+            assert_eq!(stops(text), [text.len()], "{text}");
+        }
+        assert_eq!(word("我喜欢学习中文。", "欢"), "我喜欢学习中文");
+        // Katakana, Latin letters with digits, and punctuation are still cut apart.
+        let mixed = "コンピューターで123abcを使う。";
+        assert_eq!(word(mixed, "ピ"), "コンピューター");
+        assert_eq!(word(mixed, "2"), "123abc");
+        assert_eq!(word(mixed, "使"), "を使う");
+    }
+
+    #[test]
+    fn a_word_is_found_in_french() {
         assert_eq!(word("l'élève a réécrit", "lève"), "l'élève");
         assert_eq!(
             word("l'e\u{301}le\u{300}ve ici", "ve"),
             "l'e\u{301}le\u{300}ve"
         );
-        assert_eq!(word("東京に住んでいます", "京"), "東京");
-        assert_eq!(word("私は日本語を勉強します", "本"), "日本語");
-        assert_eq!(word("私は日本語を勉強します", "強"), "勉強");
         assert_eq!(word("ok 👍 done", "👍"), "👍");
     }
 

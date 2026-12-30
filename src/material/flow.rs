@@ -15,7 +15,7 @@ use gpui::{
     LayoutId, Pixels, Point, ShapedLine, SharedString, Style, TextAlign, TextRun, Window, point,
     px, size,
 };
-use icu_segmenter::LineSegmenter;
+use icu_segmenter::{LineSegmenter, LineSegmenterBorrowed};
 use unicode_segmentation::UnicodeSegmentation;
 
 #[cfg(any(feature = "math", feature = "mermaid"))]
@@ -255,10 +255,20 @@ impl Shaper<'_> {
     }
 }
 
+/// Where a line may end. Without the `word-dictionaries` feature, Thai, Khmer, Lao and Burmese
+/// have no such place between two spaces.
+fn line_segmenter() -> LineSegmenterBorrowed<'static> {
+    let options = Default::default();
+    #[cfg(feature = "word-dictionaries")]
+    return LineSegmenter::new_auto(options);
+    #[cfg(not(feature = "word-dictionaries"))]
+    return LineSegmenter::new_for_non_complex_scripts(options);
+}
+
 /// The places where a line may end, the end of the text last, and whether it must.
 fn breaks(content: &Content) -> Vec<(usize, bool)> {
     let text: &str = &content.text;
-    let segmenter = LineSegmenter::new_auto(Default::default());
+    let segmenter = line_segmenter();
     let inside = |at: usize| {
         content
             .atoms
@@ -664,5 +674,38 @@ impl Element for Flow {
         for line in &self.layout.0.borrow().lines {
             line.paint(content, bounds.origin, window, cx);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::line_segmenter;
+
+    /// The stretches a line may not be broken inside.
+    fn stretches(text: &str) -> Vec<&str> {
+        let ends: Vec<usize> = line_segmenter().segment_str(text).collect();
+        ends.iter()
+            .zip(ends.iter().skip(1))
+            .map(|(from, to)| &text[*from..*to])
+            .collect()
+    }
+
+    #[test]
+    fn japanese_and_chinese_lines_break_between_characters() {
+        assert_eq!(stretches("東京に住む"), ["東", "京", "に", "住", "む"]);
+        assert_eq!(stretches("学习中文。"), ["学", "习", "中", "文。"]);
+    }
+
+    #[cfg(feature = "word-dictionaries")]
+    #[test]
+    fn thai_lines_break_between_words() {
+        assert_eq!(stretches("ฉันชอบกินข้าว"), ["ฉัน", "ชอบ", "กิน", "ข้าว"]);
+    }
+
+    #[cfg(not(feature = "word-dictionaries"))]
+    #[test]
+    fn without_dictionaries_thai_lines_break_only_at_spaces() {
+        assert_eq!(stretches("ฉันชอบกินข้าว"), ["ฉันชอบกินข้าว"]);
+        assert_eq!(stretches("กิน ข้าว"), ["กิน ", "ข้าว"]);
     }
 }

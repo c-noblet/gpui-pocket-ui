@@ -13,6 +13,10 @@
 //!
 //! Give the search bar or the field a parent with a width: it takes all of it.
 //!
+//! **Words.** A double tap, a long press and ctrl+arrows go by words. Without the crate's
+//! `word-dictionaries` feature, a run of Japanese, Chinese, Thai, Khmer, Lao or Burmese is
+//! taken as one word.
+//!
 //! <https://m3.material.io/components/text-fields/specs>
 //! <https://m3.material.io/components/search/specs>
 //!

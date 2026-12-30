@@ -45,6 +45,7 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
         working-directory: gallery
       - run: cargo test
+      - run: cargo test --features word-dictionaries
 
   deny:
     name: cargo deny

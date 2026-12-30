@@ -64,6 +64,23 @@ gpui-pocket-ui = { git = "https://github.com/c-noblet/gpui-pocket-ui", branch = 
 
 The crate is not on crates.io. It needs `gpui` 0.3.0.
 
+Features, all off by default:
+
+| Feature | Adds |
+|---|---|
+| `word-dictionaries` | Words inside Japanese, Chinese, Thai, Khmer, Lao and Burmese, and line ends inside the last four; 3.06 MB in an arm64 release |
+| `math` | `$formulas$` in Markdown |
+| `mermaid` | Mermaid blocks in Markdown |
+
+Without `word-dictionaries`:
+
+- a double tap, a long press or ctrl+arrow in a text field, and a long press in Markdown,
+  take a whole Japanese or Chinese sentence up to its punctuation, or a whole Thai run up to
+  a space. Katakana, Latin letters and digits are still cut apart in Japanese;
+- Japanese and Chinese lines still break between characters;
+- a Thai, Khmer, Lao or Burmese line breaks at spaces only, and between characters when one
+  run is wider than the page.
+
 At startup, give the theme (`Theme::default()` is the Material 3 baseline) and the icons,
 next to the app's own assets:
 

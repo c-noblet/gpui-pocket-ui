@@ -25,6 +25,10 @@
 //! A long press selects a word; the handles grow the selection over paragraphs and the bar
 //! copies it as plain text. Dragging a handle does not scroll the page.
 //!
+//! Without the crate's `word-dictionaries` feature, a long press takes a whole run of
+//! Japanese, Chinese, Thai, Khmer, Lao or Burmese, and a line of the last four breaks at
+//! spaces (or, wider than the page, between characters).
+//!
 //! The type scale is that of androidx.compose.material3 (Apache-2.0), [`TypeScaleTokens`].
 //! Large headings grow less than the text, as on Android 14.
 //!
