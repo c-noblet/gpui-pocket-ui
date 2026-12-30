@@ -7,8 +7,8 @@ use std::rc::Rc;
 
 use gpui::{
     Background, Bounds, Context, Entity, Hsla, KeyDownEvent, KeyUpEvent, Keystroke, Pixels, Point,
-    Render, TestAppContext, TouchEvent, TouchId, TouchPhase, VisualTestContext, Window, bounds,
-    point, px, size,
+    Render, ScrollDelta, ScrollEvent, ScrollSource, TestAppContext, TouchEvent, TouchId,
+    TouchPhase, VisualTestContext, Window, bounds, point, px, size,
 };
 use serde_json::Value;
 
@@ -80,6 +80,21 @@ pub(crate) fn drag(cx: &mut VisualTestContext, from: Point<Pixels>, by: Point<Pi
         );
     }
     touch(cx, TouchPhase::Ended, from + by);
+}
+
+/// What gpui goes on sending after a finger that left at speed: the same pan, from where
+/// the finger went down, until it stops.
+pub(crate) fn coast(cx: &mut VisualTestContext, from: Point<Pixels>, by: Point<Pixels>) {
+    for touch_phase in [TouchPhase::Moved, TouchPhase::Moved, TouchPhase::Ended] {
+        cx.simulate_event(ScrollEvent {
+            position: from,
+            delta: ScrollDelta::Pixels(by),
+            touch_phase,
+            source: ScrollSource::Touch,
+            ..Default::default()
+        });
+        cx.run_until_parked();
+    }
 }
 
 /// A key pressed and released. `simulate_keystrokes` does not release, and a

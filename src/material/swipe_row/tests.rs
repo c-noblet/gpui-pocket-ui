@@ -7,7 +7,7 @@ use gpui::{
 use super::*;
 use crate::material::conformance;
 use crate::material::list_tile::ListTile;
-use crate::test_support::{Count, drag, open, press, tap, tree};
+use crate::test_support::{Count, coast, drag, open, press, tap, touch, tree};
 
 struct Page {
     archived: Count,
@@ -183,4 +183,84 @@ fn without_its_button_the_row_keeps_the_swipes_and_the_reader(cx: &mut TestAppCo
 
     pan(cx, -120.0, 0.0);
     assert_eq!(deleted.get(), 1);
+}
+
+/// Rows whose action takes them out of the list: the next one moves up to their place.
+struct Mail {
+    rows: Vec<&'static str>,
+}
+
+impl Render for Mail {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let rows = self.rows.iter().map(|&name| {
+            let delete = cx.listener(move |mail: &mut Mail, _, _, cx| {
+                mail.rows.retain(|row| *row != name);
+                cx.notify();
+            });
+            SwipeRow::new(
+                name,
+                format!("Actions for {name}"),
+                ListTile::new(SharedString::from(format!("{name}-tile")), name),
+            )
+            .end_action(SwipeAction::new(
+                SharedString::from(format!("{name}-delete")),
+                "Delete",
+                icon::CLOSE,
+                delete,
+            ))
+        });
+        div().w(px(360.0)).children(rows)
+    }
+}
+
+const LEFT: f32 = -120.0;
+
+fn mail(cx: &mut TestAppContext) -> (gpui::Entity<Mail>, &mut VisualTestContext) {
+    open(cx, |_, _| Mail {
+        rows: vec!["one", "two", "three", "four"],
+    })
+}
+
+#[gpui::test]
+fn a_swipe_that_coasts_deletes_one_row(cx: &mut TestAppContext) {
+    let (list, cx) = mail(cx);
+    let at = cx.debug_bounds("one").unwrap().center();
+
+    drag(cx, at, point(px(LEFT), px(0.0)));
+    cx.run_until_parked();
+    coast(cx, at, point(px(LEFT), px(0.0)));
+
+    list.read_with(cx, |list, _| {
+        assert_eq!(list.rows, ["two", "three", "four"])
+    });
+}
+
+/// Two swipes at the same place, the second one before the first stops coasting.
+fn two_swipes(cx: &mut TestAppContext, guarded: bool) {
+    let (list, cx) = mail(cx);
+    let at = cx.debug_bounds("one").unwrap().center();
+    let left = point(px(LEFT), px(0.0));
+
+    drag(cx, at, left);
+    cx.run_until_parked();
+    if guarded {
+        touch(cx, gpui::TouchPhase::Started, at);
+        touch(cx, gpui::TouchPhase::Cancelled, at);
+    }
+    drag(cx, at, left);
+    cx.run_until_parked();
+    coast(cx, at, left);
+
+    list.read_with(cx, |list, _| assert_eq!(list.rows, ["three", "four"]));
+}
+
+#[gpui::test]
+fn two_quick_swipes_delete_two_rows(cx: &mut TestAppContext) {
+    two_swipes(cx, false);
+}
+
+/// `gpui-pocket` stops what coasts with a contact it cancels, before the finger's own.
+#[gpui::test]
+fn two_quick_swipes_delete_two_rows_with_gpui_pocket(cx: &mut TestAppContext) {
+    two_swipes(cx, true);
 }

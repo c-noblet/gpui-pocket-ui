@@ -1,6 +1,6 @@
 //! Rows that are swiped and rows that are reordered.
 
-use gpui::{Context, Div, Hsla, SharedString, prelude::*};
+use gpui::{Context, Div, Hsla, SharedString, div, prelude::*};
 use gpui_pocket_ui::icon::{CHECK, CLOSE};
 use gpui_pocket_ui::material::{Card, ListTile, ReorderItem, ReorderList, SwipeAction, SwipeRow};
 use gpui_pocket_ui::theme::Colors;
@@ -14,6 +14,8 @@ pub(crate) struct State {
     order: Vec<&'static str>,
     /// What the last swipe or button did.
     done: Option<String>,
+    /// The rows a swipe has taken out of their list.
+    gone: Vec<&'static str>,
 }
 
 impl Default for State {
@@ -21,6 +23,7 @@ impl Default for State {
         Self {
             order: vec!["Milk", "Bread", "Eggs", "Coffee"],
             done: None,
+            gone: Vec::new(),
         }
     }
 }
@@ -58,6 +61,29 @@ fn action(
             cx.notify();
         }),
     )
+}
+
+/// Rows whose action takes them away: one swipe takes one, also when it coasts.
+fn leaving(router: &Router, cx: &mut Context<Router>) -> Div {
+    let gone = &router.rows.gone;
+    let rows = ["Ann", "Ben", "Cleo", "Dan", "Eve", "Finn"]
+        .into_iter()
+        .filter(|name| !gone.contains(name))
+        .map(|name| {
+            let id = |part: &str| SharedString::from(format!("{part}-{name}"));
+            let delete = cx.listener(move |this: &mut Router, _, _, cx| {
+                this.rows.gone.push(name);
+                cx.notify();
+            });
+            let action = SwipeAction::new(id("remove"), "Remove", CLOSE, delete).destructive();
+            let content = ListTile::new(id("guest"), name);
+            SwipeRow::new(id("leaving"), format!("Actions for {name}"), content).end_action(action)
+        });
+    div()
+        .flex()
+        .flex_col()
+        .child(format!("Removed: {}", gone.join(", ")))
+        .children(rows)
 }
 
 /// What a card and the rows in it are filled with: white on a light page.
@@ -126,6 +152,8 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
             .start_action(action(cx, ("archive", row), "Archive", CHECK))
             .end_action(action(cx, ("delete", row), "Delete", CLOSE).destructive())
         }))
+        .child(section_label("Rows that go away"))
+        .child(leaving(router, cx))
         .child(section_label("In a card"))
         .child(in_a_card(cx))
         .child(section_label(

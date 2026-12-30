@@ -4,7 +4,7 @@ use gpui::{
 };
 
 use super::*;
-use crate::test_support::{drag, open, press, touch, touch_tap, tree};
+use crate::test_support::{coast, drag, open, press, touch, touch_tap, tree};
 
 struct Page {
     current: usize,
@@ -94,4 +94,13 @@ fn dots_arrows_and_the_reader_go_without_a_swipe(cx: &mut TestAppContext) {
             .iter()
             .any(|node| node["role"] == "Tab" && node["label"] == "Two")
     );
+}
+
+#[gpui::test]
+fn a_swipe_that_coasts_turns_one_page(cx: &mut TestAppContext) {
+    let (page, cx) = page(cx);
+    let from = cx.debug_bounds("page-0").unwrap().center();
+    pan(cx, "page-0", -100.0, 0.0);
+    coast(cx, from, point(px(-100.0), px(0.0)));
+    assert_eq!(page.read_with(cx, |page, _| page.current), 1);
 }
