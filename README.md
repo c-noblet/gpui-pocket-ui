@@ -76,6 +76,21 @@ Application::with_platform(platform)
     });
 ```
 
+The theme also holds the corner radii, in dp, of each family of Components: `button`,
+`icon_button`, `field`, `search_bar`, `card`, `dialog`, `menu`, `sheet`, `chip` and
+`snackbar`. The default is the Material 3 rendering; `Shapes::FULL` is a pill and 0 is a
+square corner.
+
+```rust,ignore
+let mut theme = Theme::default();
+theme.shapes.button = 12.0;
+theme.shapes.icon_button = 12.0;
+gpui_pocket_ui::init(theme, cx);
+```
+
+The FAB, the switch, the slider, the badge, the avatar and the navigation pills keep their
+Material shape.
+
 Put an `OverlayHost` at the root of the window for dialogs:
 `OverlayHost::new(page).overlay(Dialog::new(&self.dialog, "Title", cx.listener(Self::keep)))`.
 

@@ -16,12 +16,19 @@ pub const TARGET: f32 = 48.0;
 const RING: f32 = 2.0;
 /// Room between the focus ring and what is drawn.
 const GAP: f32 = 2.0;
+/// What [`pressable`] keeps around what is drawn.
+pub(crate) const INSET: f32 = RING + GAP;
 /// The smallest height of what a control draws inside its target.
-pub const CONTAINER: f32 = TARGET - 2.0 * (RING + GAP);
+pub const CONTAINER: f32 = TARGET - 2.0 * INSET;
 /// The group a control styles its pressed state with.
 const GROUP: &str = "pressable";
 /// Opacity of the layer drawn over a pressed control.
 const PRESSED: f32 = 0.10;
+
+/// The radius of a focus ring concentric with a drawn corner of `radius`.
+pub(crate) fn ring_radius(radius: f32) -> f32 {
+    radius + INSET
+}
 
 /// A click handler. `cx.listener(..)` makes one.
 pub type OnClick = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -80,4 +87,17 @@ pub fn state_layer(content: Hsla) -> Stateful<Div> {
         .inset_0()
         .rounded_full()
         .group_active(GROUP, move |style| style.bg(content.opacity(PRESSED)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::theme::Shapes;
+
+    #[test]
+    fn the_ring_is_concentric() {
+        assert_eq!(ring_radius(12.0), 16.0);
+        assert_eq!(ring_radius(0.0), 4.0);
+        assert!(ring_radius(Shapes::FULL) >= Shapes::FULL);
+    }
 }

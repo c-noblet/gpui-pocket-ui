@@ -3,6 +3,9 @@
 
 //! Material 3 buttons: five kinds with text, and the icon button.
 //!
+//! The corners are the theme's [`Shapes`](crate::theme::Shapes): `button`, or
+//! `icon_button` for an icon button.
+//!
 //! ```rust,ignore
 //! Button::new("save", "Save").on_click(cx.listener(|this, _, _, cx| this.save(cx)));
 //! Button::new("cancel", "Cancel").variant(Variant::Text);
@@ -20,7 +23,7 @@ use gpui::{
 };
 
 use crate::icon::{Icon, glyph};
-use crate::pressable::{CONTAINER, OnClick, pressable, state_layer};
+use crate::pressable::{CONTAINER, OnClick, pressable, ring_radius, state_layer};
 use crate::theme::{Colors, Theme};
 
 /// Padding beside the label of a filled, tonal, elevated or outlined button.
@@ -189,6 +192,12 @@ impl RenderOnce for Button {
             paint = paint.disabled(&colors);
         }
 
+        let shapes = Theme::shapes(cx);
+        let radius = if self.icon_only {
+            shapes.icon_button
+        } else {
+            shapes.button
+        };
         let elevated = self.variant == Variant::Elevated && !self.disabled;
         let drawn = div()
             .relative()
@@ -198,14 +207,14 @@ impl RenderOnce for Button {
             .gap(px(ICON_GAP))
             .min_w_0()
             .min_h(px(CONTAINER))
-            .rounded_full()
+            .rounded(px(radius))
             .when_some(paint.fill, |element, fill| element.bg(fill))
             .when_some(paint.outline, |element, outline| {
                 element.border_1().border_color(outline)
             })
             .when(elevated, |element| element.shadow_sm())
             .when(!self.disabled, |element| {
-                element.child(state_layer(paint.content))
+                element.child(state_layer(paint.content).rounded(px(radius)))
             });
 
         let drawn = if self.icon_only {
@@ -225,6 +234,7 @@ impl RenderOnce for Button {
             colors.primary,
             self.on_click,
         )
+        .rounded(px(ring_radius(radius)))
         .when_some(self.selected, |element, selected| {
             element.aria_toggled(if selected {
                 Toggled::True

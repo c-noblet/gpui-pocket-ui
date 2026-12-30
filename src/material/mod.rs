@@ -112,6 +112,8 @@ mod overlay_conformance;
 pub mod progress_indicator;
 mod row;
 pub mod search_view;
+#[cfg(test)]
+mod shape_tests;
 pub mod simple_dialog;
 
 // ── Containers & content ─────────────────────────────────────────────────────

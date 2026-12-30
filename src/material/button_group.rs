@@ -33,7 +33,7 @@ use gpui::{
 
 use super::button::{self, Button, Variant};
 use crate::icon::{ARROW_DROP_DOWN, glyph};
-use crate::pressable::{CONTAINER, OnClick, pressable, state_layer};
+use crate::pressable::{CONTAINER, INSET, OnClick, pressable, ring_radius, state_layer};
 use crate::theme::Theme;
 
 /// Room between two buttons of a group.
@@ -41,9 +41,7 @@ const BETWEEN: f32 = 12.0;
 /// Room between the halves of a split button: what is drawn, less what the two
 /// pressables keep around it.
 const SPLIT: f32 = 2.0;
-/// What `pressable` keeps around what is drawn.
-const INSET: f32 = 4.0;
-/// The corners where the halves meet.
+/// The largest corners where the halves meet.
 const INNER: f32 = 4.0;
 /// Padding of the first half, and of the second.
 const LEADING: (f32, f32) = (16.0, 12.0);
@@ -164,10 +162,21 @@ impl SplitButton {
     }
 }
 
-/// What one half draws: the pill's end on the outside, small corners where they meet.
-fn half(paint: button::Paint, elevated: bool, disabled: bool, first: bool) -> Div {
-    let outer = px(CONTAINER / 2.0);
-    let inner = px(INNER);
+/// The outer and inner radius of the halves, from the theme's `button` shape.
+fn corners(shape: f32) -> (f32, f32) {
+    let outer = shape.min(CONTAINER / 2.0);
+    (outer, outer.min(INNER))
+}
+
+/// What one half draws: its end on the outside, small corners where they meet.
+fn half(
+    paint: button::Paint,
+    elevated: bool,
+    disabled: bool,
+    first: bool,
+    (outer, inner): (f32, f32),
+) -> Div {
+    let (outer, inner) = (px(outer), px(inner));
     let (left, right) = if first {
         (outer, inner)
     } else {
@@ -203,9 +212,9 @@ fn half(paint: button::Paint, elevated: bool, disabled: bool, first: bool) -> Di
 }
 
 /// The pressable around a half, with the corners of what it holds.
-fn around(pressed: Stateful<Div>, first: bool) -> Stateful<Div> {
-    let outer = px(CONTAINER / 2.0 + INSET);
-    let inner = px(INNER + INSET);
+fn around(pressed: Stateful<Div>, first: bool, (outer, inner): (f32, f32)) -> Stateful<Div> {
+    let outer = px(ring_radius(outer));
+    let inner = px(ring_radius(inner));
     let (left, right) = if first {
         (outer, inner)
     } else {
@@ -235,8 +244,9 @@ impl RenderOnce for SplitButton {
             paint = paint.disabled(&colors);
         }
         let elevated = self.variant == Variant::Elevated && !self.disabled;
+        let corners = corners(Theme::shapes(cx).button);
 
-        let first = half(paint, elevated, self.disabled, true)
+        let first = half(paint, elevated, self.disabled, true, corners)
             .w_full()
             .pl(px(LEADING.0))
             .pr(px(LEADING.1))
@@ -251,7 +261,7 @@ impl RenderOnce for SplitButton {
                     .text_color(paint.content)
                     .child(self.label.clone()),
             );
-        let second = half(paint, elevated, self.disabled, false)
+        let second = half(paint, elevated, self.disabled, false, corners)
             .flex_none()
             .px(px(TRAILING))
             .child(glyph(
@@ -281,8 +291,8 @@ impl RenderOnce for SplitButton {
             .flex_none()
             .items_stretch()
             .max_w_full()
-            .child(around(main, true).min_w_0().child(first))
-            .child(around(arrow, false).flex_none().child(second))
+            .child(around(main, true, corners).min_w_0().child(first))
+            .child(around(arrow, false, corners).flex_none().child(second))
     }
 }
 

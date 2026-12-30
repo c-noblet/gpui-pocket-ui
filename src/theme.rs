@@ -1,4 +1,4 @@
-//! The colours of the app, given once as a gpui global.
+//! The colours and shapes of the app, given once as a gpui global.
 
 use gpui::{App, Global, Hsla, Window, WindowAppearance, rgb};
 
@@ -201,6 +201,76 @@ impl Colors {
     }
 }
 
+/// The corner radius, in dp, of what each family of Components draws.
+///
+/// The default is the Material 3 rendering. 0 gives square corners, and [`Shapes::FULL`]
+/// a pill or a circle. A negative value or NaN counts as 0. The FAB, the switch, the
+/// slider, the badge, the avatar and the navigation pills keep their Material shape.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Shapes {
+    /// A [`Button`](crate::material::Button) with a label, and the outer corners of a
+    /// split button and of a segmented button (20 at most for those two).
+    pub button: f32,
+    /// An icon button.
+    pub icon_button: f32,
+    /// A text field (the top of a filled one), a select and a code input.
+    pub field: f32,
+    /// The search variant of a text field.
+    pub search_bar: f32,
+    /// A card.
+    pub card: f32,
+    /// A dialog.
+    pub dialog: f32,
+    /// A menu and the list of an autocomplete.
+    pub menu: f32,
+    /// The top of a bottom sheet.
+    pub sheet: f32,
+    /// A chip.
+    pub chip: f32,
+    /// A snackbar.
+    pub snackbar: f32,
+}
+
+impl Shapes {
+    /// Corners as round as the size allows.
+    pub const FULL: f32 = 9999.0;
+
+    /// Without the values no corner can have.
+    fn cleaned(self) -> Self {
+        // `max` also turns NaN into 0.
+        let clean = |radius: f32| radius.max(0.0);
+        Self {
+            button: clean(self.button),
+            icon_button: clean(self.icon_button),
+            field: clean(self.field),
+            search_bar: clean(self.search_bar),
+            card: clean(self.card),
+            dialog: clean(self.dialog),
+            menu: clean(self.menu),
+            sheet: clean(self.sheet),
+            chip: clean(self.chip),
+            snackbar: clean(self.snackbar),
+        }
+    }
+}
+
+impl Default for Shapes {
+    fn default() -> Self {
+        Self {
+            button: Self::FULL,
+            icon_button: Self::FULL,
+            field: 4.0,
+            search_bar: Self::FULL,
+            card: 12.0,
+            dialog: 28.0,
+            menu: 4.0,
+            sheet: 28.0,
+            chip: 8.0,
+            snackbar: 4.0,
+        }
+    }
+}
+
 /// Which of the two schemes is shown.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Appearance {
@@ -213,7 +283,7 @@ pub enum Appearance {
     Dark,
 }
 
-/// The colours of the app. Give it to [`crate::init`]; the default is the baseline.
+/// The colours and shapes of the app. Give it to [`crate::init`]; the default is the baseline.
 ///
 /// Change it later with `cx.set_global`, then `cx.refresh_windows()`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -224,6 +294,8 @@ pub struct Theme {
     pub dark: Colors,
     /// Which scheme is shown.
     pub appearance: Appearance,
+    /// The corner radii of the Components.
+    pub shapes: Shapes,
 }
 
 impl Global for Theme {}
@@ -234,6 +306,7 @@ impl Default for Theme {
             light: Colors::light(),
             dark: Colors::dark(),
             appearance: Appearance::System,
+            shapes: Shapes::default(),
         }
     }
 }
@@ -242,6 +315,11 @@ impl Theme {
     /// The theme of the app, or the baseline when it gave none.
     pub fn get(cx: &App) -> Self {
         cx.try_global::<Self>().copied().unwrap_or_default()
+    }
+
+    /// The corner radii a Component draws with.
+    pub fn shapes(cx: &App) -> Shapes {
+        Self::get(cx).shapes.cleaned()
     }
 
     /// Whether this window shows the dark scheme.
@@ -333,6 +411,31 @@ mod tests {
             ]);
         }
         pairs
+    }
+
+    #[test]
+    fn default_shapes_are_material() {
+        let shapes = Shapes::default();
+        let radii = [shapes.field, shapes.menu, shapes.snackbar, shapes.chip];
+        assert_eq!(radii, [4.0, 4.0, 4.0, 8.0]);
+        let large = [shapes.card, shapes.dialog, shapes.sheet];
+        assert_eq!(large, [12.0, 28.0, 28.0]);
+        let full = [shapes.button, shapes.icon_button, shapes.search_bar];
+        assert_eq!(full, [Shapes::FULL; 3]);
+    }
+
+    #[gpui::test]
+    fn a_negative_or_nan_radius_is_square(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            let mut theme = Theme::default();
+            theme.shapes.button = -4.0;
+            theme.shapes.card = f32::NAN;
+            theme.shapes.chip = 0.0;
+            cx.set_global(theme);
+            let shapes = Theme::shapes(cx);
+            assert_eq!([shapes.button, shapes.card, shapes.chip], [0.0; 3]);
+            assert_eq!(shapes.dialog, 28.0);
+        });
     }
 
     #[test]

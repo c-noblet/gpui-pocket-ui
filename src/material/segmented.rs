@@ -36,7 +36,6 @@ const BORDER: f32 = 1.0;
 const PADDING: f32 = 12.0;
 const PADDING_Y: f32 = 8.0;
 const GAP: f32 = 8.0;
-const RADIUS: f32 = CONTAINER / 2.0;
 const LABEL_SIZE: f32 = 0.875;
 const LABEL_LINE: f32 = 1.25;
 const DISABLED_OUTLINE: f32 = 0.12;
@@ -112,13 +111,14 @@ impl SegmentedButton {
         label: SharedString,
         window: &Window,
         colors: &Colors,
+        radius: f32,
     ) -> impl IntoElement {
         let on = self.selected.contains(&index);
         let tick = if on { ICON + GAP } else { 0.0 };
         let least = widest_word(&label, LABEL_SIZE, FontWeight::MEDIUM, window)
             + px(tick + 2.0 * (PADDING + RING + BORDER));
         let ends = (index == 0, index.saturating_add(1) == self.segments.len());
-        let drawn = drawn(label.clone(), on, self.disabled, ends, colors);
+        let drawn = drawn(label.clone(), on, self.disabled, ends, radius, colors);
 
         let on_click: Option<OnClick> = self
             .on_select
@@ -148,12 +148,13 @@ impl SegmentedButton {
     }
 }
 
-/// What one segment shows; `(first, last)` rounds the ends of the row.
+/// What one segment shows; `(first, last)` rounds the ends of the row by `radius`.
 fn drawn(
     label: SharedString,
     on: bool,
     disabled: bool,
     (first, last): (bool, bool),
+    radius: f32,
     colors: &Colors,
 ) -> Div {
     let (content, outline) = if disabled {
@@ -168,8 +169,8 @@ fn drawn(
     };
     let layer = state_layer(content)
         .rounded_none()
-        .when(first, |layer| layer.rounded_l(px(RADIUS)))
-        .when(last, |layer| layer.rounded_r(px(RADIUS)));
+        .when(first, |layer| layer.rounded_l(px(radius)))
+        .when(last, |layer| layer.rounded_r(px(radius)));
     div()
         .relative()
         .flex()
@@ -185,8 +186,8 @@ fn drawn(
         .border_color(outline)
         // Neighbours share one line.
         .when(!first, |element| element.border_l_0())
-        .when(first, |element| element.rounded_l(px(RADIUS)))
-        .when(last, |element| element.rounded_r(px(RADIUS)))
+        .when(first, |element| element.rounded_l(px(radius)))
+        .when(last, |element| element.rounded_r(px(radius)))
         .bg(if on && !disabled {
             colors.secondary_container
         } else {
@@ -210,11 +211,12 @@ fn drawn(
 impl RenderOnce for SegmentedButton {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
+        let radius = Theme::shapes(cx).button.min(CONTAINER / 2.0);
         let segments: Vec<_> = self
             .segments
             .iter()
             .enumerate()
-            .map(|(i, label)| self.one(i, label.clone(), window, &colors))
+            .map(|(i, label)| self.one(i, label.clone(), window, &colors, radius))
             .collect();
         let row = div()
             .id(ElementId::Name(self.id.clone()))

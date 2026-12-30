@@ -14,6 +14,7 @@ Copy `src/material/button.rs` (a control) or `src/material/dialog.rs` with its t
 ## Rules
 
 - **Colours**: only fields of `Colors`, with opacity where Material 3 says so. No literal colour. A new pair of text and background, or a new shape on a surface, goes into the contrast test of `src/theme.rs` (4.5:1, 3:1).
+- **Shapes**: a corner of a button, field, search bar, card, dialog, menu, sheet, chip or snackbar comes from `Theme::shapes(cx)`, never a literal. The drawn part, its outline and its `state_layer` take that radius; a button's focus ring is `ring_radius(radius)`, concentric, and elsewhere the ring takes the radius itself. FAB, switch, slider, badge, avatar and navigation pills keep their Material shape.
 - **Press**: everything pressable is a `pressable(id, role, label, disabled, colors.primary, on_click)`. Never `on_mouse_down` for an action.
 - **State**: `aria_toggled` or `aria_selected` on the pressable. What gpui cannot say (expanded) goes in the label: "Settings, collapsed".
 - **Pressed**: the drawn part is `relative()` and takes `state_layer(content)` as its first child, unless disabled.

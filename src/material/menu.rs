@@ -46,8 +46,6 @@ use crate::theme::{Colors, Theme};
 
 pub use crate::overlay::AnchorState as MenuAnchor;
 
-/// Corner radius of the container.
-const RADIUS: f32 = 4.0;
 /// The narrowest and the widest menu.
 const MIN_WIDTH: f32 = 112.0;
 const MAX_WIDTH: f32 = 280.0;
@@ -337,7 +335,7 @@ impl RenderOnce for Content {
             .min_w(px(MIN_WIDTH))
             .max_w(px(MAX_WIDTH))
             .py(px(PADDING_Y))
-            .rounded(px(RADIUS))
+            .rounded(px(Theme::shapes(cx).menu))
             .bg(colors.surface_container)
             .shadow_md()
             .children(self.entries.into_iter().map(|entry| {

@@ -23,8 +23,6 @@ const PADDING: f32 = 16.0;
 const ICON_GAP: f32 = 4.0;
 /// Room before an icon in the search bar, whose icons sit 16 dp from the edge.
 const SEARCH_INSET: f32 = 4.0;
-/// Corner of the filled and outlined boxes (`CornerExtraSmall`).
-const RADIUS: f32 = 4.0;
 /// Room between the box and the label above it or the line below it.
 const OUTSIDE_GAP: f32 = 4.0;
 /// Room before the label and the supporting line.
@@ -122,7 +120,7 @@ fn small(text: SharedString, color: Hsla) -> Div {
 }
 
 /// The line or outline, drawn over the box so that a thicker one moves nothing.
-fn edge(variant: Variant, paint: Paint) -> Div {
+fn edge(variant: Variant, paint: Paint, radius: f32) -> Div {
     let edge = div().absolute().border_color(paint.line);
     match variant {
         Variant::Filled => {
@@ -134,14 +132,14 @@ fn edge(variant: Variant, paint: Paint) -> Div {
             }
         }
         Variant::Outlined => {
-            let edge = edge.inset_0().rounded(px(RADIUS));
+            let edge = edge.inset_0().rounded(px(radius));
             if paint.thick {
                 edge.border_2()
             } else {
                 edge.border_1()
             }
         }
-        Variant::Search => edge.inset_0().rounded_full().border_2(),
+        Variant::Search => edge.inset_0().rounded(px(radius)).border_2(),
     }
 }
 
@@ -194,6 +192,12 @@ impl TextField {
     fn boxed(&self, paint: Paint, input: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         let search = self.variant == Variant::Search;
         let inset = if search { SEARCH_INSET } else { 0.0 };
+        let shapes = Theme::shapes(cx);
+        let radius = if search {
+            shapes.search_bar
+        } else {
+            shapes.field
+        };
         let boxed = div()
             .id("box")
             .relative()
@@ -203,11 +207,10 @@ impl TextField {
             .items_center()
             .gap(px(ICON_GAP))
             .when_some(paint.fill, |element, fill| element.bg(fill))
-            .child(edge(self.variant, paint));
+            .child(edge(self.variant, paint, radius));
         let boxed = match self.variant {
-            Variant::Filled => boxed.rounded_t(px(RADIUS)),
-            Variant::Outlined => boxed.rounded(px(RADIUS)),
-            Variant::Search => boxed.rounded_full(),
+            Variant::Filled => boxed.rounded_t(px(radius)),
+            Variant::Outlined | Variant::Search => boxed.rounded(px(radius)),
         };
         let boxed = match &self.leading {
             Some(path) => boxed.pl(px(inset)).child(

@@ -27,8 +27,7 @@ use crate::theme::{Colors, Theme};
 /// Size of a box, at least.
 const WIDTH: f32 = 48.0;
 const HEIGHT: f32 = 56.0;
-/// Corner of a box, and room between two.
-const RADIUS: f32 = 4.0;
+/// Room between two boxes.
 const GAP: f32 = 8.0;
 /// Room between the label and the boxes.
 const OUTSIDE_GAP: f32 = 4.0;
@@ -135,7 +134,7 @@ impl CodeInput {
         cx.notify();
     }
 
-    fn boxes(&self, focused: bool, colors: &Colors) -> Div {
+    fn boxes(&self, focused: bool, radius: f32, colors: &Colors) -> Div {
         let next = self.code.len().min(self.length.saturating_sub(1));
         let digits = self.code.chars().map(Some).chain(std::iter::repeat(None));
         div()
@@ -157,7 +156,7 @@ impl CodeInput {
                     .min_w_0()
                     .max_w(px(WIDTH))
                     .min_h(px(HEIGHT))
-                    .rounded(px(RADIUS))
+                    .rounded(px(radius))
                     .border_color(outline)
                     .text_size(rems(DIGIT.0))
                     .line_height(rems(DIGIT.1))
@@ -203,7 +202,7 @@ impl Render for CodeInput {
                     .flex_col()
                     .gap(px(OUTSIDE_GAP))
                     .child(small(self.label.clone()))
-                    .child(self.boxes(focused, &colors))
+                    .child(self.boxes(focused, Theme::shapes(cx).field, &colors))
                     // Over the boxes, so that a touch on them reaches it.
                     .child(
                         div()

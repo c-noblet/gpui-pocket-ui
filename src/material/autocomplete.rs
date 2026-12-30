@@ -31,8 +31,6 @@ use super::row::{Look, Row};
 use super::text_field::TextField;
 use crate::theme::{Colors, Theme};
 
-/// Corner radius of the list.
-const RADIUS: f32 = 4.0;
 /// Room above the first suggestion and below the last.
 const PADDING_Y: f32 = 8.0;
 /// The smallest height of a suggestion.
@@ -98,7 +96,7 @@ impl Autocomplete {
         self
     }
 
-    fn list(&self, colors: &Colors) -> impl IntoElement {
+    fn list(&self, radius: f32, colors: &Colors) -> impl IntoElement {
         let look = Look {
             radius: 0.0,
             height: ITEM,
@@ -130,7 +128,7 @@ impl Autocomplete {
             .flex()
             .flex_col()
             .py(px(PADDING_Y))
-            .rounded(px(RADIUS))
+            .rounded(px(radius))
             .bg(colors.surface_container)
             .shadow_md()
             .children(rows)
@@ -140,7 +138,8 @@ impl Autocomplete {
 impl RenderOnce for Autocomplete {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
-        let list = (!self.suggestions.is_empty()).then(|| self.list(&colors));
+        let list =
+            (!self.suggestions.is_empty()).then(|| self.list(Theme::shapes(cx).menu, &colors));
         div()
             .flex()
             .flex_col()

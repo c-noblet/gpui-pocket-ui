@@ -39,8 +39,6 @@ use crate::overlay::{OnDismiss, Overlay, OverlayState, Placement};
 use crate::pressable::{pressable, state_layer};
 use crate::theme::Theme;
 
-/// Corner radius of the top of the sheet.
-const RADIUS: f32 = 28.0;
 /// The widest sheet.
 const MAX_WIDTH: f32 = 640.0;
 /// The drag handle.
@@ -212,7 +210,7 @@ impl RenderOnce for Content {
             .flex_col()
             .min_h_0()
             .overflow_hidden()
-            .rounded_t(px(RADIUS))
+            .rounded_t(px(Theme::shapes(cx).sheet))
             .bg(colors.surface_container_low)
             .text_color(colors.on_surface)
             .when_some(dragged, |sheet, height| sheet.h(height).flex_none())

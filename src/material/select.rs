@@ -35,8 +35,6 @@ use crate::theme::{Colors, Theme};
 
 /// Smallest height of the box.
 const HEIGHT: f32 = 56.0;
-/// Corner of the box.
-const RADIUS: f32 = 4.0;
 /// Room beside and above the choice.
 const PADDING: f32 = 16.0;
 /// Room before the arrow.
@@ -169,6 +167,7 @@ impl RenderOnce for Select {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
         let (outline, quiet, ink) = self.colors(&colors);
+        let radius = Theme::shapes(cx).field;
         let chosen = self.selected.and_then(|i| self.options.get(i)).cloned();
         let boxed = div()
             .relative()
@@ -179,11 +178,11 @@ impl RenderOnce for Select {
             .min_h(px(HEIGHT))
             .px(px(PADDING))
             .py(px(GAP))
-            .rounded(px(RADIUS))
+            .rounded(px(radius))
             .border_1()
             .border_color(outline)
             .when(!self.disabled, |element| {
-                element.child(state_layer(ink).rounded(px(RADIUS)))
+                element.child(state_layer(ink).rounded(px(radius)))
             })
             .child(
                 div()
@@ -211,7 +210,7 @@ impl RenderOnce for Select {
         )
         .when_some(chosen, |element, value| element.aria_value(value))
         .w_full()
-        .rounded(px(RADIUS))
+        .rounded(px(radius))
         .child(
             div()
                 .flex()

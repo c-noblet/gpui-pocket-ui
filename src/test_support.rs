@@ -105,3 +105,15 @@ pub(crate) fn tree(cx: &mut VisualTestContext) -> Vec<Value> {
     let nodes = tree["nodes"].as_object().expect("no nodes");
     nodes.values().map(|node| node["aria"].clone()).collect()
 }
+
+/// The corner radius, in dp, of the top left of every quad of the last frame.
+pub(crate) fn radii(cx: &mut VisualTestContext) -> Vec<f32> {
+    cx.update(|window, _| {
+        let scale = window.scale_factor();
+        let quads = window.painted_quads();
+        quads
+            .iter()
+            .map(|quad| quad.corner_radii.top_left.as_f32() / scale)
+            .collect()
+    })
+}

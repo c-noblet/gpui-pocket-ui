@@ -47,8 +47,6 @@ use crate::theme::{Colors, Theme};
 const HEIGHT: f32 = 48.0;
 /// Widest snackbar.
 const MAX_WIDTH: f32 = 600.0;
-/// Corner radius.
-const RADIUS: f32 = 4.0;
 /// Padding at the start, and at the end without a button.
 const SIDE: f32 = 16.0;
 /// Padding at the end with a button.
@@ -315,7 +313,7 @@ impl Render for SnackbarHost {
             .min_h(px(HEIGHT))
             .pl(px(SIDE))
             .pr(px(if buttons { BUTTON_SIDE } else { SIDE }))
-            .rounded(px(RADIUS))
+            .rounded(px(Theme::shapes(cx).snackbar))
             .bg(colors.inverse_surface)
             .shadow_md()
             .child(

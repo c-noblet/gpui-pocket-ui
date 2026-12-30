@@ -26,7 +26,6 @@ use crate::pressable::{OnClick, TARGET, pressable, state_layer};
 use crate::theme::{Colors, Theme};
 
 const HEIGHT: f32 = 32.0;
-const RADIUS: f32 = 8.0;
 const ICON: f32 = 18.0;
 /// Beside a label, and beside an icon.
 const PADDING: f32 = 16.0;
@@ -178,9 +177,9 @@ impl Chip {
     }
 }
 
-fn surface(element: Div, paint: Paint) -> Div {
+fn surface(element: Div, paint: Paint, radius: f32) -> Div {
     element
-        .rounded(px(RADIUS))
+        .rounded(px(radius))
         .when_some(paint.fill, |element, fill| element.bg(fill))
         .when(paint.raised, |element| element.shadow_sm())
         .when_some(paint.outline, |element, outline| {
@@ -195,6 +194,7 @@ fn content(
     removable: bool,
     disabled: bool,
     paint: Paint,
+    radius: f32,
 ) -> Div {
     div()
         .relative()
@@ -210,9 +210,9 @@ fn content(
         }))
         .pr(px(if removable { 0.0 } else { PADDING }))
         .py(px(PADDING_Y))
-        .rounded(px(RADIUS))
+        .rounded(px(radius))
         .when(!disabled, |element| {
-            element.child(state_layer(paint.text).rounded(px(RADIUS)))
+            element.child(state_layer(paint.text).rounded(px(radius)))
         })
         .children(icon.map(|path| glyph(path, paint.icon, Some(ICON))))
         .child(
@@ -233,10 +233,11 @@ fn cross(
     disabled: bool,
     paint: Paint,
     ring: Hsla,
+    radius: f32,
 ) -> impl IntoElement {
     pressable(id, Role::Button, label, disabled, ring, Some(on_remove))
         .flex_none()
-        .rounded(px(RADIUS))
+        .rounded(px(radius))
         .child(
             div()
                 .relative()
@@ -251,8 +252,8 @@ fn cross(
 }
 
 /// The two targets of a removable chip on one drawn chip, as high as its label.
-fn joined(body: impl IntoElement, cross: impl IntoElement, paint: Paint) -> Div {
-    let back = surface(div(), paint)
+fn joined(body: impl IntoElement, cross: impl IntoElement, paint: Paint, radius: f32) -> Div {
+    let back = surface(div(), paint, radius)
         .absolute()
         .left_0()
         .right_0()
@@ -272,15 +273,23 @@ impl RenderOnce for Chip {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
         let paint = self.paint(&colors);
+        let radius = Theme::shapes(cx).chip;
         let removable = self.remove.is_some();
         let icon = if self.kind == ChipKind::Filter && self.selected == Some(true) {
             Some(CHECK.into())
         } else {
             self.icon
         };
-        let mut drawn = content(self.label.clone(), icon, removable, self.disabled, paint);
+        let mut drawn = content(
+            self.label.clone(),
+            icon,
+            removable,
+            self.disabled,
+            paint,
+            radius,
+        );
         if !removable {
-            drawn = surface(drawn, paint);
+            drawn = surface(drawn, paint, radius);
         }
         let remove_id = SharedString::from(format!("{}-remove", self.id));
         let body = pressable(
@@ -291,7 +300,7 @@ impl RenderOnce for Chip {
             colors.primary,
             self.on_click,
         )
-        .rounded(px(RADIUS))
+        .rounded(px(radius))
         .when_some(self.selected, |element, selected| {
             element.aria_toggled(if selected {
                 Toggled::True
@@ -304,8 +313,9 @@ impl RenderOnce for Chip {
         match self.remove {
             None => body.into_any_element(),
             Some(remove) => {
-                let cross = cross(remove_id, remove, self.disabled, paint, colors.primary);
-                joined(body.min_w_0(), cross, paint).into_any_element()
+                let ring = colors.primary;
+                let cross = cross(remove_id, remove, self.disabled, paint, ring, radius);
+                joined(body.min_w_0(), cross, paint, radius).into_any_element()
             }
         }
     }

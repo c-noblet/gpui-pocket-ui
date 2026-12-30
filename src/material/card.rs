@@ -39,8 +39,6 @@ use crate::a11y::{Flag, flag};
 use crate::pressable::{OnClick, pressable, state_layer};
 use crate::theme::{Colors, Theme};
 
-/// Corner radius.
-const RADIUS: f32 = 12.0;
 /// Padding inside.
 const PADDING: f32 = 16.0;
 /// Room between two parts.
@@ -137,7 +135,7 @@ impl Card {
     }
 }
 
-fn surface(variant: CardVariant, colors: &Colors) -> Div {
+fn surface(variant: CardVariant, radius: f32, colors: &Colors) -> Div {
     let card = div()
         .relative()
         .flex()
@@ -146,7 +144,7 @@ fn surface(variant: CardVariant, colors: &Colors) -> Div {
         .min_w_0()
         .gap(px(GAP))
         .p(px(PADDING))
-        .rounded(px(RADIUS))
+        .rounded(px(radius))
         .text_color(colors.on_surface);
     match variant {
         CardVariant::Filled => card.bg(colors.surface_container_highest),
@@ -180,9 +178,10 @@ impl RenderOnce for Card {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
         let pressed = self.on_click.is_some();
-        let drawn = surface(self.variant, &colors)
+        let radius = Theme::shapes(cx).card;
+        let drawn = surface(self.variant, radius, &colors)
             .when(pressed && !self.disabled, |card| {
-                card.child(state_layer(colors.on_surface).rounded(px(RADIUS)))
+                card.child(state_layer(colors.on_surface).rounded(px(radius)))
             })
             .children(self.parts.into_iter().map(|p| part(p, &colors)))
             .when(self.disabled, |card| card.opacity(DISABLED));
@@ -198,7 +197,7 @@ impl RenderOnce for Card {
             )
             .flex_none()
             .w_full()
-            .rounded(px(RADIUS))
+            .rounded(px(radius))
             .child(drawn)
             .into_any_element();
         }

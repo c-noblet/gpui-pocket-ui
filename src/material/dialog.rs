@@ -23,8 +23,6 @@ use crate::overlay::{OnDismiss, Overlay, OverlayState};
 use crate::pressable::OnClick;
 use crate::theme::Theme;
 
-/// Corner radius of the container.
-const RADIUS: f32 = 28.0;
 /// Padding inside the container.
 const PADDING: f32 = 24.0;
 /// Room between the title and the text.
@@ -131,7 +129,7 @@ impl RenderOnce for Content {
             .flex_col()
             .gap(px(GAP))
             .p(px(PADDING))
-            .rounded(px(RADIUS))
+            .rounded(px(Theme::shapes(cx).dialog))
             .bg(colors.surface_container_high)
             .child(
                 div()

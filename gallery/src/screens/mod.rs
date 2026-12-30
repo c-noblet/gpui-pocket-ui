@@ -42,7 +42,7 @@ use gpui_pocket_ui::material::{
     Button, Dialog, Markdown, ScrollPage, SnackbarHost, TopAppBar, TopAppBarVariant, Variant,
 };
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
-use gpui_pocket_ui::theme::{Appearance, Theme};
+use gpui_pocket_ui::theme::{Appearance, Shapes, Theme};
 
 actions!(
     gallery,
@@ -235,6 +235,20 @@ pub const SUBTEXT: u32 = 0xC4C6D0;
 #[expect(missing_docs, reason = "baseline")]
 pub const LIGHT_SUBTEXT: u32 = 0x44474F;
 
+/// The corners of the "Rounded 12" setting.
+const ROUNDED: Shapes = Shapes {
+    button: 12.0,
+    icon_button: 12.0,
+    field: 12.0,
+    search_bar: 12.0,
+    card: 12.0,
+    dialog: 12.0,
+    menu: 12.0,
+    sheet: 12.0,
+    chip: 12.0,
+    snackbar: 12.0,
+};
+
 // ── Router ───────────────────────────────────────────────────────────────────
 
 /// Top-level view: it owns the current screen and what the pages change.
@@ -321,6 +335,18 @@ impl Router {
         cx.notify();
     }
 
+    /// Switch between the Material corners and [`ROUNDED`].
+    fn toggle_shapes(&mut self, cx: &mut Context<Self>) {
+        let mut theme = Theme::get(cx);
+        theme.shapes = if theme.shapes == ROUNDED {
+            Shapes::default()
+        } else {
+            ROUNDED
+        };
+        cx.set_global(theme);
+        cx.notify();
+    }
+
     fn close_dialog(&mut self, answer: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         self.dialog.close(window, cx);
         self.answer = Some(answer);
@@ -352,6 +378,12 @@ impl Router {
             "Text 200 %"
         };
 
+        let shapes_label = if Theme::shapes(cx) == ROUNDED {
+            "Material corners"
+        } else {
+            "Rounded 12"
+        };
+
         common::column()
             .children(Screen::PAGES.map(|screen| {
                 Button::new(screen.slug(), screen.title())
@@ -362,6 +394,11 @@ impl Router {
                 Button::new("theme", theme_label)
                     .variant(Variant::Tonal)
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_dark(cx))),
+            )
+            .child(
+                Button::new("shapes", shapes_label)
+                    .variant(Variant::Tonal)
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_shapes(cx))),
             )
             .child(
                 Button::new("text-size", text_label)
