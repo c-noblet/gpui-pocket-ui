@@ -29,6 +29,8 @@
 //! view. Under 240 dp of room the margin and the padding shrink, and when the room is also
 //! 480 dp wide the actions sit at the right of the scrolling part.
 //!
+//! The title is the theme's [`DialogTitle`](crate::theme::DialogTitle).
+//!
 //! <https://m3.material.io/components/dialogs/specs>
 
 use std::rc::Rc;
@@ -43,7 +45,7 @@ use crate::material::scroll_page::answer_autoscroll;
 use crate::material::text_field::AROUND;
 use crate::overlay::{OnDismiss, Overlay, OverlayState, Room};
 use crate::pressable::OnClick;
-use crate::theme::{Colors, Theme};
+use crate::theme::{Colors, DialogTitle, Theme};
 
 /// Padding inside the container.
 const PADDING: f32 = 24.0;
@@ -60,9 +62,6 @@ const LOW_GAP: f32 = 4.0;
 const WIDE_ROOM: f32 = 480.0;
 /// The most of the width that actions beside the rest take.
 const SIDE_ACTIONS: f32 = 0.6;
-/// Title size and line, in rems so that they follow the text size.
-const TITLE_SIZE: f32 = 1.5;
-const TITLE_LINE: f32 = 2.0;
 /// Text size and line.
 const BODY_SIZE: f32 = 0.875;
 const BODY_LINE: f32 = 1.25;
@@ -195,7 +194,7 @@ impl From<Dialog<'_>> for Overlay {
 impl Content {
     /// The title, the text and the children.
     fn above(
-        title: SharedString,
+        (title, style): (SharedString, DialogTitle),
         body: Option<SharedString>,
         children: Vec<AnyElement>,
         low: bool,
@@ -208,8 +207,10 @@ impl Content {
             .gap(px(if low { LOW_GAP } else { GAP }))
             .child(
                 div()
-                    .text_size(rems(TITLE_SIZE))
-                    .line_height(rems(TITLE_LINE))
+                    .debug_selector(|| "dialog-title".into())
+                    .text_size(rems(style.size()))
+                    .line_height(rems(style.line()))
+                    .font_weight(style.weight)
                     .text_color(colors.on_surface)
                     .child(title),
             )
@@ -266,7 +267,8 @@ impl RenderOnce for Content {
         let low = self.room.is_low();
         let beside = low && self.room.width() >= px(WIDE_ROOM);
         let key = ElementId::Name(format!("dialog-scroll-{}", self.title).into());
-        let above = Self::above(self.title, self.body, self.children, low, &colors);
+        let title = (self.title, Theme::text(cx).dialog_title);
+        let above = Self::above(title, self.body, self.children, low, &colors);
         let above = scrolling(above, key, window, cx);
         let actions = div()
             .flex()

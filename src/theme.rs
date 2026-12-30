@@ -325,6 +325,41 @@ impl Default for ButtonText {
     }
 }
 
+/// The title of a [`Dialog`](crate::material::Dialog) and of a
+/// [`SimpleDialog`](crate::material::SimpleDialog). The title of a full screen dialog is
+/// that of a top bar, and the one of a rich tooltip a subhead: neither follows it.
+///
+/// Lengths are as in [`ButtonText`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DialogTitle {
+    /// The font size, 24 by default.
+    pub size: f32,
+    /// The line height, 32 by default.
+    pub line: f32,
+    /// The weight, normal by default.
+    pub weight: FontWeight,
+}
+
+impl DialogTitle {
+    pub(crate) fn size(&self) -> f32 {
+        self.size / REM
+    }
+
+    pub(crate) fn line(&self) -> f32 {
+        self.line / REM
+    }
+}
+
+impl Default for DialogTitle {
+    fn default() -> Self {
+        Self {
+            size: 24.0,
+            line: 32.0,
+            weight: FontWeight::NORMAL,
+        }
+    }
+}
+
 /// The text styles an app may change.
 ///
 /// Name the fields you set and end a literal with `..Default::default()`: more may come.
@@ -332,6 +367,8 @@ impl Default for ButtonText {
 pub struct Texts {
     /// The label of the buttons.
     pub button: ButtonText,
+    /// The title of a dialog.
+    pub dialog_title: DialogTitle,
 }
 
 impl Texts {
@@ -339,13 +376,18 @@ impl Texts {
     fn cleaned(self) -> Self {
         // `max` also turns NaN into 0.
         let clean = |length: f32| length.max(0.0);
-        let button = self.button;
+        let (button, title) = (self.button, self.dialog_title);
         Self {
             button: ButtonText {
                 size: clean(button.size),
                 line: clean(button.line),
                 icon: clean(button.icon),
                 ..button
+            },
+            dialog_title: DialogTitle {
+                size: clean(title.size),
+                line: clean(title.line),
+                ..title
             },
         }
     }

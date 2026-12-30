@@ -11,7 +11,8 @@
 //! )
 //! ```
 //!
-//! The app closes the dialog from the click of a choice.
+//! The app closes the dialog from the click of a choice. The title is the theme's
+//! [`DialogTitle`](crate::theme::DialogTitle).
 //!
 //! <https://m3.material.io/components/dialogs/specs>
 //!
@@ -37,9 +38,6 @@ use crate::theme::Theme;
 const PADDING: f32 = 24.0;
 /// Room between the title and the choices.
 const GAP: f32 = 16.0;
-/// Title size and line, in rems so that they follow the text size.
-const TITLE_SIZE: f32 = 1.5;
-const TITLE_LINE: f32 = 2.0;
 /// The smallest height of a choice.
 const OPTION: f32 = 56.0;
 /// Room between the icon and the label.
@@ -176,6 +174,7 @@ impl From<SimpleDialog<'_>> for Overlay {
 impl RenderOnce for Content {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
+        let title = Theme::text(cx).dialog_title;
         div()
             .flex()
             .flex_col()
@@ -187,8 +186,10 @@ impl RenderOnce for Content {
                 div()
                     .px(px(PADDING))
                     .pb(px(GAP))
-                    .text_size(rems(TITLE_SIZE))
-                    .line_height(rems(TITLE_LINE))
+                    .debug_selector(|| "dialog-title".into())
+                    .text_size(rems(title.size()))
+                    .line_height(rems(title.line()))
+                    .font_weight(title.weight)
                     .text_color(colors.on_surface)
                     .child(self.title),
             )

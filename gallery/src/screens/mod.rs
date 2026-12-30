@@ -42,7 +42,7 @@ use gpui_pocket_ui::material::{
     Button, Dialog, Markdown, ScrollPage, SnackbarHost, TopAppBar, TopAppBarVariant, Variant,
 };
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
-use gpui_pocket_ui::theme::{Appearance, ButtonText, Shapes, Theme};
+use gpui_pocket_ui::theme::{Appearance, ButtonText, DialogTitle, Shapes, Theme};
 
 actions!(
     gallery,
@@ -259,6 +259,15 @@ fn large_labels() -> ButtonText {
     }
 }
 
+/// The title of the "Small titles" setting.
+fn small_title() -> DialogTitle {
+    DialogTitle {
+        size: 18.0,
+        line: 24.0,
+        weight: FontWeight::SEMIBOLD,
+    }
+}
+
 // ── Router ───────────────────────────────────────────────────────────────────
 
 /// Top-level view: it owns the current screen and what the pages change.
@@ -379,7 +388,22 @@ impl Router {
                 ButtonText::default()
             };
         };
-        let settings = [("labels", labels, toggle_labels)];
+        let titles = if Theme::text(cx).dialog_title == DialogTitle::default() {
+            "Small dialog titles"
+        } else {
+            "Material dialog titles"
+        };
+        let toggle_titles: fn(&mut Theme) = |theme| {
+            theme.text.dialog_title = if theme.text.dialog_title == DialogTitle::default() {
+                small_title()
+            } else {
+                DialogTitle::default()
+            };
+        };
+        let settings = [
+            ("labels", labels, toggle_labels),
+            ("titles", titles, toggle_titles),
+        ];
         settings
             .map(|(id, label, change)| {
                 Button::new(id, label)

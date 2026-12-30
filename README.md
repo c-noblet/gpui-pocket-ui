@@ -114,6 +114,10 @@ the side of a leading icon (18), in dp at 100 % text; size and line follow the t
 the snackbar action and the dialog actions follow it. A button grows taller only when the
 label does not fit its height.
 
+`Theme::text.dialog_title` is the title of `Dialog` and `SimpleDialog`: size (24), line
+(32) and weight (normal). `FullScreenDialog` keeps the title of its top bar, and a rich
+tooltip its subhead.
+
 End a literal of `Theme`, and of the structs inside it, with `..Default::default()`: a later
 version may add a field.
 

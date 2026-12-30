@@ -12,9 +12,10 @@ use gpui::{
 
 use crate::icon::CLOSE;
 use crate::material::segmented::SegmentedButton;
-use crate::material::{Button, Fab, SplitButton, Variant};
+use crate::material::{Button, Dialog, Fab, SimpleDialog, SplitButton, Variant};
+use crate::overlay::{Overlay, OverlayHost, OverlayState};
 use crate::test_support::{filled, open};
-use crate::theme::{ButtonText, Colors, Theme};
+use crate::theme::{ButtonText, Colors, DialogTitle, Theme};
 
 struct Page;
 
@@ -121,4 +122,61 @@ fn the_leading_icon_size_is_the_themes(cx: &mut TestAppContext) {
     let big = bounds(show(cx, wide, 16.0));
     assert_eq!(big[2].size.width - small[2].size.width, px(12.0));
     assert_eq!(big[0].size.width, small[0].size.width);
+}
+
+struct Titled {
+    state: OverlayState,
+    simple: bool,
+}
+
+impl Render for Titled {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let overlay: Overlay = if self.simple {
+            SimpleDialog::new(&self.state, "Title", |_, _, _| {}).into()
+        } else {
+            Dialog::new(&self.state, "Title", |_, _, _| {}).into()
+        };
+        OverlayHost::new(div().size_full()).overlay(overlay)
+    }
+}
+
+fn title_height(cx: &mut TestAppContext, title: DialogTitle, simple: bool, rem: f32) -> Pixels {
+    let (page, cx) = open(cx, |_, cx| {
+        let mut theme = Theme::get(cx);
+        theme.text.dialog_title = title;
+        cx.set_global(theme);
+        Titled {
+            state: OverlayState::new(cx),
+            simple,
+        }
+    });
+    cx.update(|window, app| {
+        window.set_rem_size(px(rem));
+        page.update(app, |page, cx| page.state.open(window, cx));
+        window.refresh();
+    });
+    cx.run_until_parked();
+    cx.debug_bounds("dialog-title")
+        .expect("no title")
+        .size
+        .height
+}
+
+#[gpui::test]
+fn both_dialogs_take_the_title_of_the_theme(cx: &mut TestAppContext) {
+    let material = DialogTitle::default();
+    assert_eq!([material.size, material.line], [24.0, 32.0]);
+    assert_eq!(material.weight, gpui::FontWeight::NORMAL);
+    let small = DialogTitle {
+        size: 18.0,
+        line: 24.0,
+        ..material
+    };
+    for simple in [false, true] {
+        // The simple dialog pads its title by 16 below.
+        let below = if simple { px(16.0) } else { px(0.0) };
+        assert_eq!(title_height(cx, material, simple, 16.0), px(32.0) + below);
+        assert_eq!(title_height(cx, small, simple, 16.0), px(24.0) + below);
+        assert_eq!(title_height(cx, small, simple, 32.0), px(48.0) + below);
+    }
 }
