@@ -1,8 +1,9 @@
 //! Rows that are swiped and rows that are reordered.
 
-use gpui::{Context, Div, SharedString, prelude::*};
+use gpui::{Context, Div, Hsla, SharedString, prelude::*};
 use gpui_pocket_ui::icon::{CHECK, CLOSE};
-use gpui_pocket_ui::material::{ListTile, ReorderItem, ReorderList, SwipeAction, SwipeRow};
+use gpui_pocket_ui::material::{Card, ListTile, ReorderItem, ReorderList, SwipeAction, SwipeRow};
+use gpui_pocket_ui::theme::Colors;
 
 use super::Router;
 use crate::common::{column, section_label};
@@ -59,6 +60,21 @@ fn action(
     )
 }
 
+/// What a card and the rows in it are filled with: white on a light page.
+fn white(colors: &Colors) -> Hsla {
+    colors.surface_container_lowest
+}
+
+/// A card and a swiped row of the same role, so that the card keeps its corners.
+fn in_a_card(cx: &mut Context<Router>) -> Card {
+    let content = ListTile::new("carded", "Message in a card");
+    Card::new("white-card", "Rows in a card").fill(white).child(
+        SwipeRow::new("white-row", "Actions for the message in a card", content)
+            .end_action(action(cx, ("white-delete", 0), "Delete", CLOSE).destructive())
+            .fill(white),
+    )
+}
+
 /// The page.
 pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
     let done = router
@@ -80,6 +96,8 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
             .start_action(action(cx, ("archive", row), "Archive", CHECK))
             .end_action(action(cx, ("delete", row), "Delete", CLOSE).destructive())
         }))
+        .child(section_label("In a card"))
+        .child(in_a_card(cx))
         .child(section_label("Reorderable list"))
         .child(reorder(router, cx))
 }

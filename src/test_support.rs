@@ -124,6 +124,23 @@ pub(crate) fn filled(cx: &mut VisualTestContext, color: Hsla) -> Vec<Bounds<Pixe
     })
 }
 
+/// Where each quad with a border of `color` is, in dp.
+pub(crate) fn bordered(cx: &mut VisualTestContext, color: Hsla) -> Vec<Bounds<Pixels>> {
+    cx.update(|window, _| {
+        let scale = window.scale_factor();
+        let dp = |length: gpui::ScaledPixels| px(length.as_f32() / scale);
+        window
+            .painted_quads()
+            .iter()
+            .filter(|quad| quad.border_color == color)
+            .map(|quad| {
+                let (at, of) = (quad.bounds.origin, quad.bounds.size);
+                bounds(point(dp(at.x), dp(at.y)), size(dp(of.width), dp(of.height)))
+            })
+            .collect()
+    })
+}
+
 /// The corner radius, in dp, of the top left of every quad of the last frame.
 pub(crate) fn radii(cx: &mut VisualTestContext) -> Vec<f32> {
     cx.update(|window, _| {

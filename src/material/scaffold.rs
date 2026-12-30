@@ -23,9 +23,11 @@
 //! [`Scaffold.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Scaffold.kt
 
 use gpui::accesskit::Role;
-use gpui::{AnyElement, App, ElementId, SharedString, Window, WindowInsets, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, ElementId, Hsla, SharedString, Window, WindowInsets, div, prelude::*, px,
+};
 
-use crate::theme::Theme;
+use crate::theme::{Colors, Theme};
 
 /// Room around what floats, and between two such things.
 const FLOAT: f32 = 16.0;
@@ -42,6 +44,7 @@ pub struct Scaffold {
     snackbar: Option<AnyElement>,
     scrolls: bool,
     embedded: bool,
+    fill: Option<fn(&Colors) -> Hsla>,
     #[cfg(test)]
     insets: Option<WindowInsets>,
 }
@@ -59,9 +62,17 @@ impl Scaffold {
             snackbar: None,
             scrolls: true,
             embedded: false,
+            fill: None,
             #[cfg(test)]
             insets: None,
         }
+    }
+
+    /// The role behind the screen, `surface` without it. The bars have their own
+    /// `fill`.
+    pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
+        self.fill = Some(fill);
+        self
     }
 
     /// The bar over the body.
@@ -157,7 +168,7 @@ impl RenderOnce for Scaffold {
             .flex()
             .flex_col()
             .size_full()
-            .bg(colors.surface)
+            .bg(self.fill.map_or(colors.surface, |fill| fill(&colors)))
             .text_color(colors.on_surface)
             .pt(clear.top)
             .pl(clear.left)

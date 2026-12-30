@@ -22,7 +22,7 @@ Copy `src/material/button.rs` (a control) or `src/material/dialog.rs` with its t
 - **Disabled**: `pressable` handles focus and the tree; draw fill `on_surface` at 0.12 and content at 0.38.
 - **Text**: size and line height in `rems` (pixels of the Material type scale / 16). No fixed width or height around text: use `min_w`, `min_h`, `max_w`, let it wrap (`min_w_0` on the flex child).
 - **Target**: at least `TARGET` (48 dp) each way. What is drawn may be smaller inside it: a text field lower than 48 keeps its pointer handlers on a wrapper of 48.
-- **Background**: a box the app may fill takes `fill(fn(&Colors) -> Hsla)`, never a colour, and keeps its own look without it.
+- **Background**: a box the app may fill takes `fill(fn(&Colors) -> Hsla)`, never a colour, and keeps its own look without it. A row in a card is the case to watch: gpui clips to rectangles, so a row paints `fill` only while it moves and is transparent at rest, `fill` being the colour of what it is on.
 - **Strings**: the Component writes none. Labels, also of icons, come from the app.
 - **Icons**: `Icon::new(path, label)` when it is the whole content, a bare path next to text. SVG only, no emoji, no glyph such as "✓". A new shipped icon is a Material Symbol added to `src/icon.rs`.
 - **Overlay** (dialog, sheet, drawer, menu, search view): the app holds an `OverlayState`; the Component becomes an `Overlay` with a label, a role, a `Placement` and an `on_dismiss`. Never draw your own scrim or bind Back.

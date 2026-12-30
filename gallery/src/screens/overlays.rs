@@ -163,6 +163,7 @@ fn event<'a>(state: &'a State, cx: &mut Context<Router>) -> FullScreenDialog<'a>
     let pick: Pick = |s| &mut s.event;
     FullScreenDialog::new(&state.event, "New event", "Close", closes(cx, pick, None))
         .action("Save", closes(cx, pick, Some("Event saved")))
+        .fill(|colors| colors.surface_container_lowest)
         .child(gpui::div().child("What the event needs goes here. ".repeat(40)))
 }
 
@@ -290,6 +291,7 @@ pub(crate) fn host(host: OverlayHost, state: &State, cx: &mut Context<Router>) -
         .overlay(publish(state, cx))
         .overlay(
             destinations("modal", state, cx)
+                .fill(|colors| colors.surface_container_high)
                 .modal(&state.drawer, closes(cx, |s| &mut s.drawer, None)),
         )
 }

@@ -22,14 +22,15 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, DismissEvent, SharedString, Window, div, prelude::*, px, rems,
+    AnyElement, App, ClickEvent, DismissEvent, Hsla, SharedString, Window, div, prelude::*, px,
+    rems,
 };
 
 use crate::icon::{self, Icon};
 use crate::material::button::{Button, Variant};
 use crate::overlay::{OnDismiss, Overlay, OverlayState, Placement};
 use crate::pressable::OnClick;
-use crate::theme::Theme;
+use crate::theme::{Colors, Theme};
 
 /// The smallest height of the top bar.
 const BAR: f32 = 64.0;
@@ -54,6 +55,7 @@ struct Content {
     on_dismiss: OnDismiss,
     action: Option<(SharedString, OnClick)>,
     children: Vec<AnyElement>,
+    fill: Option<fn(&Colors) -> Hsla>,
 }
 
 impl<'a> FullScreenDialog<'a> {
@@ -73,8 +75,15 @@ impl<'a> FullScreenDialog<'a> {
                 on_dismiss: Rc::new(on_dismiss),
                 action: None,
                 children: Vec::new(),
+                fill: None,
             },
         }
+    }
+
+    /// The role behind the whole dialog, `surface` without it.
+    pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
+        self.content.fill = Some(fill);
+        self
     }
 
     /// The action at the end of the top bar.
@@ -97,11 +106,12 @@ impl<'a> FullScreenDialog<'a> {
 impl From<FullScreenDialog<'_>> for Overlay {
     fn from(dialog: FullScreenDialog<'_>) -> Self {
         let title = dialog.content.title.clone();
+        let backdrop = dialog.content.fill.unwrap_or(|colors| colors.surface);
         let on_dismiss = dialog.content.on_dismiss.clone();
         Overlay::new(dialog.state, title, dialog.content, on_dismiss)
             .placement(Placement::Full)
             .scrim_dismisses(false)
-            .backdrop(|colors| colors.surface)
+            .backdrop(backdrop)
     }
 }
 
@@ -122,7 +132,7 @@ impl RenderOnce for Content {
             .flex_col()
             .flex_1()
             .min_h_0()
-            .bg(colors.surface)
+            .bg(self.fill.map_or(colors.surface, |fill| fill(&colors)))
             .child(
                 div()
                     .flex()

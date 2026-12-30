@@ -2,7 +2,7 @@
 
 use gpui::{Div, div, prelude::*, px};
 use gpui_pocket_ui::icon::CHECK;
-use gpui_pocket_ui::material::{Avatar, AvatarStatus, Bone, Skeleton, StatCard, Trend};
+use gpui_pocket_ui::material::{Avatar, AvatarStatus, Bone, Card, Skeleton, StatCard, Trend};
 
 use crate::common::{column, section_label};
 
@@ -52,6 +52,21 @@ fn avatars() -> Div {
                 .children(group)
                 .child(Avatar::new("done", "Reviewed").icon(CHECK).size(56.0)),
         )
+        .child(carded_avatars())
+}
+
+/// Avatars in a card: their rings take the colour of the card.
+fn carded_avatars() -> Card {
+    let group = ["Dee", "Eli"].map(|name| {
+        let initial = name.get(..1).unwrap_or_default();
+        div().mr(px(-8.0)).child(
+            Avatar::new(name, name)
+                .initials(initial)
+                .ring()
+                .fill(|colors| colors.surface_container_highest),
+        )
+    });
+    Card::new("avatar-card", "Avatars in a card").child(div().flex().items_center().children(group))
 }
 
 fn stat_cards() -> Div {

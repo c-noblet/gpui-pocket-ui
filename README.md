@@ -133,6 +133,25 @@ TextField::new("amount", "Amount", cx)
     .height(48.0);
 ```
 
+A box that imposes a background takes `fill(|colors| ..)` to name another role: `Card`,
+`SwipeRow`, `ReorderList`, `TabBar`, `TopAppBar` (at rest; scrolled, it stays
+`surface container`), `Scaffold`, `NavigationRail`, `NavigationDrawer`, `FullScreenDialog`
+and `Avatar` (the edge that cuts it out). `fill` takes a role, so it follows light and dark.
+
+gpui clips to rectangles, so a row that is painted covers the rounded corners of the card
+that holds it. With `fill`, a `SwipeRow` or `ReorderList` is transparent at rest and painted
+only while it moves: give it the role of what it is on. White rows in a white card:
+
+```rust,ignore
+fn white(colors: &Colors) -> Hsla {
+    colors.surface_container_lowest
+}
+
+Card::new("mail", "Mail").fill(white).child(
+    SwipeRow::new("lunch", "Actions for Lunch", tile).end_action(delete).fill(white),
+);
+```
+
 Put an `OverlayHost` at the root of the window for dialogs:
 `OverlayHost::new(page).overlay(Dialog::new(&self.dialog, "Title", cx.listener(Self::keep)))`.
 

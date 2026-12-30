@@ -133,6 +133,7 @@ pub struct TabBar {
     variant: TabBarVariant,
     scrollable: bool,
     tabs: Vec<Tab>,
+    fill: Option<fn(&Colors) -> Hsla>,
 }
 
 impl TabBar {
@@ -144,6 +145,7 @@ impl TabBar {
             variant: TabBarVariant::Primary,
             scrollable: false,
             tabs: Vec::new(),
+            fill: None,
         }
     }
 
@@ -156,6 +158,12 @@ impl TabBar {
     /// Give each tab its own width, and scroll sideways.
     pub fn scrollable(mut self, scrollable: bool) -> Self {
         self.scrollable = scrollable;
+        self
+    }
+
+    /// The role behind the tabs, `surface` without it.
+    pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
+        self.fill = Some(fill);
         self
     }
 
@@ -344,7 +352,7 @@ impl RenderOnce for TabBar {
             .flex_col()
             .flex_none()
             .w_full()
-            .bg(colors.surface)
+            .bg(self.fill.map_or(colors.surface, |fill| fill(&colors)))
             .child(hold(div().w_full().child(row)))
             .child(div().h(px(1.0)).bg(colors.outline_variant))
     }

@@ -17,6 +17,10 @@
 //!     .child(Button::new("retry", "Retry").variant(Variant::Text));
 //! ```
 //!
+//! [`Card::fill`] replaces the fill of any variant; the outline and the shadow stay.
+//! White rows in a white card: give the card and the list the same role,
+//! `surface_container_lowest`, with [`Card::fill`] and `SwipeRow::fill`.
+//!
 //! <https://m3.material.io/components/cards/specs>
 //!
 //! The numbers come from the source of androidx.compose.material3 (Apache-2.0):
@@ -31,8 +35,8 @@ use std::rc::Rc;
 
 use gpui::accesskit::Role;
 use gpui::{
-    AnyElement, App, ClickEvent, Div, ElementId, FontWeight, SharedString, Window, div, prelude::*,
-    px, rems,
+    AnyElement, App, ClickEvent, Div, ElementId, FontWeight, Hsla, SharedString, Window, div,
+    prelude::*, px, rems,
 };
 
 use crate::a11y::{Flag, flag};
@@ -79,6 +83,7 @@ pub struct Card {
     parts: Vec<Part>,
     disabled: bool,
     on_click: Option<OnClick>,
+    fill: Option<fn(&Colors) -> Hsla>,
 }
 
 impl Card {
@@ -91,12 +96,19 @@ impl Card {
             parts: Vec::new(),
             disabled: false,
             on_click: None,
+            fill: None,
         }
     }
 
     /// How it stands out.
     pub fn variant(mut self, variant: CardVariant) -> Self {
         self.variant = variant;
+        self
+    }
+
+    /// The role it is filled with, instead of that of its variant.
+    pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
+        self.fill = Some(fill);
         self
     }
 
@@ -180,6 +192,7 @@ impl RenderOnce for Card {
         let pressed = self.on_click.is_some();
         let radius = Theme::shapes(cx).card;
         let drawn = surface(self.variant, radius, &colors)
+            .when_some(self.fill, |card, fill| card.bg(fill(&colors)))
             .when(pressed && !self.disabled, |card| {
                 card.child(state_layer(colors.on_surface).rounded(px(radius)))
             })

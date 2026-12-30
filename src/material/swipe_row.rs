@@ -10,6 +10,10 @@
 //! the finger past 56 dp runs it, and the row goes back. What the action does to the list
 //! is the app's. A finger that moves up or down scrolls the page, as anywhere else.
 //!
+//! **Background.** A row is painted `surface`. gpui clips to rectangles, so that paint
+//! covers the rounded corners of a card that holds the row. [`SwipeRow::fill`] names the
+//! colour of what the row is on: the row is then painted only while it is swiped.
+//!
 //! **Keyboard and screen reader.** The button at the end of the row shows the same actions
 //! under it, and hides them.
 //!
@@ -21,8 +25,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, Div, ElementId, Entity, Pixels, SharedString, Stateful, Window,
-    div, prelude::*, px, rems,
+    AnyElement, App, ClickEvent, Div, ElementId, Entity, Hsla, Pixels, SharedString, Stateful,
+    Window, div, prelude::*, px, rems,
 };
 
 use super::button::{Button, Variant};
@@ -81,6 +85,7 @@ pub struct SwipeRow {
     content: AnyElement,
     start: Option<SwipeAction>,
     end: Option<SwipeAction>,
+    fill: Option<fn(&Colors) -> Hsla>,
 }
 
 impl SwipeRow {
@@ -97,7 +102,16 @@ impl SwipeRow {
             content: content.into_any_element(),
             start: None,
             end: None,
+            fill: None,
         }
+    }
+
+    /// The colour of what the row is on, such as
+    /// `|colors| colors.surface_container_lowest` in a card filled with it. The row is
+    /// transparent at rest and takes it while it is swiped.
+    pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
+        self.fill = Some(fill);
+        self
     }
 
     /// Run by a swipe to the right.
@@ -198,6 +212,15 @@ fn front(id: ElementId, label: SharedString, content: AnyElement, open: &Entity<
         .child(more)
 }
 
+/// Paints the row: always `surface`, or what [`SwipeRow::fill`] names while it moves.
+fn painted(front: Div, fill: Option<fn(&Colors) -> Hsla>, moving: bool, colors: &Colors) -> Div {
+    match fill {
+        None => front.bg(colors.surface),
+        Some(fill) if moving => front.bg(fill(colors)),
+        Some(_) => front,
+    }
+}
+
 /// Runs the action of the side a swipe past the threshold went to.
 fn swiped(row: Stateful<Div>, track: Entity<Track>, runs: [Option<OnClick>; 2]) -> Stateful<Div> {
     let [start, end] = runs;
@@ -235,9 +258,8 @@ impl RenderOnce for SwipeRow {
         };
         let under = under.map(|action| behind(action, distance, &colors));
 
-        let front = front(self.id.clone(), self.actions_label, self.content, &open)
-            .left(distance)
-            .bg(colors.surface);
+        let front = front(self.id.clone(), self.actions_label, self.content, &open).left(distance);
+        let front = painted(front, self.fill, distance != px(0.0), &colors);
         let row = div()
             .id((self.id.clone(), "swipe"))
             .relative()

@@ -50,6 +50,34 @@ fn section(
         }))
 }
 
+/// The bars and the rail on a role of the app's choice.
+fn filled() -> Div {
+    column()
+        .child(
+            TopAppBar::new("bar-filled", "Filled bar").fill(|colors| colors.surface_container_high),
+        )
+        .child(
+            TabBar::new("tabs-filled", "Filled tabs")
+                .fill(|colors| colors.surface_container_high)
+                .tab(Tab::new("filled-tab", "Filled tab").selected(true)),
+        )
+        .child(
+            div().h(px(96.0)).child(
+                NavigationRail::new("rail-filled", "Filled rail")
+                    .fill(|colors| colors.surface_container_high)
+                    .destination(Destination::new("filled-place", "Filled place", MENU)),
+            ),
+        )
+        .child(
+            div().h(px(96.0)).child(
+                Scaffold::new("scaffold-filled", "Filled screen")
+                    .embedded()
+                    .fill(|colors| colors.surface_container_high)
+                    .body(div().p_4().child("Filled body")),
+            ),
+        )
+}
+
 /// The page.
 pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
     bars(column())
@@ -96,6 +124,8 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
                     .destination(place(router, cx, "rail-find", "Find", SEARCH, 1).badge("3")),
             ),
         )
+        .child(section_label("On another background"))
+        .child(filled())
         .child(section_label("Scaffold"))
         .child(
             div().h(px(240.0)).child(

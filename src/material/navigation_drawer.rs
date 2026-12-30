@@ -33,7 +33,7 @@ use std::time::Instant;
 
 use gpui::accesskit::Role;
 use gpui::{
-    App, ClickEvent, DismissEvent, DispatchPhase, ElementId, Entity, Pixels, ScrollEvent,
+    App, ClickEvent, DismissEvent, DispatchPhase, ElementId, Entity, Hsla, Pixels, ScrollEvent,
     SharedString, Window, canvas, div, prelude::*, px, rems,
 };
 
@@ -41,7 +41,7 @@ use super::badge::{BadgeVariant, mark};
 use super::row::{Look, Row};
 use crate::overlay::{OnDismiss, Overlay, OverlayState, Placement};
 use crate::sideways::{Sideways, Step};
-use crate::theme::Theme;
+use crate::theme::{Colors, Theme};
 
 /// The widest drawer.
 const WIDTH: f32 = 360.0;
@@ -238,6 +238,7 @@ pub struct NavigationDrawer {
     entries: Vec<Entry>,
     /// Set for a modal one.
     on_dismiss: Option<OnDismiss>,
+    fill: Option<fn(&Colors) -> Hsla>,
 }
 
 impl NavigationDrawer {
@@ -248,6 +249,7 @@ impl NavigationDrawer {
             label: label.into(),
             entries: Vec::new(),
             on_dismiss: None,
+            fill: None,
         }
     }
 
@@ -266,6 +268,13 @@ impl NavigationDrawer {
     /// Add a line between two groups.
     pub fn divider(mut self) -> Self {
         self.entries.push(Entry::Divider);
+        self
+    }
+
+    /// The role behind the entries: `surface` without it, or `surface container low`
+    /// over the page.
+    pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
+        self.fill = Some(fill);
         self
     }
 
@@ -329,13 +338,15 @@ impl RenderOnce for NavigationDrawer {
                 .child(follow(swipe, on_dismiss))
                 .flex_1()
                 .rounded_r(px(RADIUS))
-                .bg(colors.surface_container_low)
+                .bg(self
+                    .fill
+                    .map_or(colors.surface_container_low, |fill| fill(&colors)))
         } else {
             drawer
                 .w(px(WIDTH))
                 .role(Role::Navigation)
                 .aria_label(self.label)
-                .bg(colors.surface)
+                .bg(self.fill.map_or(colors.surface, |fill| fill(&colors)))
         }
     }
 }

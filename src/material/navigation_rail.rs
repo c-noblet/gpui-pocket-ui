@@ -24,10 +24,10 @@
 //! [`NavigationRail.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationRail.kt
 
 use gpui::accesskit::Role;
-use gpui::{AnyElement, App, ElementId, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, ElementId, Hsla, SharedString, Window, div, prelude::*, px};
 
 use super::destination::Destination;
-use crate::theme::Theme;
+use crate::theme::{Colors, Theme};
 
 /// Width of the rail, and the most it grows to for long labels.
 const WIDTH: f32 = 80.0;
@@ -46,6 +46,7 @@ pub struct NavigationRail {
     label: SharedString,
     header: Option<AnyElement>,
     destinations: Vec<Destination>,
+    fill: Option<fn(&Colors) -> Hsla>,
 }
 
 impl NavigationRail {
@@ -56,6 +57,7 @@ impl NavigationRail {
             label: label.into(),
             header: None,
             destinations: Vec::new(),
+            fill: None,
         }
     }
 
@@ -63,6 +65,12 @@ impl NavigationRail {
     /// button.
     pub fn header(mut self, element: impl IntoElement) -> Self {
         self.header = Some(element.into_any_element());
+        self
+    }
+
+    /// The role behind the destinations, `surface` without it.
+    pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
+        self.fill = Some(fill);
         self
     }
 
@@ -98,7 +106,7 @@ impl RenderOnce for NavigationRail {
             .gap(px(GAP))
             .py(px(GAP))
             .overflow_y_scroll()
-            .bg(colors.surface)
+            .bg(self.fill.map_or(colors.surface, |fill| fill(&colors)))
             .children(
                 self.header
                     .map(|header| div().flex_none().pb(px(HEADER_GAP)).child(header)),

@@ -22,10 +22,10 @@
 //! [`AppBar.kt`]: https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/AppBar.kt
 
 use gpui::accesskit::Role;
-use gpui::{App, Div, ElementId, SharedString, Stateful, Window, div, prelude::*, px, rems};
+use gpui::{App, Div, ElementId, Hsla, SharedString, Stateful, Window, div, prelude::*, px, rems};
 
 use super::button::Button;
-use crate::theme::Theme;
+use crate::theme::{Colors, Theme};
 
 /// Height of the row of buttons, which is the whole of a small bar.
 const ROW: f32 = 64.0;
@@ -87,6 +87,7 @@ pub struct TopAppBar {
     leading: Option<Button>,
     actions: Vec<Button>,
     scrolled: bool,
+    fill: Option<fn(&Colors) -> Hsla>,
 }
 
 impl TopAppBar {
@@ -99,6 +100,7 @@ impl TopAppBar {
             leading: None,
             actions: Vec::new(),
             scrolled: false,
+            fill: None,
         }
     }
 
@@ -117,6 +119,13 @@ impl TopAppBar {
     /// Add a button at the end.
     pub fn action(mut self, button: Button) -> Self {
         self.actions.push(button);
+        self
+    }
+
+    /// The role of the bar at rest, `surface` without it. A scrolled bar is
+    /// `surface container` either way.
+    pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
+        self.fill = Some(fill);
         self
     }
 
@@ -146,7 +155,7 @@ impl RenderOnce for TopAppBar {
         let fill = if self.scrolled {
             colors.surface_container
         } else {
-            colors.surface
+            self.fill.map_or(colors.surface, |fill| fill(&colors))
         };
         let headline = self.variant.headline();
         let (in_row, under) = match headline {

@@ -74,6 +74,7 @@ pub struct Avatar {
     status: Option<(AvatarStatus, SharedString)>,
     size: f32,
     ring: bool,
+    fill: Option<fn(&Colors) -> Hsla>,
 }
 
 impl Avatar {
@@ -88,6 +89,7 @@ impl Avatar {
             status: None,
             size: SIZE,
             ring: false,
+            fill: None,
         }
     }
 
@@ -121,14 +123,21 @@ impl Avatar {
         self
     }
 
-    /// A ring of the surface colour, for avatars that overlap.
+    /// The colour of what the avatar is on, `surface` without it: that of the ring and
+    /// of the edge of the status dot.
+    pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
+        self.fill = Some(fill);
+        self
+    }
+
+    /// A ring of the colour behind, for avatars that overlap; see [`Avatar::fill`].
     pub fn ring(mut self) -> Self {
         self.ring = true;
         self
     }
 }
 
-fn dot(status: AvatarStatus, size: f32, colors: &Colors) -> Div {
+fn dot(status: AvatarStatus, size: f32, behind: Hsla, colors: &Colors) -> Div {
     div()
         .absolute()
         .bottom_0()
@@ -136,7 +145,7 @@ fn dot(status: AvatarStatus, size: f32, colors: &Colors) -> Div {
         .size(rems(size * DOT / REM))
         .rounded_full()
         .border(px(RING))
-        .border_color(colors.surface)
+        .border_color(behind)
         .bg(status.color(colors))
 }
 
@@ -144,6 +153,7 @@ impl RenderOnce for Avatar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
         let size = self.size;
+        let behind = self.fill.map_or(colors.surface, |fill| fill(&colors));
         let spoken: SharedString = match &self.status {
             Some((_, word)) => format!("{}, {word}", self.label).into(),
             None => self.label,
@@ -157,9 +167,7 @@ impl RenderOnce for Avatar {
             .rounded_full()
             .bg(colors.primary_container)
             .text_color(colors.on_primary_container)
-            .when(self.ring, |face| {
-                face.border(px(RING)).border_color(colors.surface)
-            });
+            .when(self.ring, |face| face.border(px(RING)).border_color(behind));
         let face = match (self.image, self.initials, self.icon) {
             (Some(source), ..) => face.child(
                 img(source)
@@ -189,7 +197,10 @@ impl RenderOnce for Avatar {
             .flex_none()
             .size(rems(size / REM))
             .child(face)
-            .children(self.status.map(|(status, _)| dot(status, size, &colors)))
+            .children(
+                self.status
+                    .map(|(status, _)| dot(status, size, behind, &colors)),
+            )
     }
 }
 

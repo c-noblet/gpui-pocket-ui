@@ -457,6 +457,8 @@ mod tests {
                 // The outline and the fill of a destructive button.
                 assert!(contrast(colors.error, surface) >= 3.0);
                 assert!(contrast(colors.primary, surface) >= 3.0);
+                // The dot of an avatar that is away, on what `Avatar::fill` names.
+                assert!(contrast(colors.tertiary, surface) >= 3.0);
                 // The bar of a progress indicator on its track.
                 assert!(contrast(colors.primary, colors.secondary_container) >= 3.0);
                 // The icon in the handle of a switch that is off.

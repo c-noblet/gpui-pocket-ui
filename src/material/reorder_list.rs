@@ -12,6 +12,11 @@
 //! A finger that starts on the handle at the end of a row drags that row; one that starts
 //! anywhere else scrolls the page. The list does not scroll the page while a row is dragged.
 //!
+//! **Background.** A row is painted `surface`. gpui clips to rectangles, so that paint
+//! covers the rounded corners of a card that holds the list. [`ReorderList::fill`] names
+//! the colour of what the list is on: the rows are then painted only during a drag. The
+//! held row is `surface container high` either way.
+//!
 //! **Keyboard and screen reader.** Pressing the handle shows "Move up" and "Move down"
 //! buttons under the row, and hides them. The up and down arrows on a focused handle move
 //! the row too.
@@ -28,9 +33,9 @@ use std::rc::Rc;
 
 use gpui::accesskit::Role;
 use gpui::{
-    AnyElement, App, Bounds, DispatchPhase, Div, ElementId, Entity, HitboxBehavior, KeyDownEvent,
-    Pixels, SharedString, Stateful, TouchDragEvent, TouchPhase, Window, canvas, deferred, div,
-    prelude::*, px,
+    AnyElement, App, Bounds, DispatchPhase, Div, ElementId, Entity, HitboxBehavior, Hsla,
+    KeyDownEvent, Pixels, SharedString, Stateful, TouchDragEvent, TouchPhase, Window, canvas,
+    deferred, div, prelude::*, px,
 };
 
 use super::button::{Button, Variant};
@@ -78,6 +83,7 @@ pub struct ReorderList {
     down: SharedString,
     items: Vec<ReorderItem>,
     on_move: Option<OnMove>,
+    fill: Option<fn(&Colors) -> Hsla>,
 }
 
 impl ReorderList {
@@ -95,12 +101,21 @@ impl ReorderList {
             down: down.into(),
             items: Vec::new(),
             on_move: None,
+            fill: None,
         }
     }
 
     /// Add the next item.
     pub fn item(mut self, item: ReorderItem) -> Self {
         self.items.push(item);
+        self
+    }
+
+    /// The colour of what the list is on, such as
+    /// `|colors| colors.surface_container_lowest` in a card filled with it. The rows are
+    /// transparent at rest and take it during a drag.
+    pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
+        self.fill = Some(fill);
         self
     }
 
@@ -131,6 +146,7 @@ struct Shared {
     /// Where each row is laid out, by index.
     places: Rc<RefCell<Vec<Bounds<Pixels>>>>,
     on_move: Option<OnMove>,
+    fill: Option<fn(&Colors) -> Hsla>,
 }
 
 impl Shared {
@@ -307,7 +323,9 @@ fn row(
         .flex()
         .items_center()
         .w_full()
-        .bg(colors.surface)
+        .when(shared.fill.is_none() || drag.is_some(), |front| {
+            front.bg(shared.fill.map_or(colors.surface, |fill| fill(colors)))
+        })
         .when(held.is_some(), |front| {
             front.bg(colors.surface_container_high).shadow_lg()
         })
@@ -358,6 +376,7 @@ impl RenderOnce for ReorderList {
             open: window.use_keyed_state((self.id.clone(), "open"), cx, |_, _| None),
             places,
             on_move: self.on_move,
+            fill: self.fill,
         };
         let labels = [self.up, self.down];
         let rows: Vec<_> = self

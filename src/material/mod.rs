@@ -105,6 +105,8 @@ mod words;
 // ── Feedback & overlays ──────────────────────────────────────────────────────
 pub mod dialog;
 pub mod empty_state;
+#[cfg(test)]
+mod fill_tests;
 pub mod full_screen_dialog;
 pub mod menu;
 #[cfg(test)]
