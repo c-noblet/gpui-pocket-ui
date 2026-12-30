@@ -159,6 +159,9 @@ offer it elsewhere to keyboard and touch users. `ReorderList::hide_move_buttons(
 rows with their own up and down buttons: the handle only drags and takes the arrow keys,
 and screen readers do not find it.
 
+A long headline of a `ListTile` or an `ExpansionTile` wraps; `single_line()` keeps it on one
+line that ends in "…". A screen reader still says all of it.
+
 A snackbar whose message, action and close button do not fit on one line gives the message
 the full width and puts the two buttons under it.
 

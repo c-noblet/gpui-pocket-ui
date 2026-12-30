@@ -13,6 +13,9 @@
 //! A screen reader cannot be told "expanded", so the header's name says it, in the words
 //! the app gives.
 //!
+//! A long headline wraps. [`ExpansionTile::single_line`] cuts it with "…" instead; to show
+//! all of it once open, add it with `.when(!self.open, |tile| tile.single_line())`.
+//!
 //! <https://m3.material.io/components/lists/specs>
 
 use std::rc::Rc;
@@ -63,6 +66,13 @@ impl ExpansionTile {
     /// An SVG before the headline.
     pub fn leading_icon(mut self, path: impl Into<SharedString>) -> Self {
         self.header = self.header.leading_icon(path);
+        self
+    }
+
+    /// Keep the headline on one line, ending in "…" when it is too long, instead of
+    /// wrapping it. A screen reader still says all of it.
+    pub fn single_line(mut self) -> Self {
+        self.header = self.header.single_line();
         self
     }
 

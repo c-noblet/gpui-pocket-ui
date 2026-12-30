@@ -14,6 +14,8 @@
 //! A screen reader is given one node: the headline, the other texts after it. A control
 //! given to [`ListTile::trailing`] is a node of its own when the tile has no `on_click`.
 //!
+//! A long headline wraps. [`ListTile::single_line`] cuts it with "…" instead.
+//!
 //! <https://m3.material.io/components/lists/specs>
 //!
 //! The numbers come from the source of androidx.compose.material3 (Apache-2.0):
@@ -72,6 +74,7 @@ pub struct ListTile {
     state: Option<SharedString>,
     selected: Option<bool>,
     disabled: bool,
+    single_line: bool,
     on_click: Option<OnClick>,
 }
 
@@ -91,6 +94,7 @@ impl ListTile {
             state: None,
             selected: None,
             disabled: false,
+            single_line: false,
             on_click: None,
         }
     }
@@ -146,6 +150,13 @@ impl ListTile {
     /// Greyed, and neither pressed nor focused.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Keep the headline on one line, ending in "…" when it is too long, instead of
+    /// wrapping it. A screen reader still says all of it.
+    pub fn single_line(mut self) -> Self {
+        self.single_line = true;
         self
     }
 
@@ -224,7 +235,10 @@ impl ListTile {
             .flex_1()
             .min_w_0()
             .children(self.overline.map(|t| text(SMALL, other, t)))
-            .child(text(HEADLINE, main, self.headline))
+            .child(
+                text(HEADLINE, main, self.headline)
+                    .when(self.single_line, |headline| headline.truncate()),
+            )
             .children(self.supporting.map(|t| text(SUPPORTING, other, t)));
         let height = HEIGHTS.get(lines).copied().unwrap_or_default();
         let padding = PADDING_Y[usize::from(lines > 1)];

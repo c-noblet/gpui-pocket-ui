@@ -65,3 +65,43 @@ fn it_shows_its_content_and_says_its_state(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("report").is_some());
     conformance::node(&tree(cx), "Documents, ouvert");
 }
+
+const LONG: &str = "Enregistrer les modifications et fermer la fenêtre";
+
+struct Long {
+    single_line: bool,
+}
+
+impl Render for Long {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().w(px(240.0)).child(
+            ExpansionTile::new("long", LONG, "expanded", "collapsed")
+                .on_toggle(|_, _, _| {})
+                .when(self.single_line, |tile| tile.single_line()),
+        )
+    }
+}
+
+#[gpui::test]
+fn a_long_headline_wraps_unless_it_is_kept_on_one_line(cx: &mut TestAppContext) {
+    for (single_line, rem, wraps) in [
+        (false, 16.0, true),
+        (true, 16.0, false),
+        (false, 32.0, true),
+        (true, 32.0, false),
+    ] {
+        let (_, cx) = open(cx, |_, _| Long { single_line });
+        cx.update(|window, _| {
+            window.set_rem_size(px(rem));
+            window.refresh();
+        });
+        cx.run_until_parked();
+
+        let row = cx.debug_bounds("long").unwrap();
+        let one_line = px((rem * 1.5 + 16.0).max(56.0));
+        assert_eq!(row.size.height > one_line, wraps, "{rem} {row:?}");
+        assert!(row.right() <= px(240.0), "{row:?}");
+        // All of it is spoken.
+        conformance::node(&tree(cx), &format!("{LONG}, collapsed"));
+    }
+}

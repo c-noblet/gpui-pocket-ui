@@ -13,7 +13,11 @@ use crate::common::{column, section_label};
 #[derive(Default)]
 pub(crate) struct State {
     documents: bool,
+    long_title: bool,
 }
+
+/// Too long for one line of a phone.
+const LONG_TITLE: &str = "A title too long for one line, cut at the end of the row";
 
 /// The page.
 pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
@@ -27,6 +31,16 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
                     cx.notify();
                 }))
                 .child(ListTile::new("tile-child", "Report.pdf")),
+        )
+        .child(
+            ExpansionTile::new("long-title", LONG_TITLE, "expanded", "collapsed")
+                .single_line()
+                .expanded(router.lists.long_title)
+                .on_toggle(cx.listener(|this, _, _, cx| {
+                    this.lists.long_title = !this.lists.long_title;
+                    cx.notify();
+                }))
+                .child(ListTile::new("long-title-child", "Its content")),
         )
         .child(section_label("Cards"))
         .children(
