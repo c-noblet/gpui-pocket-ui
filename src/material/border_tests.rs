@@ -115,7 +115,8 @@ fn bounds(cx: &mut VisualTestContext, id: &'static str) -> Bounds<Pixels> {
 
 #[gpui::test]
 fn there_is_no_border_by_default(cx: &mut TestAppContext) {
-    assert_eq!(Theme::default().borders, crate::theme::Borders::default());
+    let borders = Theme::default().borders;
+    assert!(borders.menu.is_none() && borders.dialog.is_none());
     for (kind, _, _) in KINDS {
         let cx = show(cx, kind, false);
         assert!(bordered(cx, color()).is_empty(), "{kind:?}");

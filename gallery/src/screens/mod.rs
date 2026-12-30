@@ -293,15 +293,25 @@ fn white_surfaces() -> Colors {
 /// One button of the index that changes the theme: its id, its label and the change.
 type Setting = (&'static str, &'static str, fn(&mut Theme));
 
+/// Whether the outlines and icons have the roles of Material.
+fn material_roles(theme: Theme) -> bool {
+    let roles = Roles::default();
+    theme == Theme { roles, ..theme }
+}
+
+fn no_borders(theme: Theme) -> bool {
+    theme.borders.menu.is_none() && theme.borders.dialog.is_none()
+}
+
 /// The setting for the roles of outlines and icons.
 fn role_setting(cx: &App) -> Setting {
-    let label = if Theme::roles(cx) == Roles::default() {
+    let label = if material_roles(Theme::get(cx)) {
         "Coloured outlines and icons"
     } else {
         "Material outlines and icons"
     };
     let toggle: fn(&mut Theme) = |theme| {
-        theme.roles = if theme.roles == Roles::default() {
+        theme.roles = if material_roles(*theme) {
             Roles {
                 field_outline: |colors| colors.primary,
                 field_line: |colors| colors.primary,
@@ -316,13 +326,13 @@ fn role_setting(cx: &App) -> Setting {
 
 /// The settings for the menus and dialogs.
 fn surface_settings(cx: &App) -> [Setting; 2] {
-    let borders = if Theme::get(cx).borders == Borders::default() {
+    let borders = if no_borders(Theme::get(cx)) {
         "Borders"
     } else {
         "No borders"
     };
     let toggle_borders: fn(&mut Theme) = |theme| {
-        theme.borders = if theme.borders == Borders::default() {
+        theme.borders = if no_borders(*theme) {
             outlined()
         } else {
             Borders::default()

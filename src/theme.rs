@@ -414,22 +414,6 @@ pub struct Borders {
     pub dialog: Option<fn(&Colors) -> Hsla>,
 }
 
-impl PartialEq for Borders {
-    fn eq(&self, other: &Self) -> bool {
-        same_role(self.menu, other.menu) && same_role(self.dialog, other.dialog)
-    }
-}
-
-/// Whether two settings name the same function. `Theme` is comparable, and two roles
-/// that differ by address alone only make it compare as changed.
-fn same_role(a: Option<fn(&Colors) -> Hsla>, b: Option<fn(&Colors) -> Hsla>) -> bool {
-    match (a, b) {
-        (Some(a), Some(b)) => std::ptr::fn_addr_eq(a, b),
-        (None, None) => true,
-        (Some(_), None) | (None, Some(_)) => false,
-    }
-}
-
 /// The colour roles of the outlines of fields and of the icons.
 ///
 /// The default roles reach 3:1 against every surface of the baseline schemes. An app that
@@ -460,14 +444,6 @@ impl Default for Roles {
     }
 }
 
-impl PartialEq for Roles {
-    fn eq(&self, other: &Self) -> bool {
-        std::ptr::fn_addr_eq(self.field_outline, other.field_outline)
-            && std::ptr::fn_addr_eq(self.field_line, other.field_line)
-            && std::ptr::fn_addr_eq(self.icon, other.icon)
-    }
-}
-
 /// Which of the two schemes is shown.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Appearance {
@@ -485,7 +461,7 @@ pub enum Appearance {
 /// Change it later with `cx.set_global`, then `cx.refresh_windows()`. End a literal of it,
 /// and of the structs inside, with `..Default::default()`, so that a new field does not
 /// break the app.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy)]
 pub struct Theme {
     /// Used when the appearance is light.
     pub light: Colors,
@@ -505,6 +481,19 @@ pub struct Theme {
 
 impl Global for Theme {}
 
+/// Two themes are equal when they draw the same. Their roles are compared by the colours
+/// they give, since one function can have several addresses in a release build.
+impl PartialEq for Theme {
+    fn eq(&self, other: &Self) -> bool {
+        self.light == other.light
+            && self.dark == other.dark
+            && self.appearance == other.appearance
+            && self.shapes == other.shapes
+            && self.text == other.text
+            && self.role_colors() == other.role_colors()
+    }
+}
+
 impl Default for Theme {
     fn default() -> Self {
         Self {
@@ -523,6 +512,18 @@ impl Theme {
     /// The theme of the app, or the baseline when it gave none.
     pub fn get(cx: &App) -> Self {
         cx.try_global::<Self>().copied().unwrap_or_default()
+    }
+
+    /// What the borders and roles give, in the light and the dark scheme.
+    fn role_colors(&self) -> [[Option<Hsla>; 5]; 2] {
+        let roles = [
+            self.borders.menu,
+            self.borders.dialog,
+            Some(self.roles.field_outline),
+            Some(self.roles.field_line),
+            Some(self.roles.icon),
+        ];
+        [self.light, self.dark].map(|colors| roles.map(|role| role.map(|role| role(&colors))))
     }
 
     /// The corner radii a Component draws with.
@@ -697,5 +698,32 @@ mod tests {
                 assert!(contrast(colors.secondary, surface) >= 3.0);
             }
         }
+    }
+
+    #[test]
+    fn themes_are_equal_when_they_draw_the_same() {
+        let theme = Theme::default();
+        let with = |icon: fn(&Colors) -> Hsla| Theme {
+            roles: Roles {
+                icon,
+                ..Roles::default()
+            },
+            ..theme
+        };
+        // Another function than the default one, for the same colour.
+        assert_eq!(
+            with(|colors| std::convert::identity(colors.on_surface_variant)),
+            theme
+        );
+        assert_ne!(with(|colors| colors.primary), theme);
+
+        let bordered = Theme {
+            borders: Borders {
+                menu: Some(|colors| colors.outline),
+                ..Borders::default()
+            },
+            ..theme
+        };
+        assert_ne!(bordered, theme);
     }
 }
