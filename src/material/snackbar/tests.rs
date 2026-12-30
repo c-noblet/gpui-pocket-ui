@@ -156,3 +156,108 @@ fn a_long_message_stays_inside_and_grows_with_the_text(cx: &mut TestAppContext) 
     assert!(target.right() <= px(240.0), "{target:?}");
     assert!(large.right() <= px(240.0), "{large:?}");
 }
+
+const IMPORTED: &str = "Import finished. This phone now holds 3 lists.";
+
+fn resize_text(cx: &mut VisualTestContext, rem: f32) {
+    cx.update(|window, _| {
+        window.set_rem_size(px(rem));
+        window.refresh();
+    });
+    cx.run_until_parked();
+}
+
+fn with_buttons(message: &str, action: &str) -> Snackbar {
+    Snackbar::new(message.to_owned())
+        .action(action.to_owned(), |_, _, _| {})
+        .close(Icon::new(CLOSE, "Dismiss"))
+}
+
+fn at(cx: &mut VisualTestContext, id: &'static str) -> gpui::Bounds<Pixels> {
+    cx.debug_bounds(id).expect("not shown")
+}
+
+/// The bar, the message and the two buttons.
+fn parts(cx: &mut VisualTestContext) -> [gpui::Bounds<Pixels>; 4] {
+    [
+        "bar",
+        "snackbar-message",
+        "snackbar-action",
+        "snackbar-close",
+    ]
+    .map(|id| at(cx, id))
+}
+
+#[gpui::test]
+fn a_message_that_fits_stays_beside_its_buttons(cx: &mut TestAppContext) {
+    // 320 and 360 dp windows with 8 dp at each side.
+    for width in [304.0, 344.0] {
+        let (host, _, cx) = page(cx, width);
+        show(cx, &host, with_buttons("Saved", "Undo"));
+        let [bar, message, action, close] = parts(cx);
+        assert_eq!(bar.size.height, px(HEIGHT));
+        assert_eq!(message.size.height, px(HEIGHT));
+        assert!(message.right() <= action.left());
+        assert_eq!((action.top(), close.top()), (bar.top(), bar.top()));
+    }
+}
+
+#[expect(clippy::arithmetic_side_effects, reason = "test positions")]
+#[gpui::test]
+fn a_longer_message_takes_the_width_over_its_buttons(cx: &mut TestAppContext) {
+    for width in [304.0, 344.0] {
+        for rem in [16.0, 32.0] {
+            let (host, _, cx) = page(cx, width);
+            resize_text(cx, rem);
+            show(cx, &host, with_buttons(IMPORTED, "View"));
+            let [bar, message, action, close] = parts(cx);
+
+            assert_eq!(
+                message.size.width,
+                px(width - SIDE - BUTTON_SIDE),
+                "{width} {rem}"
+            );
+            assert_eq!(action.top(), message.bottom(), "no padding between");
+            assert_eq!(action.top(), close.top());
+            assert_eq!(action.right(), close.left());
+            assert_eq!(close.right(), bar.right() - px(BUTTON_SIDE));
+            assert_eq!(action.bottom(), bar.bottom());
+            for target in [action, close] {
+                assert!(target.size.width >= px(48.0) && target.size.height >= px(48.0));
+            }
+        }
+    }
+}
+
+#[gpui::test]
+fn a_very_long_action_stays_inside(cx: &mut TestAppContext) {
+    let (host, _, cx) = page(cx, 304.0);
+    resize_text(cx, 32.0);
+    let long = "Voir les trois listes importées";
+    show(cx, &host, with_buttons(IMPORTED, long));
+    let [bar, message, action, close] = parts(cx);
+    assert!(action.top() >= message.bottom());
+    assert!(action.right() <= bar.right() && close.right() <= bar.right());
+}
+
+#[gpui::test]
+fn a_message_without_an_action_keeps_the_close_beside(cx: &mut TestAppContext) {
+    let (host, _, cx) = page(cx, 344.0);
+    let shut = Icon::new(CLOSE, "Dismiss");
+    show(cx, &host, Snackbar::new(IMPORTED).close(shut));
+    let [message, close] = ["snackbar-message", "snackbar-close"].map(|id| at(cx, id));
+    assert!(message.right() <= close.left());
+    assert!(close.top() < message.bottom());
+}
+
+#[gpui::test]
+fn a_change_of_width_changes_the_layout(cx: &mut TestAppContext) {
+    let (host, _, cx) = page(cx, 344.0);
+    show(cx, &host, with_buttons("Saved to the phone", "Undo"));
+    assert_eq!(at(cx, "bar").size.height, px(HEIGHT));
+    // Large text: the same message no longer fits, then fits again.
+    resize_text(cx, 32.0);
+    assert!(at(cx, "snackbar-action").top() >= at(cx, "snackbar-message").bottom());
+    resize_text(cx, 16.0);
+    assert_eq!(at(cx, "bar").size.height, px(HEIGHT));
+}

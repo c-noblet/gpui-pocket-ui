@@ -20,6 +20,10 @@
 //! A snackbar takes no focus. With an action it stays until it is pressed or dismissed;
 //! without one it leaves after four seconds.
 //!
+//! When the message, the action and the close button do not fit on one line, the message
+//! takes the full width and the two buttons stand together under it, at the end. The
+//! width is that of the last frame, so the first one goes by the width of the window.
+//!
 //! <https://m3.material.io/components/snackbar/specs>
 //!
 //! The numbers come from the source of androidx.compose.material3 (Apache-2.0):
@@ -35,12 +39,13 @@ use std::time::Duration;
 
 use gpui::accesskit::Role;
 use gpui::{
-    App, ClickEvent, Context, Div, ElementId, Entity, FontWeight, Hsla, SharedString, Stateful,
-    Task, Window, div, prelude::*, px, rems,
+    App, ClickEvent, Context, Div, ElementId, Entity, FontWeight, Hsla, Pixels, SharedString,
+    Stateful, Task, Window, canvas, div, prelude::*, px, rems,
 };
 
+use super::words::line_width;
 use crate::icon::{Icon, glyph};
-use crate::pressable::{CONTAINER, OnClick, pressable, state_layer};
+use crate::pressable::{CONTAINER, OnClick, TARGET, pressable, state_layer};
 use crate::theme::{Colors, Theme};
 
 /// Least height.
@@ -57,6 +62,8 @@ const PADDING_Y: f32 = 14.0;
 const MESSAGE_WIDTH: f32 = 160.0;
 /// Padding beside the label of the action.
 const ACTION_PADDING: f32 = 12.0;
+/// What `pressable` keeps around what is drawn, on the two sides together.
+const INSET: f32 = 8.0;
 /// Text size and line, in rems so that they follow the text size.
 const TEXT: (f32, f32) = (0.875, 1.25);
 
@@ -149,6 +156,8 @@ pub struct SnackbarHost {
     /// Which message is shown, so that a late press does not dismiss the next one.
     shown: u64,
     timer: Option<Task<()>>,
+    /// How wide the snackbar was laid out last.
+    width: Option<Pixels>,
 }
 
 impl SnackbarHost {
@@ -167,6 +176,7 @@ impl SnackbarHost {
             queue: VecDeque::new(),
             shown: 0,
             timer: None,
+            width: None,
         }
     }
 
@@ -206,6 +216,84 @@ impl SnackbarHost {
         });
         (self.announce.clone())(&snackbar.spoken(), cx);
     }
+}
+
+/// Whether the message of `snackbar` and its buttons go on one line `width` wide. One
+/// without an action is left to wrap beside its close button.
+#[expect(clippy::arithmetic_side_effects, reason = "lengths in floats")]
+fn fits(snackbar: &Snackbar, width: Pixels, window: &Window) -> bool {
+    let Some((label, _)) = &snackbar.action else {
+        return true;
+    };
+    let message = snackbar
+        .message
+        .lines()
+        .map(|line| line_width(line, TEXT.0, FontWeight::NORMAL, window))
+        .fold(px(MESSAGE_WIDTH), Pixels::max);
+    let label = line_width(label, TEXT.0, FontWeight::MEDIUM, window);
+    let action = (label + px(2.0 * ACTION_PADDING + INSET)).max(px(TARGET));
+    let close = snackbar.close.as_ref().map_or(px(0.0), |_| px(TARGET));
+    message + action + close + px(SIDE + BUTTON_SIDE) <= width
+}
+
+/// Notes how wide the snackbar is laid out, and draws again when that changed.
+fn measure(host: Entity<SnackbarHost>) -> impl IntoElement {
+    canvas(
+        move |bounds, window, cx| {
+            let width = bounds.size.width;
+            if host.read(cx).width != Some(width) {
+                window.defer(cx, move |_, app| {
+                    host.update(app, |this, context| {
+                        this.width = Some(width);
+                        context.notify();
+                    });
+                });
+            }
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .inset_0()
+}
+
+fn message(text: SharedString, color: Hsla) -> Div {
+    div()
+        .debug_selector(|| "snackbar-message".into())
+        .text_size(rems(TEXT.0))
+        .line_height(rems(TEXT.1))
+        .text_color(color)
+        .child(text)
+}
+
+/// The message beside its buttons, or over them when `stacked`.
+fn content(
+    bar: Stateful<Div>,
+    text: SharedString,
+    buttons: [Option<Stateful<Div>>; 2],
+    stacked: bool,
+    colors: &Colors,
+) -> Stateful<Div> {
+    let text = message(text, colors.inverse_on_surface);
+    let buttons = buttons.into_iter().flatten();
+    if !stacked {
+        return bar
+            .flex_wrap()
+            .items_center()
+            .justify_end()
+            .child(text.flex_1().min_w(px(MESSAGE_WIDTH)).py(px(PADDING_Y)))
+            .children(buttons);
+    }
+    // No padding under the message: the targets have room of their own.
+    bar.flex_col()
+        .child(text.pt(px(PADDING_Y)).pr(px(SIDE - BUTTON_SIDE)))
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .justify_end()
+                .children(buttons),
+        )
 }
 
 /// Dismisses the message numbered `shown`, if it is still the one on screen.
@@ -296,18 +384,20 @@ impl Render for SnackbarHost {
             )
         });
         let buttons = action.is_some() || close.is_some();
+        let width = self
+            .width
+            .unwrap_or_else(|| window.viewport_size().width.min(px(MAX_WIDTH)));
+        let stacked = !fits(&snackbar, width, window);
         let selector = self.id.clone();
 
-        div()
+        let bar = div()
             .id(self.id.clone())
             .debug_selector(move || selector.to_string())
             .role(Role::Status)
             .aria_label(snackbar.message.clone())
             .occlude()
+            .relative()
             .flex()
-            .flex_wrap()
-            .items_center()
-            .justify_end()
             .w_full()
             .max_w(px(MAX_WIDTH))
             .min_h(px(HEIGHT))
@@ -316,19 +406,15 @@ impl Render for SnackbarHost {
             .rounded(px(Theme::shapes(cx).snackbar))
             .bg(colors.inverse_surface)
             .shadow_md()
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(MESSAGE_WIDTH))
-                    .py(px(PADDING_Y))
-                    .text_size(rems(TEXT.0))
-                    .line_height(rems(TEXT.1))
-                    .text_color(colors.inverse_on_surface)
-                    .child(snackbar.message.clone()),
-            )
-            .children(action)
-            .children(close)
-            .into_any_element()
+            .child(measure(cx.entity()));
+        content(
+            bar,
+            snackbar.message.clone(),
+            [action, close],
+            stacked,
+            &colors,
+        )
+        .into_any_element()
     }
 }
 

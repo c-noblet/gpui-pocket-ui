@@ -49,6 +49,11 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
                 .action("Undo", |_, _, _| log::info!("undone"))
                 .close(Icon::new(CLOSE, "Dismiss"))
         }))
+        .child(show("snack-stacked", "A message over its buttons", || {
+            Snackbar::new("Import finished. This phone now holds 3 lists.")
+                .action("View", |_, _, _| log::info!("viewed"))
+                .close(Icon::new(CLOSE, "Dismiss"))
+        }))
         .child(show("snack-long", "A long message", || {
             Snackbar::new("Connection lost. Changes will be sent when you are back online.")
                 .duration(SnackbarDuration::Long)
