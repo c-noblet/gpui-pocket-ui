@@ -398,6 +398,25 @@ impl TextField {
         cx.notify();
     }
 
+    /// Rename the field, for an app whose language changes while it runs. Like the other
+    /// texts, this keeps what is typed, the selection, the focus and the keyboard.
+    pub fn set_label(&mut self, label: impl Into<SharedString>, cx: &mut Context<Self>) {
+        self.label = label.into();
+        cx.notify();
+    }
+
+    /// See [`TextField::placeholder`].
+    pub fn set_placeholder(&mut self, placeholder: Option<SharedString>, cx: &mut Context<Self>) {
+        self.placeholder = placeholder;
+        cx.notify();
+    }
+
+    /// See [`TextField::labels`].
+    pub fn set_labels(&mut self, labels: Labels, cx: &mut Context<Self>) {
+        self.labels = labels;
+        cx.notify();
+    }
+
     /// Change the line of help.
     pub fn set_supporting(&mut self, text: Option<SharedString>, cx: &mut Context<Self>) {
         self.supporting = text;

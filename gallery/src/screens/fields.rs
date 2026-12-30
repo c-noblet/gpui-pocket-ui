@@ -2,7 +2,8 @@
 
 use gpui::{Context, Div, Entity, SharedString, div, prelude::*};
 use gpui_pocket_ui::icon::{self, Icon};
-use gpui_pocket_ui::material::text_field::{KeyboardType, Kind, Variant};
+use gpui_pocket_ui::material::button;
+use gpui_pocket_ui::material::text_field::{KeyboardType, Kind, Labels, Variant};
 use gpui_pocket_ui::material::{Button, TextField, TextFieldEvent};
 
 use super::Router;
@@ -183,6 +184,37 @@ fn user_error(name: &str) -> Option<SharedString> {
     (name.chars().count() < USER_NAME_MIN).then(|| "The user name is too short".into())
 }
 
+/// The texts of a field, changed while it is used.
+fn language(field: &Entity<TextField>) -> Div {
+    let button = |label: &'static str, texts: [&'static str; 2], words: Labels| {
+        let field = field.clone();
+        Button::new(label, label)
+            .variant(button::Variant::Text)
+            .on_click(move |_, _, app| {
+                field.update(app, |field, cx| {
+                    field.set_label(texts[0], cx);
+                    field.set_placeholder(Some(texts[1].into()), cx);
+                    field.set_labels(words.clone(), cx);
+                });
+            })
+    };
+    let french = Labels {
+        cut: "Couper".into(),
+        copy: "Copier".into(),
+        paste: "Coller".into(),
+        select_all: "Tout sélectionner".into(),
+    };
+    div()
+        .flex()
+        .gap_2()
+        .child(button(
+            "English",
+            ["Full name", "Ada Lovelace"],
+            Labels::default(),
+        ))
+        .child(button("Français", ["Nom complet", "Ada Lovelace"], french))
+}
+
 /// The page.
 pub(crate) fn render(state: &State) -> Div {
     let submitted = state
@@ -194,6 +226,7 @@ pub(crate) fn render(state: &State) -> Div {
         .child(state.search.clone())
         .child(section_label("Kinds and looks"))
         .children(state.plain.clone())
+        .children(state.plain.first().map(language))
         .children(submitted)
         .child(section_label("Compact and filled"))
         .child(beside_a_button(&state.compact.beside))

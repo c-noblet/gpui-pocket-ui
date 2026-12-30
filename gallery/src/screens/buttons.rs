@@ -124,7 +124,7 @@ fn options(cx: &mut Context<Router>) -> Div {
                         .variant(Variant::Tonal)
                         .on_click(cx.listener(|this, _, _, cx| say(this, "Clicked", cx)))
                         .on_long_press(
-                            "Hold action",
+                            "report a hold",
                             cx.listener(|this, _, _, cx| say(this, "Held", cx)),
                         ),
                 ),

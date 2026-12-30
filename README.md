@@ -182,6 +182,9 @@ Enter in a field of one line sends `TextFieldEvent::Submitted` and closes the ke
 `keep_keyboard_on_submit()` keeps the keyboard and the focus, for a list filled one item
 after the other.
 
+`set_label`, `set_placeholder` and `set_labels` (the buttons over a selection) change the
+texts of a field that is in use, for a language change while the app runs.
+
 A `TextField` and a `Select` take `fill(|colors| ..)` (a background role, for an outlined field
 on a grey page), `hide_label()` (the label still names them to screen readers) and
 `height(dp)` (56 by default, 40 at least, with a touch area of 48 dp). `CodeInput` takes

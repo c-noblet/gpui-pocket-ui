@@ -448,6 +448,38 @@ fn a_field_that_keeps_its_keyboard_submits_and_stays(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn new_texts_keep_what_is_typed_and_selected(cx: &mut TestAppContext) {
+    let mut app = setup(cx);
+    let at = app.at(1, 0);
+    app.tap_at(at);
+    app.type_text("Ada");
+    probe::set_up(true);
+    app.press("ctrl-a");
+    let field = app.field(1);
+
+    field.update(app.cx, |field, cx| {
+        field.set_label("Nom", cx);
+        field.set_placeholder(Some("Ada Lovelace".into()), cx);
+        field.set_labels(
+            Labels {
+                copy: "Copier".into(),
+                ..Labels::default()
+            },
+            cx,
+        );
+    });
+    draw(app.cx);
+
+    let nodes = tree(app.cx);
+    assert_eq!(node(&nodes, "Nom")["placeholder"], "Ada Lovelace");
+    assert!(nodes.iter().all(|node| node["label"] != NAME));
+    assert_eq!(node(&nodes, "Copier")["role"], "Button");
+    assert_eq!((app.text(1), app.selected(1)), ("Ada".into(), "Ada".into()));
+    assert!(focused(app.cx, &field));
+    assert!(probe::up());
+}
+
+#[gpui::test]
 fn a_field_focused_without_a_tap_sets_its_own_keyboard(cx: &mut TestAppContext) {
     let mut app = setup(cx);
     let at = app.at(1, 0);
