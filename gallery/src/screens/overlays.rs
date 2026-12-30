@@ -60,7 +60,7 @@ impl State {
             rename: OverlayState::new(cx),
             name: cx.new(|cx| {
                 TextField::new("dialog-name", "New name", cx)
-                    .placeholder("New name")
+                    .placeholder("New name, as written on the sign")
                     .hide_label()
                     .height(48.0)
             }),
