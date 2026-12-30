@@ -18,26 +18,21 @@ use std::rc::Rc;
 
 use gpui::accesskit::{Role, Toggled};
 use gpui::{
-    App, Div, ElementId, FontWeight, SharedString, Window, div, prelude::*, px, rems,
-    transparent_black,
+    App, Div, ElementId, SharedString, Window, div, prelude::*, px, rems, transparent_black,
 };
 
 use super::pan::hold;
 use super::words::widest_word;
 use crate::icon::{CHECK, glyph};
 use crate::pressable::{CONTAINER, OnClick, TARGET, pressable, state_layer};
-use crate::theme::{Colors, Theme};
+use crate::theme::{ButtonText, Colors, Theme};
 
 /// Width of the focus ring of a pressable, which neighbours share.
 const RING: f32 = 2.0;
-const ICON: f32 = 18.0;
 /// Width of the line around a segment.
 const BORDER: f32 = 1.0;
 const PADDING: f32 = 12.0;
-const PADDING_Y: f32 = 8.0;
 const GAP: f32 = 8.0;
-const LABEL_SIZE: f32 = 0.875;
-const LABEL_LINE: f32 = 1.25;
 const DISABLED_OUTLINE: f32 = 0.12;
 const DISABLED_CONTENT: f32 = 0.38;
 
@@ -112,13 +107,14 @@ impl SegmentedButton {
         window: &Window,
         colors: &Colors,
         radius: f32,
+        text: ButtonText,
     ) -> impl IntoElement {
         let on = self.selected.contains(&index);
-        let tick = if on { ICON + GAP } else { 0.0 };
-        let least = widest_word(&label, LABEL_SIZE, FontWeight::MEDIUM, window)
+        let tick = if on { text.icon + GAP } else { 0.0 };
+        let least = widest_word(&label, text.size(), text.weight, window)
             + px(tick + 2.0 * (PADDING + RING + BORDER));
         let ends = (index == 0, index.saturating_add(1) == self.segments.len());
-        let drawn = drawn(label.clone(), on, self.disabled, ends, radius, colors);
+        let drawn = drawn(label.clone(), on, self.disabled, ends, radius, text, colors);
 
         let on_click: Option<OnClick> = self
             .on_select
@@ -155,6 +151,7 @@ fn drawn(
     disabled: bool,
     (first, last): (bool, bool),
     radius: f32,
+    text: ButtonText,
     colors: &Colors,
 ) -> Div {
     let (content, outline) = if disabled {
@@ -181,7 +178,7 @@ fn drawn(
         .min_w_0()
         .min_h(px(CONTAINER))
         .px(px(PADDING))
-        .py(px(PADDING_Y))
+        .py(px(text.padding_y(CONTAINER, 2.0 * BORDER)))
         .border_1()
         .border_color(outline)
         // Neighbours share one line.
@@ -195,15 +192,15 @@ fn drawn(
         })
         .when(!disabled, |element| element.child(layer))
         .when(on, |element| {
-            element.child(glyph(CHECK.into(), content, Some(ICON)))
+            element.child(glyph(CHECK.into(), content, Some(text.icon)))
         })
         .child(
             div()
                 .min_w_0()
                 .text_color(content)
-                .text_size(rems(LABEL_SIZE))
-                .line_height(rems(LABEL_LINE))
-                .font_weight(FontWeight::MEDIUM)
+                .text_size(rems(text.size()))
+                .line_height(rems(text.line()))
+                .font_weight(text.weight)
                 .child(label),
         )
 }
@@ -212,11 +209,12 @@ impl RenderOnce for SegmentedButton {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
         let radius = Theme::shapes(cx).button.min(CONTAINER / 2.0);
+        let text = Theme::text(cx).button;
         let segments: Vec<_> = self
             .segments
             .iter()
             .enumerate()
-            .map(|(i, label)| self.one(i, label.clone(), window, &colors, radius))
+            .map(|(i, label)| self.one(i, label.clone(), window, &colors, radius, text))
             .collect();
         let row = div()
             .id(ElementId::Name(self.id.clone()))
@@ -242,6 +240,9 @@ mod tests {
     use gpui::{Context, Render, TestAppContext};
 
     use super::*;
+    use gpui::FontWeight;
+
+    const LABEL_SIZE: f32 = 0.875;
     use crate::material::conformance::node;
     use crate::test_support::{open, press, swipe, touch_tap, tree};
 

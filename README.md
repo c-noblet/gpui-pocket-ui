@@ -108,6 +108,30 @@ gpui_pocket_ui::init(theme, cx);
 The FAB, the switch, the slider, the badge, the avatar and the navigation pills keep their
 Material shape.
 
+`Theme::text.button` is the label of the buttons: size (14), line (20), weight (medium) and
+the side of a leading icon (18), in dp at 100 % text; size and line follow the text size.
+`Button`, `SplitButton`, `SegmentedButton`, the extended FAB (which keeps its 24 dp icon),
+the snackbar action and the dialog actions follow it. A button grows taller only when the
+label does not fit its height.
+
+End a literal of `Theme`, and of the structs inside it, with `..Default::default()`: a later
+version may add a field.
+
+```rust,ignore
+let theme = Theme {
+    text: Texts {
+        button: ButtonText {
+            size: 16.0,
+            line: 24.0,
+            weight: FontWeight::SEMIBOLD,
+            ..Default::default()
+        },
+        ..Default::default()
+    },
+    ..Default::default()
+};
+```
+
 A `Button` can be `destructive()` (the error colours), `full_width()`, taller or lower with
 `height(dp)`, and `fill(|colors| ..)` gives an outlined one a background role.
 `on_long_press(label, handler)` adds a second action to a hold; a screen reader finds it as

@@ -27,8 +27,7 @@ use std::rc::Rc;
 
 use gpui::accesskit::Role;
 use gpui::{
-    App, ClickEvent, Div, ElementId, FontWeight, SharedString, Stateful, Window, div, prelude::*,
-    px, rems,
+    App, ClickEvent, Div, ElementId, SharedString, Stateful, Window, div, prelude::*, px, rems,
 };
 
 use super::button::{self, Button, Variant};
@@ -47,11 +46,7 @@ const INNER: f32 = 4.0;
 const LEADING: (f32, f32) = (16.0, 12.0);
 const TRAILING: f32 = 13.0;
 const TRAILING_ICON: f32 = 22.0;
-const ICON: f32 = 18.0;
 const ICON_GAP: f32 = 8.0;
-const PADDING_Y: f32 = 8.0;
-/// Label size and line, in rems.
-const LABEL: (f32, f32) = (0.875, 1.25);
 
 /// Buttons that belong together, side by side.
 #[derive(IntoElement)]
@@ -253,19 +248,24 @@ impl RenderOnce for SplitButton {
         }
         let elevated = self.variant == Variant::Elevated && !self.disabled;
         let corners = corners(Theme::shapes(cx).button);
+        let text = Theme::text(cx).button;
+        let border = paint.outline.map_or(0.0, |_| 2.0);
 
         let first = half(paint, elevated, self.disabled, true, corners)
             .w_full()
             .pl(px(LEADING.0))
             .pr(px(LEADING.1))
-            .py(px(PADDING_Y))
-            .children(self.icon.map(|path| glyph(path, paint.content, Some(ICON))))
+            .py(px(text.padding_y(CONTAINER, border)))
+            .children(
+                self.icon
+                    .map(|path| glyph(path, paint.content, Some(text.icon))),
+            )
             .child(
                 div()
                     .min_w_0()
-                    .text_size(rems(LABEL.0))
-                    .line_height(rems(LABEL.1))
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_size(rems(text.size()))
+                    .line_height(rems(text.line()))
+                    .font_weight(text.weight)
                     .text_color(paint.content)
                     .child(self.label.clone()),
             );

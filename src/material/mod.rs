@@ -117,6 +117,8 @@ pub mod search_view;
 #[cfg(test)]
 mod shape_tests;
 pub mod simple_dialog;
+#[cfg(test)]
+mod text_option_tests;
 
 // ── Containers & content ─────────────────────────────────────────────────────
 pub mod avatar;

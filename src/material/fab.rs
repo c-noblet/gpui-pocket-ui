@@ -16,9 +16,7 @@
 use std::rc::Rc;
 
 use gpui::accesskit::Role;
-use gpui::{
-    App, ClickEvent, ElementId, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rems,
-};
+use gpui::{App, ClickEvent, ElementId, Hsla, SharedString, Window, div, prelude::*, px, rems};
 
 use crate::icon::{Icon, glyph};
 use crate::pressable::{OnClick, pressable, state_layer};
@@ -38,9 +36,6 @@ const EXTENDED_PADDING: f32 = 16.0;
 const EXTENDED_GAP: f32 = 12.0;
 /// Above and below a label that wraps.
 const PADDING_Y: f32 = 8.0;
-/// Label size and line, in rems so that they follow the text size.
-const LABEL_SIZE: f32 = 0.875;
-const LABEL_LINE: f32 = 1.25;
 
 /// How big a button with an icon alone is.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -171,6 +166,7 @@ impl RenderOnce for Fab {
             .when(!self.lowered, |element| element.shadow_md())
             .child(state_layer(content).rounded(px(radius)))
             .children(self.icon.map(|path| glyph(path, content, Some(icon))));
+        let text = Theme::text(cx).button;
         let drawn = if self.extended {
             drawn
                 .gap(px(EXTENDED_GAP))
@@ -180,9 +176,9 @@ impl RenderOnce for Fab {
                     div()
                         .min_w_0()
                         .text_color(content)
-                        .text_size(rems(LABEL_SIZE))
-                        .line_height(rems(LABEL_LINE))
-                        .font_weight(FontWeight::MEDIUM)
+                        .text_size(rems(text.size()))
+                        .line_height(rems(text.line()))
+                        .font_weight(text.weight)
                         .child(self.label.clone()),
                 )
         } else {

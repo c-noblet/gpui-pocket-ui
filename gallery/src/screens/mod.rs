@@ -33,8 +33,8 @@ pub mod tooltips;
 use crate::common;
 
 use gpui::{
-    App, Context, Edges, Entity, FocusHandle, KeyBinding, Pixels, Window, actions, div, prelude::*,
-    px,
+    App, Context, Edges, Entity, FocusHandle, FontWeight, KeyBinding, Pixels, Window, actions, div,
+    prelude::*, px,
 };
 use gpui_pocket::{StatusBarContentStyle, SystemChromeStyle, set_system_chrome};
 use gpui_pocket_ui::icon::{ARROW_BACK, Icon};
@@ -42,7 +42,7 @@ use gpui_pocket_ui::material::{
     Button, Dialog, Markdown, ScrollPage, SnackbarHost, TopAppBar, TopAppBarVariant, Variant,
 };
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
-use gpui_pocket_ui::theme::{Appearance, Shapes, Theme};
+use gpui_pocket_ui::theme::{Appearance, ButtonText, Shapes, Theme};
 
 actions!(
     gallery,
@@ -249,6 +249,16 @@ const ROUNDED: Shapes = Shapes {
     snackbar: 12.0,
 };
 
+/// The labels of the "Large labels" setting.
+fn large_labels() -> ButtonText {
+    ButtonText {
+        size: 16.0,
+        line: 24.0,
+        weight: FontWeight::SEMIBOLD,
+        ..ButtonText::default()
+    }
+}
+
 // ── Router ───────────────────────────────────────────────────────────────────
 
 /// Top-level view: it owns the current screen and what the pages change.
@@ -347,6 +357,38 @@ impl Router {
         cx.notify();
     }
 
+    /// Change the theme as an app would.
+    fn change_theme(cx: &mut Context<Self>, change: fn(&mut Theme)) {
+        let mut theme = Theme::get(cx);
+        change(&mut theme);
+        cx.set_global(theme);
+        cx.notify();
+    }
+
+    /// The settings of the theme, one button each.
+    fn theme_settings(cx: &mut Context<Self>) -> Vec<Button> {
+        let labels = if Theme::text(cx).button == ButtonText::default() {
+            "Large labels"
+        } else {
+            "Material labels"
+        };
+        let toggle_labels: fn(&mut Theme) = |theme| {
+            theme.text.button = if theme.text.button == ButtonText::default() {
+                large_labels()
+            } else {
+                ButtonText::default()
+            };
+        };
+        let settings = [("labels", labels, toggle_labels)];
+        settings
+            .map(|(id, label, change)| {
+                Button::new(id, label)
+                    .variant(Variant::Tonal)
+                    .on_click(cx.listener(move |_, _, _, cx| Self::change_theme(cx, change)))
+            })
+            .into()
+    }
+
     fn close_dialog(&mut self, answer: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         self.dialog.close(window, cx);
         self.answer = Some(answer);
@@ -400,6 +442,7 @@ impl Router {
                     .variant(Variant::Tonal)
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_shapes(cx))),
             )
+            .children(Self::theme_settings(cx))
             .child(
                 Button::new("text-size", text_label)
                     .variant(Variant::Tonal)

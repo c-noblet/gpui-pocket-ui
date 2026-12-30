@@ -1,6 +1,6 @@
 //! The colours and shapes of the app, given once as a gpui global.
 
-use gpui::{App, Global, Hsla, Window, WindowAppearance, rgb};
+use gpui::{App, FontWeight, Global, Hsla, Window, WindowAppearance, rgb};
 
 /// Every Material 3 colour role, for one appearance.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -271,6 +271,86 @@ impl Default for Shapes {
     }
 }
 
+/// The label of the buttons: [`Button`](crate::material::Button), split, segmented and
+/// extended floating action buttons, and the actions of a snackbar and a dialog.
+///
+/// Lengths are in dp at 100 % text; the size and the line follow the text size. A negative
+/// value or NaN counts as 0.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ButtonText {
+    /// The font size, 14 by default.
+    pub size: f32,
+    /// The line height, 20 by default.
+    pub line: f32,
+    /// The weight, medium by default.
+    pub weight: FontWeight,
+    /// The side of a leading icon, 18 by default. It does not follow the text size. An
+    /// extended floating action button keeps its 24 dp icon.
+    pub icon: f32,
+}
+
+/// The line of a Material button label.
+const BUTTON_LINE: f32 = 20.0;
+/// The most room above and below the label of a button.
+const BUTTON_PADDING_Y: f32 = 8.0;
+/// Dp in one rem at 100 % text.
+const REM: f32 = 16.0;
+
+impl ButtonText {
+    pub(crate) fn size(&self) -> f32 {
+        self.size / REM
+    }
+
+    pub(crate) fn line(&self) -> f32 {
+        self.line / REM
+    }
+
+    /// The room above and below the label of a button `height` high whose outline takes
+    /// `border` of it, both sides together.
+    pub(crate) fn padding_y(&self, height: f32, border: f32) -> f32 {
+        // A Material label leaves the outline out, as these buttons always have.
+        let border = if self.line > BUTTON_LINE { border } else { 0.0 };
+        ((height - self.line - border) / 2.0).clamp(0.0, BUTTON_PADDING_Y)
+    }
+}
+
+impl Default for ButtonText {
+    fn default() -> Self {
+        Self {
+            size: 14.0,
+            line: BUTTON_LINE,
+            weight: FontWeight::MEDIUM,
+            icon: 18.0,
+        }
+    }
+}
+
+/// The text styles an app may change.
+///
+/// Name the fields you set and end a literal with `..Default::default()`: more may come.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Texts {
+    /// The label of the buttons.
+    pub button: ButtonText,
+}
+
+impl Texts {
+    /// Without the values no text can have.
+    fn cleaned(self) -> Self {
+        // `max` also turns NaN into 0.
+        let clean = |length: f32| length.max(0.0);
+        let button = self.button;
+        Self {
+            button: ButtonText {
+                size: clean(button.size),
+                line: clean(button.line),
+                icon: clean(button.icon),
+                ..button
+            },
+        }
+    }
+}
+
 /// Which of the two schemes is shown.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Appearance {
@@ -283,9 +363,11 @@ pub enum Appearance {
     Dark,
 }
 
-/// The colours and shapes of the app. Give it to [`crate::init`]; the default is the baseline.
+/// The colours, shapes and text styles of the app. Give it to [`crate::init`]; the default is the baseline.
 ///
-/// Change it later with `cx.set_global`, then `cx.refresh_windows()`.
+/// Change it later with `cx.set_global`, then `cx.refresh_windows()`. End a literal of it,
+/// and of the structs inside, with `..Default::default()`, so that a new field does not
+/// break the app.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Theme {
     /// Used when the appearance is light.
@@ -296,6 +378,8 @@ pub struct Theme {
     pub appearance: Appearance,
     /// The corner radii of the Components.
     pub shapes: Shapes,
+    /// The text styles of the Components.
+    pub text: Texts,
 }
 
 impl Global for Theme {}
@@ -307,6 +391,7 @@ impl Default for Theme {
             dark: Colors::dark(),
             appearance: Appearance::System,
             shapes: Shapes::default(),
+            text: Texts::default(),
         }
     }
 }
@@ -320,6 +405,11 @@ impl Theme {
     /// The corner radii a Component draws with.
     pub fn shapes(cx: &App) -> Shapes {
         Self::get(cx).shapes.cleaned()
+    }
+
+    /// The text styles a Component draws with.
+    pub fn text(cx: &App) -> Texts {
+        Self::get(cx).text.cleaned()
     }
 
     /// Whether this window shows the dark scheme.

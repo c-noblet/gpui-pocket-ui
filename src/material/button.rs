@@ -4,7 +4,8 @@
 //! Material 3 buttons: five kinds with text, and the icon button.
 //!
 //! The corners are the theme's [`Shapes`](crate::theme::Shapes): `button`, or
-//! `icon_button` for an icon button.
+//! `icon_button` for an icon button. The label and the leading icon are its
+//! [`ButtonText`](crate::theme::ButtonText).
 //!
 //! ```rust,ignore
 //! Button::new("save", "Save").on_click(cx.listener(|this, _, _, cx| this.save(cx)));
@@ -32,15 +33,15 @@ use std::rc::Rc;
 
 use gpui::accesskit::{Role, Toggled};
 use gpui::{
-    App, ClickEvent, Div, ElementId, FontWeight, Hsla, SharedString, Stateful, Window, div,
-    prelude::*, px, rems,
+    App, ClickEvent, Div, ElementId, Hsla, SharedString, Stateful, Window, div, prelude::*, px,
+    rems,
 };
 
 use crate::a11y::spoken_action;
 use crate::icon::{Icon, glyph};
 use crate::long_press;
 use crate::pressable::{CONTAINER, OnClick, pressable, ring_radius, state_layer};
-use crate::theme::{Colors, Theme};
+use crate::theme::{ButtonText, Colors, Theme};
 
 /// Padding beside the label of a filled, tonal, elevated or outlined button.
 const PADDING: f32 = 24.0;
@@ -48,15 +49,8 @@ const PADDING: f32 = 24.0;
 const TEXT_PADDING: f32 = 12.0;
 /// Padding on the side of a leading icon.
 const ICON_PADDING: f32 = 16.0;
-/// Padding above and below a label that wraps.
-const PADDING_Y: f32 = 8.0;
 /// Room between the icon and the label.
 const ICON_GAP: f32 = 8.0;
-/// Side of a leading icon.
-const LEADING_ICON: f32 = 18.0;
-/// Label size and line, in rems so that they follow the text size.
-const LABEL_SIZE: f32 = 0.875;
-const LABEL_LINE: f32 = 1.25;
 /// Opacity of a disabled fill or outline, and of disabled content.
 const DISABLED_FILL: f32 = 0.12;
 const DISABLED_CONTENT: f32 = 0.38;
@@ -295,7 +289,7 @@ impl Button {
     }
 
     /// What is drawn inside the target, with corners of `radius`.
-    fn drawn(&self, radius: f32, colors: &Colors) -> Div {
+    fn drawn(&self, radius: f32, text: ButtonText, colors: &Colors) -> Div {
         let paint = self.paint(colors);
         let elevated = self.variant == Variant::Elevated && !self.disabled;
         let drawn = div()
@@ -323,7 +317,7 @@ impl Button {
                 .flex_none()
                 .children(path.map(|path| glyph(path, paint.content, None)));
         }
-        labelled(drawn, self, paint.content).when(self.full_width, |drawn| drawn.flex_1())
+        labelled(drawn, self, paint, text).when(self.full_width, |drawn| drawn.flex_1())
     }
 }
 
@@ -336,7 +330,7 @@ impl RenderOnce for Button {
         } else {
             shapes.button
         };
-        let drawn = self.drawn(radius, &colors);
+        let drawn = self.drawn(radius, Theme::text(cx).button, &colors);
         let held = self.long_press.filter(|_| !self.disabled);
         let (on_click, hold) = match held {
             None => (self.on_click, None),
@@ -394,7 +388,7 @@ fn held_action(element: Stateful<Div>, label: SharedString, run: OnClick) -> Sta
         ))
 }
 
-fn labelled(drawn: Div, button: &Button, content: Hsla) -> Div {
+fn labelled(drawn: Div, button: &Button, paint: Paint, text: ButtonText) -> Div {
     let side = if button.variant == Variant::Text {
         TEXT_PADDING
     } else {
@@ -406,20 +400,22 @@ fn labelled(drawn: Div, button: &Button, content: Hsla) -> Div {
         side
     };
     // A low button keeps its height with less room above and below its line.
-    let padding_y = ((button.height - LABEL_LINE * 16.0) / 2.0).clamp(0.0, PADDING_Y);
+    let border = paint.outline.map_or(0.0, |_| 2.0);
+    let padding_y = text.padding_y(button.height, border);
+    let content = paint.content;
     let icon = button.icon.clone();
     drawn
         .pl(px(start))
         .pr(px(side))
         .py(px(padding_y))
-        .children(icon.map(|path| glyph(path, content, Some(LEADING_ICON))))
+        .children(icon.map(|path| glyph(path, content, Some(text.icon))))
         .child(
             div()
                 .min_w_0()
                 .text_center()
-                .text_size(rems(LABEL_SIZE))
-                .line_height(rems(LABEL_LINE))
-                .font_weight(FontWeight::MEDIUM)
+                .text_size(rems(text.size()))
+                .line_height(rems(text.line()))
+                .font_weight(text.weight)
                 .text_color(content)
                 .child(button.label.clone()),
         )

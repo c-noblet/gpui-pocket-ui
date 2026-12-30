@@ -46,7 +46,7 @@ use gpui::{
 use super::words::line_width;
 use crate::icon::{Icon, glyph};
 use crate::pressable::{CONTAINER, OnClick, TARGET, pressable, state_layer};
-use crate::theme::{Colors, Theme};
+use crate::theme::{ButtonText, Colors, Theme};
 
 /// Least height.
 const HEIGHT: f32 = 48.0;
@@ -221,7 +221,7 @@ impl SnackbarHost {
 /// Whether the message of `snackbar` and its buttons go on one line `width` wide. One
 /// without an action is left to wrap beside its close button.
 #[expect(clippy::arithmetic_side_effects, reason = "lengths in floats")]
-fn fits(snackbar: &Snackbar, width: Pixels, window: &Window) -> bool {
+fn fits(snackbar: &Snackbar, text: ButtonText, width: Pixels, window: &Window) -> bool {
     let Some((label, _)) = &snackbar.action else {
         return true;
     };
@@ -230,7 +230,7 @@ fn fits(snackbar: &Snackbar, width: Pixels, window: &Window) -> bool {
         .lines()
         .map(|line| line_width(line, TEXT.0, FontWeight::NORMAL, window))
         .fold(px(MESSAGE_WIDTH), Pixels::max);
-    let label = line_width(label, TEXT.0, FontWeight::MEDIUM, window);
+    let label = line_width(label, text.size(), text.weight, window);
     let action = (label + px(2.0 * ACTION_PADDING + INSET)).max(px(TARGET));
     let close = snackbar.close.as_ref().map_or(px(0.0), |_| px(TARGET));
     message + action + close + px(SIDE + BUTTON_SIDE) <= width
@@ -305,7 +305,12 @@ fn dismiss_shown(host: &Entity<SnackbarHost>, shown: u64, cx: &mut App) {
     });
 }
 
-fn action(label: SharedString, on_click: OnClick, colors: &Colors) -> Stateful<Div> {
+fn action(
+    label: SharedString,
+    on_click: OnClick,
+    text: ButtonText,
+    colors: &Colors,
+) -> Stateful<Div> {
     let content = colors.inverse_primary;
     let drawn = div()
         .relative()
@@ -320,9 +325,9 @@ fn action(label: SharedString, on_click: OnClick, colors: &Colors) -> Stateful<D
         .child(
             div()
                 .min_w_0()
-                .text_size(rems(TEXT.0))
-                .line_height(rems(TEXT.1))
-                .font_weight(FontWeight::MEDIUM)
+                .text_size(rems(text.size()))
+                .line_height(rems(text.line()))
+                .font_weight(text.weight)
                 .text_color(content)
                 .child(label.clone()),
         );
@@ -372,7 +377,7 @@ impl Render for SnackbarHost {
                 on_click(event, pressed_in, app);
                 dismiss_shown(&owner, shown, app);
             });
-            action(label, pressed, &colors)
+            action(label, pressed, Theme::text(cx).button, &colors)
         });
         let close = snackbar.close.as_ref().map(|icon| {
             let on_click: OnClick = Rc::new(move |_, _, app| dismiss_shown(&host, shown, app));
@@ -387,7 +392,7 @@ impl Render for SnackbarHost {
         let width = self
             .width
             .unwrap_or_else(|| window.viewport_size().width.min(px(MAX_WIDTH)));
-        let stacked = !fits(&snackbar, width, window);
+        let stacked = !fits(&snackbar, Theme::text(cx).button, width, window);
         let selector = self.id.clone();
 
         let bar = div()
