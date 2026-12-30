@@ -11,7 +11,7 @@ use gpui::{
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::gestures::listen;
-use super::{Kind, TextField, Variant};
+use super::{HEIGHT, Kind, TextField, Variant};
 
 /// Room kept around the text of a focused field: its box and the line under it.
 const AROUND: f32 = 36.0;
@@ -127,7 +127,11 @@ impl TextField {
 
     /// The text offset under a window position.
     pub(super) fn offset_at(&self, position: Point<Pixels>) -> usize {
-        let local = position - self.frame.bounds.origin + self.scroll;
+        let mut local = position - self.frame.bounds.origin + self.scroll;
+        // A low box is touched just off itself too: one line keeps the finger's column.
+        if self.height < HEIGHT && self.kind != Kind::Multiline {
+            local.y = px(0.0);
+        }
         self.offset_of_drawn(self.frame.shaped.offset_at(local))
     }
 

@@ -13,6 +13,9 @@
 //!
 //! The app closes the menu from `on_select` and `on_dismiss`.
 //!
+//! As a [`TextField`](crate::material::TextField), it takes `fill`, `hide_label` and
+//! `height`.
+//!
 //! <https://m3.material.io/components/menus/specs>
 //!
 //! The box takes the numbers of the outlined text field, from
@@ -24,21 +27,24 @@ use std::rc::Rc;
 
 use gpui::accesskit::Role;
 use gpui::{
-    App, ClickEvent, DismissEvent, ElementId, SharedString, Window, div, prelude::*, px, rems,
+    App, ClickEvent, DismissEvent, ElementId, Hsla, SharedString, Window, div, prelude::*, px, rems,
 };
 
 use super::menu::{Menu, MenuAnchor, MenuItem};
+use super::text_field::{HEIGHT, MIN_HEIGHT};
 use crate::icon::{ARROW_DROP_DOWN, glyph};
 use crate::overlay::OverlayState;
 use crate::pressable::{OnClick, pressable, state_layer};
 use crate::theme::{Colors, Theme};
 
-/// Smallest height of the box.
-const HEIGHT: f32 = 56.0;
 /// Room beside and above the choice.
 const PADDING: f32 = 16.0;
-/// Room before the arrow.
+/// Room before the arrow, and above and below the choice.
 const GAP: f32 = 8.0;
+/// Height of one line of the choice.
+const LINE: f32 = 24.0;
+/// Width of the outline.
+const BORDER: f32 = 1.0;
 /// Room between the box and the label above it or the line below it.
 const OUTSIDE_GAP: f32 = 4.0;
 /// Size and line of the choice, in rems.
@@ -47,6 +53,7 @@ const TEXT: (f32, f32) = (1.0, 1.5);
 const SMALL: (f32, f32) = (0.75, 1.0);
 /// Opacity of a disabled outline and of disabled content.
 const DISABLED_OUTLINE: f32 = 0.12;
+const DISABLED_FILL: f32 = 0.04;
 const DISABLED_CONTENT: f32 = 0.38;
 
 /// Runs with the index of the option that was chosen.
@@ -61,6 +68,9 @@ pub struct Select {
     selected: Option<usize>,
     supporting: Option<SharedString>,
     error: Option<SharedString>,
+    fill: Option<fn(&Colors) -> Hsla>,
+    label_hidden: bool,
+    height: f32,
     disabled: bool,
     on_open: Option<OnClick>,
 }
@@ -75,6 +85,9 @@ impl Select {
             selected: None,
             supporting: None,
             error: None,
+            fill: None,
+            label_hidden: false,
+            height: HEIGHT,
             disabled: false,
             on_open: None,
         }
@@ -101,6 +114,26 @@ impl Select {
     /// What is wrong, shown in place of the help and added to what names the field.
     pub fn error(mut self, error: Option<SharedString>) -> Self {
         self.error = error;
+        self
+    }
+
+    /// What the box is filled with; transparent without it. Take a surface role: the choice
+    /// keeps its colour.
+    pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
+        self.fill = Some(fill);
+        self
+    }
+
+    /// Do not draw the label above the box. It still names the field to screen readers.
+    pub fn hide_label(mut self) -> Self {
+        self.label_hidden = true;
+        self
+    }
+
+    /// The smallest height of the box, in dp; 56 by default, 40 at least. The target stays
+    /// at least 48 dp, and large text still makes it taller.
+    pub fn height(mut self, height: f32) -> Self {
+        self.height = height.max(MIN_HEIGHT);
         self
     }
 
@@ -141,7 +174,16 @@ impl Select {
         menu
     }
 
-    fn colors(&self, c: &Colors) -> (gpui::Hsla, gpui::Hsla, gpui::Hsla) {
+    fn background(&self, c: &Colors) -> Option<Hsla> {
+        let fill = self.fill?;
+        Some(if self.disabled {
+            c.on_surface.opacity(DISABLED_FILL)
+        } else {
+            fill(c)
+        })
+    }
+
+    fn colors(&self, c: &Colors) -> (Hsla, Hsla, Hsla) {
         if self.disabled {
             let content = c.on_surface.opacity(DISABLED_CONTENT);
             (c.on_surface.opacity(DISABLED_OUTLINE), content, content)
@@ -153,7 +195,7 @@ impl Select {
     }
 }
 
-fn small(text: SharedString, color: gpui::Hsla) -> gpui::Div {
+fn small(text: SharedString, color: Hsla) -> gpui::Div {
     div()
         .min_w_0()
         .px(px(OUTSIDE_GAP))
@@ -163,22 +205,24 @@ fn small(text: SharedString, color: gpui::Hsla) -> gpui::Div {
         .child(text)
 }
 
-impl RenderOnce for Select {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let colors = Theme::colors(window, cx);
-        let (outline, quiet, ink) = self.colors(&colors);
-        let radius = Theme::shapes(cx).field;
-        let chosen = self.selected.and_then(|i| self.options.get(i)).cloned();
-        let boxed = div()
+impl Select {
+    /// The box with the choice and the arrow.
+    fn boxed(&self, chosen: Option<SharedString>, colors: &Colors, radius: f32) -> gpui::Div {
+        let (outline, quiet, ink) = self.colors(colors);
+        let selector = format!("{}-box", self.id);
+        div()
+            .debug_selector(move || selector)
             .relative()
             .flex()
             .items_center()
             .gap(px(GAP))
             .w_full()
-            .min_h(px(HEIGHT))
+            .min_h(px(self.height))
             .px(px(PADDING))
-            .py(px(GAP))
+            // Less in a low box, so that it keeps its height.
+            .py(px(((self.height - LINE) / 2.0 - BORDER).min(GAP)))
             .rounded(px(radius))
+            .when_some(self.background(colors), |element, fill| element.bg(fill))
             .border_1()
             .border_color(outline)
             .when(!self.disabled, |element| {
@@ -191,14 +235,25 @@ impl RenderOnce for Select {
                     .text_size(rems(TEXT.0))
                     .line_height(rems(TEXT.1))
                     .text_color(ink)
-                    .children(chosen.clone()),
+                    .children(chosen),
             )
-            .child(glyph(ARROW_DROP_DOWN.into(), quiet, None));
+            .child(glyph(ARROW_DROP_DOWN.into(), quiet, None))
+    }
+}
+
+impl RenderOnce for Select {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let quiet = self.colors(&colors).1;
+        let radius = Theme::shapes(cx).field;
+        let chosen = self.selected.and_then(|i| self.options.get(i)).cloned();
+        let boxed = self.boxed(chosen.clone(), &colors, radius);
         let name = match &self.error {
             Some(error) => format!("{}, {error}", self.label).into(),
             None => self.label.clone(),
         };
         let below = self.error.clone().or(self.supporting.clone());
+        let label = (!self.label_hidden).then(|| small(self.label, quiet));
 
         pressable(
             ElementId::Name(self.id.clone()),
@@ -218,7 +273,7 @@ impl RenderOnce for Select {
                 .gap(px(OUTSIDE_GAP))
                 .w_full()
                 .min_w_0()
-                .child(small(self.label, quiet))
+                .children(label)
                 .child(boxed)
                 .children(below.map(|text| small(text, quiet))),
         )

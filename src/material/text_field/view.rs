@@ -15,10 +15,12 @@ use crate::material::button::Button;
 use crate::pressable::TARGET;
 use crate::theme::{Colors, Theme};
 
-/// Smallest height of the box (`TextFieldDefaults.MinHeight`, `SearchBarTokens.ContainerHeight`).
-const HEIGHT: f32 = 56.0;
-/// Room beside and above the text (`TextFieldPadding`).
+/// Room beside the text (`TextFieldPadding`).
 const PADDING: f32 = 16.0;
+/// Height of one line of the input, which the room above and below is computed around.
+const LINE: f32 = 24.0;
+/// The least room above and below the text in a low box.
+const LEAST_PADDING: f32 = 4.0;
 /// Room between an icon's 48 dp box and the text: 16 dp less the 12 dp around a 24 dp icon.
 const ICON_GAP: f32 = 4.0;
 /// Room before an icon in the search bar, whose icons sit 16 dp from the edge.
@@ -168,7 +170,7 @@ impl TextField {
             })
             .flex_1()
             .min_w_0()
-            .py(px(PADDING))
+            .py(px(self.padding_y()))
             .child(FieldText {
                 field: entity.clone(),
                 ink,
@@ -188,6 +190,11 @@ impl TextField {
         Self::jump_keys(Self::arrow_keys(Self::edit_keys(input, cx), cx), cx)
     }
 
+    /// The room above and below the text: 16 dp in a box of 56.
+    fn padding_y(&self) -> f32 {
+        ((self.height - LINE) / 2.0).max(LEAST_PADDING)
+    }
+
     /// The box, with its icons; a touch anywhere in it but on the button reaches the text.
     fn boxed(&self, paint: Paint, input: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         let search = self.variant == Variant::Search;
@@ -198,11 +205,13 @@ impl TextField {
         } else {
             shapes.field
         };
+        let selector = format!("{}-box", self.id);
         let boxed = div()
             .id("box")
+            .debug_selector(move || selector)
             .relative()
             .w_full()
-            .min_h(px(HEIGHT))
+            .min_h(px(self.height))
             .flex()
             .items_center()
             .gap(px(ICON_GAP))
@@ -216,7 +225,8 @@ impl TextField {
             Some(path) => boxed.pl(px(inset)).child(
                 div()
                     .flex_none()
-                    .size(px(TARGET))
+                    .w(px(TARGET))
+                    .h(px(self.height.min(TARGET)))
                     .flex()
                     .items_center()
                     .justify_center()
@@ -225,14 +235,29 @@ impl TextField {
             None => boxed.pl(px(PADDING)),
         };
         let boxed = boxed.child(input);
-        let boxed = match self.trailing_button() {
+        match self.trailing_button() {
             Some(button) => boxed.pr(px(inset)).child(button),
             None => boxed.pr(px(PADDING)),
-        };
-        if self.disabled {
-            return boxed;
         }
-        Self::pointers(boxed, cx)
+    }
+
+    /// At least 48 dp high around the box, so that a touch just off a low box still
+    /// reaches the text.
+    fn touch_area(&self, boxed: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        let selector = format!("{}-touch", self.id);
+        let area = div()
+            .id("touch")
+            .debug_selector(move || selector)
+            .w_full()
+            .min_h(px(TARGET))
+            .flex()
+            .flex_col()
+            .justify_center()
+            .child(boxed);
+        if self.disabled {
+            return area;
+        }
+        Self::pointers(area, cx)
     }
 
     fn trailing_button(&self) -> Option<Div> {
@@ -240,13 +265,19 @@ impl TextField {
         let id = ElementId::Name(format!("{}-trailing", self.id).into());
         let mut button = Button::icon(id, trailing.icon.clone()).disabled(self.disabled);
         button.set_on_click(trailing.on_click.clone());
+        let pressed = div()
+            // The button is not the text: no caret moves and no keyboard opens.
+            .block_mouse_except_scroll()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(button);
+        // In a box lower than the button's target, the target overflows it evenly.
         Some(
             div()
                 .flex_none()
-                // The button is not the text: no caret moves and no keyboard opens.
-                .block_mouse_except_scroll()
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .child(button),
+                .flex()
+                .items_center()
+                .when(self.height < TARGET, |element| element.h(px(self.height)))
+                .child(pressed),
         )
     }
 
@@ -314,12 +345,16 @@ impl Render for TextField {
         let focused = !self.disabled && self.focus.is_focused(window);
         self.sync_focus(focused);
         let mut paint = Paint::new(self.variant, focused, self.error.is_some(), &colors);
+        if let Some(fill) = self.fill {
+            paint.fill = Some(fill(&colors));
+        }
         if self.disabled {
             paint = paint.disabled(self.variant, &colors);
         }
         let input = self.input(paint.ink, cx);
-        let label =
-            (self.variant != Variant::Search).then(|| small(self.label.clone(), paint.label));
+        let boxed = self.boxed(paint, input, cx);
+        let drawn = self.variant != Variant::Search && !self.label_hidden;
+        let label = drawn.then(|| small(self.label.clone(), paint.label));
         div()
             .id(self.id.clone())
             .w_full()
@@ -329,7 +364,7 @@ impl Render for TextField {
             .flex_col()
             .gap(px(OUTSIDE_GAP))
             .children(label)
-            .child(self.boxed(paint, input, cx))
+            .child(self.touch_area(boxed, cx))
             .children(self.below(paint.supporting))
             .children(self.overlay(cx.entity()))
     }

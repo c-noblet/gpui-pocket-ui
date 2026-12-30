@@ -13,6 +13,23 @@
 //!
 //! Give the search bar or the field a parent with a width: it takes all of it.
 //!
+//! **Options.** `fill` gives the box a background role, for an outlined field on a grey page.
+//! `hide_label` keeps the label for screen readers only. `height` lowers or raises the box
+//! from 56 dp, down to 40; the field keeps a touch area of 48 dp.
+//!
+//! ```rust,ignore
+//! let amount = cx.new(|cx| {
+//!     TextField::new("amount", "Amount", cx)
+//!         .variant(Variant::Outlined)
+//!         .fill(|colors| colors.surface_container_lowest)
+//!         .hide_label()
+//!         .height(48.0)
+//! });
+//! ```
+//!
+//! Next to a [`Button`](crate::material::Button) of the same height, centre the row
+//! (`items_center`): the button keeps 4 dp of target around what it draws.
+//!
 //! **Words.** A double tap, a long press and ctrl+arrows go by words. Without the crate's
 //! `word-dictionaries` feature, a run of Japanese, Chinese, Thai, Khmer, Lao or Burmese is
 //! taken as one word.
@@ -38,6 +55,8 @@ mod ime;
 mod keyboard;
 mod layout;
 pub(crate) mod model;
+#[cfg(test)]
+mod option_tests;
 pub(crate) mod overlay;
 #[cfg(test)]
 mod tests;
@@ -47,19 +66,26 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use gpui::{
-    App, Bounds, ClickEvent, Context, ElementId, EventEmitter, FocusHandle, Focusable, Pixels,
-    Point, SharedString, Task, TextInputAction, Window,
+    App, Bounds, ClickEvent, Context, ElementId, EventEmitter, FocusHandle, Focusable, Hsla,
+    Pixels, Point, SharedString, Task, TextInputAction, Window,
 };
 pub use gpui_pocket::KeyboardType;
 
 use crate::icon::{self, Icon};
 use crate::pressable::OnClick;
+use crate::theme::Colors;
 
 use gestures::{Drag, Handle};
 use layout::Frame;
 use model::Editor;
 
 pub(crate) use commands::bind_keys;
+
+/// Height of the box unless [`TextField::height`] says otherwise (`TextFieldDefaults.MinHeight`,
+/// `SearchBarTokens.ContainerHeight`).
+pub(crate) const HEIGHT: f32 = 56.0;
+/// The lowest box: a line of text with room around it.
+pub(crate) const MIN_HEIGHT: f32 = 40.0;
 
 /// What the field takes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -137,6 +163,9 @@ pub struct TextField {
     leading: Option<SharedString>,
     trailing: Option<Trailing>,
     labels: Labels,
+    fill: Option<fn(&Colors) -> Hsla>,
+    label_hidden: bool,
+    height: f32,
     disabled: bool,
     read_only: bool,
     editor: Editor,
@@ -189,6 +218,9 @@ impl TextField {
             leading: None,
             trailing: None,
             labels: Labels::default(),
+            fill: None,
+            label_hidden: false,
+            height: HEIGHT,
             disabled: false,
             read_only: false,
             editor: Editor::new(true),
@@ -275,6 +307,27 @@ impl TextField {
     /// The names of the buttons over a selection; English by default.
     pub fn labels(mut self, labels: Labels) -> Self {
         self.labels = labels;
+        self
+    }
+
+    /// What the box is filled with, in every variant; an outlined one is transparent
+    /// without it. Take a surface role: the text keeps its colour.
+    pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
+        self.fill = Some(fill);
+        self
+    }
+
+    /// Do not draw the label above the box. It still names the field to screen readers, and
+    /// a search bar shows it while empty as before.
+    pub fn hide_label(mut self) -> Self {
+        self.label_hidden = true;
+        self
+    }
+
+    /// The smallest height of the box, in dp; 56 by default, 40 at least. The room above and
+    /// below the text follows, and large or multiline text still makes it taller.
+    pub fn height(mut self, height: f32) -> Self {
+        self.height = height.max(MIN_HEIGHT);
         self
     }
 

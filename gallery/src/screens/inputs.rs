@@ -37,6 +37,7 @@ pub(crate) struct State {
     code: Entity<CodeInput>,
     code_done: Option<SharedString>,
     wrong_code: Entity<CodeInput>,
+    filled_code: Entity<CodeInput>,
     stars: u8,
     step: usize,
     sent: SharedString,
@@ -87,6 +88,10 @@ impl State {
             code: code_input(window, cx),
             code_done: None,
             wrong_code,
+            filled_code: cx.new(|cx| {
+                CodeInput::new("code-filled", "Filled code", 4, window, cx)
+                    .fill(|colors| colors.surface_container_high)
+            }),
             stars: 0,
             step: 1,
             sent: "Nothing sent".into(),
@@ -116,9 +121,19 @@ pub(crate) fn select(router: &Router, cx: &mut Context<Router>) -> Div {
             this.inputs.size_menu.open(window, cx);
             cx.notify();
         }));
+    let compact = size(state)
+        .fill(|colors| colors.surface_container_high)
+        .hide_label()
+        .height(40.0)
+        .on_open(cx.listener(|this, _, window, cx| {
+            this.inputs.size_menu.open(window, cx);
+            cx.notify();
+        }));
     column()
         .child(section_label("Select"))
         .child(state.size_anchor.wrap(field))
+        .child(section_label("Filled, label hidden, 40 high"))
+        .child(compact)
         .child(section_label("Error"))
         .child(
             Select::new("size-error", "Colour")
@@ -336,6 +351,8 @@ pub(crate) fn code(router: &Router, _: &mut Context<Router>) -> Div {
         .child(done)
         .child(section_label("Error"))
         .child(state.wrong_code.clone())
+        .child(section_label("Filled"))
+        .child(state.filled_code.clone())
 }
 
 fn stars(n: u8) -> String {

@@ -119,6 +119,20 @@ Button::new("play", "Play")
     .on_long_press("Play from the start", cx.listener(Self::restart));
 ```
 
+A `TextField` and a `Select` take `fill(|colors| ..)` (a background role, for an outlined field
+on a grey page), `hide_label()` (the label still names them to screen readers) and
+`height(dp)` (56 by default, 40 at least, with a touch area of 48 dp). `CodeInput` takes
+`fill`. A field beside a `Button` of the same height lines up with it in a row with
+`items_center`.
+
+```rust,ignore
+TextField::new("amount", "Amount", cx)
+    .variant(Variant::Outlined)
+    .fill(|colors| colors.surface_container_lowest)
+    .hide_label()
+    .height(48.0);
+```
+
 Put an `OverlayHost` at the root of the window for dialogs:
 `OverlayHost::new(page).overlay(Dialog::new(&self.dialog, "Title", cx.listener(Self::keep)))`.
 

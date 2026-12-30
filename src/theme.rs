@@ -451,13 +451,8 @@ mod tests {
     #[test]
     fn baseline_outlines_and_focus_ring_reach_3_to_1() {
         for colors in [Colors::light(), Colors::dark()] {
-            // The surfaces a control sits on: page, elevated button, dialog.
-            for surface in [
-                colors.surface,
-                colors.surface_container_low,
-                colors.surface_container_high,
-                colors.surface_container_highest,
-            ] {
+            // The surfaces a control sits on, or is filled with.
+            for surface in surfaces(&colors) {
                 assert!(contrast(colors.outline, surface) >= 3.0);
                 // The outline and the fill of a destructive button.
                 assert!(contrast(colors.error, surface) >= 3.0);

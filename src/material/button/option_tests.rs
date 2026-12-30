@@ -3,14 +3,14 @@
 use std::time::Duration;
 
 use gpui::{
-    Background, Bounds, Context, Modifiers, MouseButton, Pixels, Render, TestAppContext,
-    TouchPhase, VisualTestContext, Window, bounds, div, point, px, size,
+    Bounds, Context, Modifiers, MouseButton, Pixels, Render, TestAppContext, TouchPhase,
+    VisualTestContext, Window, div, point, px, size,
 };
 
 use super::*;
 use crate::icon::CLOSE;
 use crate::material::button_group::SplitButton;
-use crate::test_support::{Count, open, press, swipe, tap, touch, touch_tap, tree};
+use crate::test_support::{Count, filled, open, press, swipe, tap, touch, touch_tap, tree};
 use crate::theme::Appearance;
 
 /// Past the 500 ms of a long press.
@@ -41,23 +41,6 @@ fn show(cx: &mut TestAppContext, appearance: Appearance, draw: Draw) -> &mut Vis
         Page { draw }
     });
     cx
-}
-
-/// Where each quad filled with `color` is, in dp.
-fn filled(cx: &mut VisualTestContext, color: Hsla) -> Vec<Bounds<Pixels>> {
-    cx.update(|window, _| {
-        let scale = window.scale_factor();
-        let dp = |length: gpui::ScaledPixels| px(length.as_f32() / scale);
-        window
-            .painted_quads()
-            .iter()
-            .filter(|quad| quad.background == Background::from(color))
-            .map(|quad| {
-                let (at, of) = (quad.bounds.origin, quad.bounds.size);
-                bounds(point(dp(at.x), dp(at.y)), size(dp(of.width), dp(of.height)))
-            })
-            .collect()
-    })
 }
 
 /// The colours of the outlines that are painted.

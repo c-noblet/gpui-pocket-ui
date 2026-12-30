@@ -3,7 +3,7 @@
 use gpui::{Context, Div, Entity, SharedString, div, prelude::*};
 use gpui_pocket_ui::icon::{self, Icon};
 use gpui_pocket_ui::material::text_field::{KeyboardType, Kind, Variant};
-use gpui_pocket_ui::material::{TextField, TextFieldEvent};
+use gpui_pocket_ui::material::{Button, TextField, TextFieldEvent};
 
 use super::Router;
 
@@ -17,6 +17,7 @@ pub(crate) struct State {
     search: Entity<TextField>,
     plain: Vec<Entity<TextField>>,
     states: Vec<Entity<TextField>>,
+    compact: Compact,
     /// What was last submitted, never a secret.
     submitted: Option<SharedString>,
 }
@@ -27,6 +28,7 @@ impl State {
             search: search(cx),
             plain: plain(cx),
             states: states(cx),
+            compact: compact(cx),
             submitted: None,
         }
     }
@@ -108,6 +110,52 @@ fn states(cx: &mut Context<Router>) -> Vec<Entity<TextField>> {
     vec![user, disabled, read_only]
 }
 
+/// Filled, without a drawn label, and lower than 56.
+struct Compact {
+    /// Beside a button of the same height.
+    beside: Entity<TextField>,
+    rest: Vec<Entity<TextField>>,
+}
+
+fn compact(cx: &mut Context<Router>) -> Compact {
+    let beside = cx.new(|cx| {
+        TextField::new("field-add", "New item", cx)
+            .variant(Variant::Outlined)
+            .placeholder("Label hidden, 48 high")
+            .fill(|colors| colors.surface_container_lowest)
+            .hide_label()
+            .height(48.0)
+    });
+    let low = cx.new(|cx| {
+        TextField::new("field-low", "40 high, filled", cx)
+            .variant(Variant::Outlined)
+            .fill(|colors| colors.surface_container_high)
+            .height(40.0)
+    });
+    let icons = cx.new(|cx| {
+        TextField::new("field-low-icons", "40 high with icons", cx)
+            .leading_icon(icon::SEARCH)
+            .trailing(Icon::new(icon::CLOSE, "Clear"), |_, _, _| {})
+            .height(40.0)
+    });
+    let bar =
+        cx.new(|cx| TextField::search_bar("field-low-search", "Search, 40 high", cx).height(40.0));
+    Compact {
+        beside,
+        rest: vec![low, icons, bar],
+    }
+}
+
+/// Centred, so that the field and what the button draws line up.
+fn beside_a_button(field: &Entity<TextField>) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .child(div().flex_1().min_w_0().child(field.clone()))
+        .child(Button::icon("field-add-go", Icon::new(icon::ADD, "Add")).height(48.0))
+}
+
 fn user_error(name: &str) -> Option<SharedString> {
     (name.chars().count() < USER_NAME_MIN).then(|| "The user name is too short".into())
 }
@@ -124,6 +172,9 @@ pub(crate) fn render(state: &State) -> Div {
         .child(section_label("Kinds and looks"))
         .children(state.plain.clone())
         .children(submitted)
+        .child(section_label("Compact and filled"))
+        .child(beside_a_button(&state.compact.beside))
+        .children(state.compact.rest.clone())
         .child(section_label("States"))
         .children(state.states.clone())
 }

@@ -6,8 +6,9 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    Context, Entity, KeyDownEvent, KeyUpEvent, Keystroke, Pixels, Point, Render, TestAppContext,
-    TouchEvent, TouchId, TouchPhase, VisualTestContext, Window, point, px,
+    Background, Bounds, Context, Entity, Hsla, KeyDownEvent, KeyUpEvent, Keystroke, Pixels, Point,
+    Render, TestAppContext, TouchEvent, TouchId, TouchPhase, VisualTestContext, Window, bounds,
+    point, px, size,
 };
 use serde_json::Value;
 
@@ -104,6 +105,23 @@ pub(crate) fn tree(cx: &mut VisualTestContext) -> Vec<Value> {
     let tree: Value = serde_json::from_str(&json).expect("not JSON");
     let nodes = tree["nodes"].as_object().expect("no nodes");
     nodes.values().map(|node| node["aria"].clone()).collect()
+}
+
+/// Where each quad filled with `color` is, in dp.
+pub(crate) fn filled(cx: &mut VisualTestContext, color: Hsla) -> Vec<Bounds<Pixels>> {
+    cx.update(|window, _| {
+        let scale = window.scale_factor();
+        let dp = |length: gpui::ScaledPixels| px(length.as_f32() / scale);
+        window
+            .painted_quads()
+            .iter()
+            .filter(|quad| quad.background == Background::from(color))
+            .map(|quad| {
+                let (at, of) = (quad.bounds.origin, quad.bounds.size);
+                bounds(point(dp(at.x), dp(at.y)), size(dp(of.width), dp(of.height)))
+            })
+            .collect()
+    })
 }
 
 /// The corner radius, in dp, of the top left of every quad of the last frame.

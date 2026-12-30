@@ -13,11 +13,14 @@
 //! .detach();
 //! ```
 //!
+//! `CodeInput::fill(|colors| colors.surface_container_lowest)` gives the boxes a background,
+//! as `TextField::fill` does.
+//!
 //! Material 3 has no specification for it: a box takes the outline, the corner and the
 //! height of the outlined text field.
 
 use gpui::{
-    Context, Div, ElementId, Entity, EventEmitter, Focusable, SharedString, Window, div,
+    Context, Div, ElementId, Entity, EventEmitter, Focusable, Hsla, SharedString, Window, div,
     prelude::*, px, rems,
 };
 
@@ -51,6 +54,7 @@ pub struct CodeInput {
     length: usize,
     field: Entity<TextField>,
     error: Option<SharedString>,
+    fill: Option<fn(&Colors) -> Hsla>,
     /// The digits last told to the app.
     code: SharedString,
 }
@@ -86,8 +90,16 @@ impl CodeInput {
             length: length.max(1),
             field,
             error: None,
+            fill: None,
             code: SharedString::default(),
         }
+    }
+
+    /// What the boxes are filled with; transparent without it. Take a surface role: the
+    /// digits keep their colour.
+    pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
+        self.fill = Some(fill);
+        self
     }
 
     /// The digits typed.
@@ -157,6 +169,7 @@ impl CodeInput {
                     .max_w(px(WIDTH))
                     .min_h(px(HEIGHT))
                     .rounded(px(radius))
+                    .when_some(self.fill, |element, fill| element.bg(fill(colors)))
                     .border_color(outline)
                     .text_size(rems(DIGIT.0))
                     .line_height(rems(DIGIT.1))
