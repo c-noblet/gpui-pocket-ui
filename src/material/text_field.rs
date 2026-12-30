@@ -59,6 +59,8 @@ pub(crate) mod model;
 mod option_tests;
 pub(crate) mod overlay;
 #[cfg(test)]
+mod placeholder_tests;
+#[cfg(test)]
 mod tests;
 mod view;
 
@@ -274,7 +276,9 @@ impl TextField {
         self
     }
 
-    /// Shown while the field is empty. A search bar shows its label instead.
+    /// What shows while the field is empty. A field of one line keeps it on one line,
+    /// ended by "…" when it does not fit; a multi-line field wraps it. A screen reader is
+    /// given all of it.
     pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
         self.placeholder = Some(placeholder.into());
         self

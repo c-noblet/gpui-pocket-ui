@@ -138,11 +138,17 @@ fn compact(cx: &mut Context<Router>) -> Compact {
             .trailing(Icon::new(icon::CLOSE, "Clear"), |_, _, _| {})
             .height(40.0)
     });
+    let long = cx.new(|cx| {
+        TextField::new("field-long-hint", "Shop", cx)
+            .placeholder("Name of the shop, or of the person who did the shopping")
+            .hide_label()
+            .height(48.0)
+    });
     let bar =
         cx.new(|cx| TextField::search_bar("field-low-search", "Search, 40 high", cx).height(40.0));
     Compact {
         beside,
-        rest: vec![low, icons, bar],
+        rest: vec![low, icons, bar, long],
     }
 }
 

@@ -5,8 +5,8 @@
 use gpui::{
     App, AvailableSpace, Bounds, Element, ElementInputHandler, Entity, FocusHandle, Font, Hitbox,
     HitboxBehavior, Hsla, Pixels, Point, ScrollEvent, SharedString, Size, Style, TextAlign,
-    TextRun, UnderlineStyle, Window, WrappedLine, fill, point, prelude::*, px, relative, rems,
-    size,
+    TextRun, TruncateFrom, UnderlineStyle, Window, WrappedLine, fill, point, prelude::*, px,
+    relative, rems, size,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -24,6 +24,8 @@ const MASK: &str = "•";
 /// Text size and line of the input, in rems so that they follow the text size.
 const SIZE: f32 = 1.0;
 const LINE: f32 = 1.5;
+/// What ends a placeholder that does not fit.
+const ELLIPSIS: &str = "…";
 /// How far around the text a long press still takes it.
 const REACH: f32 = 16.0;
 
@@ -72,6 +74,23 @@ impl Shaped {
             y -= height;
         }
         end
+    }
+
+    /// The text of each line as drawn.
+    #[cfg(test)]
+    pub(super) fn texts(&self) -> Vec<String> {
+        let texts = self.lines.iter().map(|(_, line)| line.text.to_string());
+        texts.collect()
+    }
+
+    /// The number of visual lines.
+    #[cfg(test)]
+    pub(super) fn rows(&self) -> usize {
+        let rows = self
+            .lines
+            .iter()
+            .map(|(_, line)| line.wrap_boundaries().len() + 1);
+        rows.sum()
     }
 
     fn size(&self) -> Size<Pixels> {
@@ -240,16 +259,41 @@ impl TextField {
         ]
     }
 
+    /// The hint of a field of one line, cut to `width` and ended by [`ELLIPSIS`].
+    fn one_line_hint(
+        &self,
+        width: Pixels,
+        font: Font,
+        ink: Ink,
+        window: &mut Window,
+    ) -> (SharedString, Vec<TextRun>) {
+        // A space takes the one byte of a line break, so the runs still fit.
+        let line: SharedString = self.hint().replace('\n', " ").into();
+        let runs = self.runs(&line, font.clone(), ink);
+        // Measured with no width: there is nothing to cut to yet.
+        if width <= px(0.0) {
+            return (line, runs);
+        }
+        let size = rems(SIZE).to_pixels(window.rem_size());
+        let mut wrapper = window.text_system().line_wrapper(font, size);
+        let (short, cut) = wrapper.truncate_line(line, width, ELLIPSIS, &runs, TruncateFrom::End);
+        (short, cut.into_owned())
+    }
+
     fn shape(&self, width: Pixels, font: Font, ink: Ink, window: &mut Window) -> Shaped {
         let empty = self.editor.text().is_empty();
-        let text: SharedString = if empty {
-            self.hint()
+        let wraps = self.kind == Kind::Multiline;
+        let (text, runs) = if empty && !wraps {
+            self.one_line_hint(width, font, ink, window)
         } else {
-            self.drawn().into()
+            let text: SharedString = if empty {
+                self.hint()
+            } else {
+                self.drawn().into()
+            };
+            let runs = self.runs(&text, font, ink);
+            (text, runs)
         };
-        let runs = self.runs(&text, font, ink);
-        // The hint wraps even in a field of one line, to stay readable at large text.
-        let wraps = self.kind == Kind::Multiline || (empty && width > px(0.0));
         let size = rems(SIZE).to_pixels(window.rem_size());
         // Text that cannot be shaped draws nothing; the model keeps it.
         let lines = window
@@ -340,7 +384,7 @@ impl Element for FieldText {
             let shaped = field.shape(width, measured.clone(), ink, window);
             let line = shaped.line_height;
             let height = shaped.size().height;
-            let wraps = field.kind == Kind::Multiline || field.editor.text().is_empty();
+            let wraps = field.kind == Kind::Multiline;
             let most = if wraps { MAX_LINES } else { 1 };
             size(width, height.clamp(line, line * f32::from(most)))
         });

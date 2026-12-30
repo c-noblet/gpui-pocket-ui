@@ -165,6 +165,10 @@ impl TextField {
             .debug_selector(move || selector.to_string())
             .role(role)
             .aria_label(name)
+            // What is drawn may be cut: the whole of it is here.
+            .when_some(self.placeholder.clone(), |element, placeholder| {
+                element.aria_placeholder(placeholder)
+            })
             .when(!self.is_secret(), |element| {
                 element.aria_value(self.editor.text().to_owned())
             })
