@@ -3,8 +3,8 @@
 #![expect(clippy::arithmetic_side_effects, reason = "test positions and sizes")]
 
 use gpui::{
-    Bounds, Context, Entity, Focusable, Pixels, Point, Render, TestAppContext, TouchPhase,
-    VisualTestContext, Window, div, point, prelude::*, px, size,
+    Bounds, Context, Entity, FocusHandle, Focusable, Pixels, Point, Render, TestAppContext,
+    TouchPhase, VisualTestContext, Window, div, point, prelude::*, px, size,
 };
 
 use super::{Kind, TextField, Variant};
@@ -16,8 +16,10 @@ use crate::theme::{Appearance, Colors, Theme};
 
 type Make = fn(&mut Context<Page>) -> Entity<TextField>;
 
-/// One field in a column, with a button beside it when asked.
+/// One field in a column, with a button beside it when asked. The page tracks a focus of its
+/// own, as an overlay does, and takes it on a press that nothing else claims.
 struct Page {
+    focus: FocusHandle,
     field: Entity<TextField>,
     width: f32,
     button: bool,
@@ -34,7 +36,11 @@ impl Render for Page {
                 self.button
                     .then(|| Button::icon("go", Icon::new(SEARCH, "Go")).height(48.0)),
             );
-        div().size_full().pt(px(100.0)).child(row)
+        div()
+            .track_focus(&self.focus)
+            .size_full()
+            .pt(px(100.0))
+            .child(row)
     }
 }
 
@@ -50,6 +56,7 @@ fn show(cx: &mut TestAppContext, appearance: Appearance, make: Make) -> Shown<'_
         theme.appearance = appearance;
         cx.set_global(theme);
         Page {
+            focus: cx.focus_handle(),
             field: make(cx),
             width: 320.0,
             button: false,

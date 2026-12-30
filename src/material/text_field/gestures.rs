@@ -198,6 +198,9 @@ impl TextField {
     ) {
         let position = event.position;
         self.focus(window, cx);
+        // Pressed beside the text, no element of the field claims the focus: without this, a
+        // page or an overlay that tracks one takes it back.
+        window.prevent_default();
         self.editor.unmark();
         self.close_overlay();
         if event.click_count == 2 {
