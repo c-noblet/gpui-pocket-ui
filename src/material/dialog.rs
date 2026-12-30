@@ -12,16 +12,38 @@
 //! )
 //! ```
 //!
+//! **Options.** `destructive` draws the confirm action in the error colours;
+//! `confirm_variant` and `dismiss_variant` say how much each action stands out (text
+//! buttons by default). `child` puts a Component under the text, a text field for instance.
+//!
+//! ```rust,ignore
+//! Dialog::new(&self.rename, "Rename", cx.listener(Self::keep))
+//!     .child(self.name.clone())
+//!     .dismiss("Cancel", cancel)
+//!     .confirm("Rename", rename)
+//!     .confirm_variant(Variant::Filled)
+//! ```
+//!
+//! **Room.** The actions stay on screen and what is above them scrolls when the dialog is
+//! taller than what the safe area and the keyboard leave; a focused field scrolls into
+//! view. Under 240 dp of room the margin and the padding shrink, and when the room is also
+//! 480 dp wide the actions sit at the right of the scrolling part.
+//!
 //! <https://m3.material.io/components/dialogs/specs>
 
 use std::rc::Rc;
 
-use gpui::{App, ClickEvent, DismissEvent, SharedString, Window, div, prelude::*, px, rems};
+use gpui::{
+    AnyElement, App, ClickEvent, DismissEvent, Div, ElementId, ScrollHandle, SharedString, Window,
+    div, prelude::*, px, relative, rems,
+};
 
 use crate::material::button::{Button, Variant};
-use crate::overlay::{OnDismiss, Overlay, OverlayState};
+use crate::material::scroll_page::answer_autoscroll;
+use crate::material::text_field::AROUND;
+use crate::overlay::{OnDismiss, Overlay, OverlayState, Room};
 use crate::pressable::OnClick;
-use crate::theme::Theme;
+use crate::theme::{Colors, Theme};
 
 /// Padding inside the container.
 const PADDING: f32 = 24.0;
@@ -29,6 +51,15 @@ const PADDING: f32 = 24.0;
 const GAP: f32 = 16.0;
 /// Room between two actions.
 const ACTION_GAP: f32 = 8.0;
+/// Padding and gap in a low window, so that a title and a field of 48 dp fit above each
+/// other in about 100 dp.
+const LOW_PADDING_X: f32 = 16.0;
+const LOW_PADDING_Y: f32 = 6.0;
+const LOW_GAP: f32 = 4.0;
+/// From this width of free room, in dp, the actions of a low dialog are beside the rest.
+const WIDE_ROOM: f32 = 480.0;
+/// The most of the width that actions beside the rest take.
+const SIDE_ACTIONS: f32 = 0.6;
 /// Title size and line, in rems so that they follow the text size.
 const TITLE_SIZE: f32 = 1.5;
 const TITLE_LINE: f32 = 2.0;
@@ -48,8 +79,26 @@ pub struct Dialog<'a> {
 struct Content {
     title: SharedString,
     body: Option<SharedString>,
-    dismiss: Option<(SharedString, OnClick)>,
-    confirm: Option<(SharedString, OnClick)>,
+    children: Vec<AnyElement>,
+    dismiss: Action,
+    confirm: Action,
+    destructive: bool,
+    room: Room,
+}
+
+/// One of the two buttons at the end.
+struct Action {
+    label: Option<(SharedString, OnClick)>,
+    variant: Variant,
+}
+
+impl Default for Action {
+    fn default() -> Self {
+        Self {
+            label: None,
+            variant: Variant::Text,
+        }
+    }
 }
 
 impl<'a> Dialog<'a> {
@@ -64,8 +113,11 @@ impl<'a> Dialog<'a> {
             content: Content {
                 title: title.into(),
                 body: None,
-                dismiss: None,
-                confirm: None,
+                children: Vec::new(),
+                dismiss: Action::default(),
+                confirm: Action::default(),
+                destructive: false,
+                room: Room::default(),
             },
             on_dismiss: Rc::new(on_dismiss),
             scrim_dismisses: true,
@@ -84,7 +136,7 @@ impl<'a> Dialog<'a> {
         label: impl Into<SharedString>,
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.content.dismiss = Some((label.into(), Rc::new(on_click)));
+        self.content.dismiss.label = Some((label.into(), Rc::new(on_click)));
         self
     }
 
@@ -94,7 +146,25 @@ impl<'a> Dialog<'a> {
         label: impl Into<SharedString>,
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.content.confirm = Some((label.into(), Rc::new(on_click)));
+        self.content.confirm.label = Some((label.into(), Rc::new(on_click)));
+        self
+    }
+
+    /// The confirm action is drawn in the error colours: what it does cannot be undone.
+    pub fn destructive(mut self) -> Self {
+        self.content.destructive = true;
+        self
+    }
+
+    /// How the confirm action looks; a text button by default.
+    pub fn confirm_variant(mut self, variant: Variant) -> Self {
+        self.content.confirm.variant = variant;
+        self
+    }
+
+    /// How the dismiss action looks; a text button by default.
+    pub fn dismiss_variant(mut self, variant: Variant) -> Self {
+        self.content.dismiss.variant = variant;
         self
     }
 
@@ -105,57 +175,137 @@ impl<'a> Dialog<'a> {
     }
 }
 
+/// Children are drawn under the text, and scroll with it.
+impl ParentElement for Dialog<'_> {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.content.children.extend(elements);
+    }
+}
+
 impl From<Dialog<'_>> for Overlay {
     fn from(dialog: Dialog<'_>) -> Self {
         let title = dialog.content.title.clone();
+        let room = dialog.content.room.clone();
         Overlay::new(dialog.state, title, dialog.content, dialog.on_dismiss)
+            .room(room)
             .scrim_dismisses(dialog.scrim_dismisses)
     }
 }
 
-impl RenderOnce for Content {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let colors = Theme::colors(window, cx);
-        let action = |id: &'static str, action: Option<(SharedString, OnClick)>| {
-            action.map(|(label, on_click)| {
-                let mut button = Button::new(id, label).variant(Variant::Text);
-                button.set_on_click(on_click);
-                button
-            })
-        };
-
+impl Content {
+    /// The title, the text and the children.
+    fn above(
+        title: SharedString,
+        body: Option<SharedString>,
+        children: Vec<AnyElement>,
+        low: bool,
+        colors: &Colors,
+    ) -> Div {
         div()
             .flex()
             .flex_col()
-            .gap(px(GAP))
-            .p(px(PADDING))
-            .rounded(px(Theme::shapes(cx).dialog))
-            .bg(colors.surface_container_high)
+            .flex_none()
+            .gap(px(if low { LOW_GAP } else { GAP }))
             .child(
                 div()
                     .text_size(rems(TITLE_SIZE))
                     .line_height(rems(TITLE_LINE))
                     .text_color(colors.on_surface)
-                    .child(self.title),
+                    .child(title),
             )
-            .children(self.body.map(|body| {
+            .children(body.map(|body| {
                 div()
                     .text_size(rems(BODY_SIZE))
                     .line_height(rems(BODY_LINE))
                     .text_color(colors.on_surface_variant)
                     .child(body)
             }))
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .justify_end()
-                    .gap(px(ACTION_GAP))
-                    .children(action("dialog-dismiss", self.dismiss))
-                    .children(action("dialog-confirm", self.confirm)),
-            )
+            .children(children)
     }
 }
 
+fn button(id: &'static str, action: Action, destructive: bool) -> Option<Button> {
+    let (label, on_click) = action.label?;
+    let mut button = Button::new(id, label).variant(action.variant);
+    if destructive {
+        button = button.destructive();
+    }
+    button.set_on_click(on_click);
+    Some(button)
+}
+
+/// `above` in a box that scrolls, and follows the field that is typed in.
+fn scrolling(above: Div, key: ElementId, window: &mut Window, cx: &mut App) -> Div {
+    let scroll = window
+        .use_keyed_state(key, cx, |_, _| ScrollHandle::new())
+        .read(cx)
+        .clone();
+    div()
+        .relative()
+        .flex()
+        .flex_col()
+        .min_h_0()
+        .min_w_0()
+        .child(
+            div()
+                .id("dialog-scroll")
+                .debug_selector(|| "dialog-scroll".into())
+                .min_h_0()
+                .flex()
+                .flex_col()
+                .overflow_y_scroll()
+                .track_scroll(&scroll)
+                .child(above),
+        )
+        .child(answer_autoscroll(scroll, px(AROUND)))
+}
+
+impl RenderOnce for Content {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let low = self.room.is_low();
+        let beside = low && self.room.width() >= px(WIDE_ROOM);
+        let key = ElementId::Name(format!("dialog-scroll-{}", self.title).into());
+        let above = Self::above(self.title, self.body, self.children, low, &colors);
+        let above = scrolling(above, key, window, cx);
+        let actions = div()
+            .flex()
+            .flex_none()
+            .justify_end()
+            .gap(px(ACTION_GAP))
+            // One row in a low window: a second one would not fit.
+            .when(!low, |element| element.flex_wrap())
+            .children(button("dialog-dismiss", self.dismiss, false))
+            .children(button("dialog-confirm", self.confirm, self.destructive));
+
+        let dialog = div()
+            .flex()
+            .min_h_0()
+            .rounded(px(Theme::shapes(cx).dialog))
+            .bg(colors.surface_container_high);
+        let dialog = if low {
+            dialog
+                .gap(px(LOW_GAP))
+                .px(px(LOW_PADDING_X))
+                .py(px(LOW_PADDING_Y))
+        } else {
+            dialog.gap(px(GAP)).p(px(PADDING))
+        };
+        if beside {
+            dialog.child(above.flex_1()).child(
+                actions
+                    .flex_shrink(1.0)
+                    .min_w_0()
+                    .max_w(relative(SIDE_ACTIONS))
+                    .items_center(),
+            )
+        } else {
+            dialog.flex_col().child(above).child(actions)
+        }
+    }
+}
+
+#[cfg(test)]
+mod option_tests;
 #[cfg(test)]
 mod tests;

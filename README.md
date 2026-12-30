@@ -136,6 +136,18 @@ TextField::new("amount", "Amount", cx)
 Put an `OverlayHost` at the root of the window for dialogs:
 `OverlayHost::new(page).overlay(Dialog::new(&self.dialog, "Title", cx.listener(Self::keep)))`.
 
+A `Dialog` also takes `destructive()`, `confirm_variant(..)`, `dismiss_variant(..)` and
+`child(..)` for a Component under the text. Its actions stay on screen while the rest
+scrolls, also with the keyboard up on a phone held sideways.
+
+```rust,ignore
+Dialog::new(&self.rename, "Rename", cx.listener(Self::keep))
+    .child(self.name.clone())
+    .dismiss("Cancel", cx.listener(Self::cancel))
+    .confirm("Rename", cx.listener(Self::rename))
+    .confirm_variant(Variant::Filled);
+```
+
 `OverlayHost` applies Android's font size setting: it multiplies the window's rem, one set
 with `window.set_rem_size` included, by `gpui_pocket::font_scale()`. An app that handles the
 setting itself calls `ignore_system_font_scale()`. The activity needs `fontScale` in its

@@ -80,6 +80,7 @@ use layout::Frame;
 use model::Editor;
 
 pub(crate) use commands::bind_keys;
+pub(crate) use layout::AROUND;
 
 /// Height of the box unless [`TextField::height`] says otherwise (`TextFieldDefaults.MinHeight`,
 /// `SearchBarTokens.ContainerHeight`).

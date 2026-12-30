@@ -14,7 +14,7 @@ use super::gestures::listen;
 use super::{HEIGHT, Kind, TextField, Variant};
 
 /// Room kept around the text of a focused field: its box and the line under it.
-const AROUND: f32 = 36.0;
+pub(crate) const AROUND: f32 = 36.0;
 /// Visible lines of a multi-line field before it scrolls.
 const MAX_LINES: u16 = 5;
 pub(super) const CARET_WIDTH: f32 = 2.0;

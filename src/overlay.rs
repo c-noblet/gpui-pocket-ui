@@ -35,6 +35,11 @@ use crate::theme::{Colors, Theme};
 const SCRIM: f32 = 0.32;
 /// Room around a centred overlay.
 const MARGIN: f32 = 24.0;
+/// Under this height of free room, in dp, an overlay that asks for the room is in a low
+/// window: the keyboard is up on a phone held sideways.
+const LOW_ROOM: f32 = 240.0;
+/// Room around a centred overlay in a low window.
+const LOW_MARGIN: f32 = 8.0;
 /// Widest centred or bottom overlay.
 const MAX_WIDTH: f32 = 560.0;
 /// Widest overlay at the start edge.
@@ -49,6 +54,30 @@ const ANCHOR_MARGIN: f32 = 8.0;
 /// What an overlay asks of the app when the user wants it gone. `cx.listener(..)`
 /// makes one.
 pub type OnDismiss = Rc<dyn Fn(&DismissEvent, &mut Window, &mut App)>;
+
+/// What the safe area and the keyboard leave of the window, written by the [`OverlayHost`]
+/// for the content of an overlay to lay itself out in.
+#[derive(Clone, Default)]
+pub(crate) struct Room(Rc<Cell<Size<Pixels>>>);
+
+impl Room {
+    pub(crate) fn width(&self) -> Pixels {
+        self.0.get().width
+    }
+
+    pub(crate) fn is_low(&self) -> bool {
+        self.0.get().height < px(LOW_ROOM)
+    }
+
+    #[expect(clippy::arithmetic_side_effects, reason = "lengths in floats")]
+    fn measure(&self, viewport: Size<Pixels>, insets: &WindowInsets) {
+        let clear = insets.effective();
+        self.0.set(Size {
+            width: viewport.width - clear.left - clear.right,
+            height: viewport.height - clear.top - clear.bottom,
+        });
+    }
+}
 
 /// Whether one overlay is open, and where the focus returns to.
 pub struct OverlayState {
@@ -165,6 +194,7 @@ pub struct Overlay {
     scrim_dismisses: bool,
     max_width: Option<f32>,
     backdrop: Option<fn(&Colors) -> Hsla>,
+    room: Option<Room>,
     on_dismiss: OnDismiss,
     content: AnyElement,
 }
@@ -187,6 +217,7 @@ impl Overlay {
             scrim_dismisses: true,
             max_width: None,
             backdrop: None,
+            room: None,
             on_dismiss,
             content: content.into_any_element(),
         }
@@ -213,6 +244,13 @@ impl Overlay {
     /// The widest a centred, bottom or start overlay is drawn, in dp.
     pub fn max_width(mut self, width: f32) -> Self {
         self.max_width = Some(width);
+        self
+    }
+
+    /// Tell `room` what is free at each frame. In a low window the margin around a
+    /// centred overlay shrinks.
+    pub(crate) fn room(mut self, room: Room) -> Self {
+        self.room = Some(room);
         self
     }
 
@@ -342,9 +380,10 @@ fn behind(overlay: &Overlay, colors: &Colors) -> Option<Hsla> {
 
 /// What content keeps clear of: the safe area and the keyboard.
 #[expect(clippy::arithmetic_side_effects, reason = "lengths in floats")]
-fn padding(insets: &WindowInsets, placement: Placement) -> Edges<Pixels> {
+fn padding(insets: &WindowInsets, placement: Placement, low: bool) -> Edges<Pixels> {
     let clear = insets.effective();
     let margin = match placement {
+        Placement::Center if low => px(LOW_MARGIN),
         Placement::Center => px(MARGIN),
         Placement::Bottom | Placement::Start | Placement::Anchored(_) | Placement::Full => px(0.0),
     };
@@ -367,7 +406,11 @@ fn layer(
     viewport: Size<Pixels>,
     behind: Option<Hsla>,
 ) -> Stateful<Div> {
-    let clear = padding(insets, overlay.placement);
+    if let Some(room) = &overlay.room {
+        room.measure(viewport, insets);
+    }
+    let low = overlay.room.as_ref().is_some_and(Room::is_low);
+    let clear = padding(insets, overlay.placement, low);
     let on_scrim = overlay.scrim_dismisses.then(|| overlay.on_dismiss.clone());
 
     let backdrop = div()

@@ -67,27 +67,36 @@ impl RenderOnce for ScrollPage {
             .flex_1()
             .min_h_0()
             .child(page)
-            // Prepainted after the page, once a field in it has asked.
-            .child(
-                canvas(
-                    move |_, drawn, app| {
-                        let Some(asked) = drawn.take_autoscroll() else {
-                            return;
-                        };
-                        if !content(&scroll).contains(&asked.center()) {
-                            // From elsewhere on the screen: for a page around this one.
-                            drawn.request_autoscroll(asked);
-                        } else if show(&scroll, asked) {
-                            // The page has been laid out: the next frame shows it moved.
-                            drawn.defer(app, |later, _| later.refresh());
-                        }
-                    },
-                    |_, (), _, _| {},
-                )
-                .absolute()
-                .size_0(),
-            )
+            .child(answer_autoscroll(scroll, px(0.0)))
     }
+}
+
+/// Scrolls `scroll` to what a text field in it asks to see. Put it after the scrolling
+/// element, which gpui does not answer for on its own. Up to `spare` of the room asked
+/// above and below the field is given up when the whole does not fit.
+pub(crate) fn answer_autoscroll(scroll: ScrollHandle, spare: Pixels) -> impl IntoElement {
+    // Prepainted after the page, once a field in it has asked.
+    canvas(
+        move |_, drawn, app| {
+            let Some(asked) = drawn.take_autoscroll() else {
+                return;
+            };
+            if !content(&scroll).contains(&asked.center()) {
+                // From elsewhere on the screen: for a page around this one.
+                drawn.request_autoscroll(asked);
+                return;
+            }
+            let over = (asked.size.height - scroll.bounds().size.height) / 2.0;
+            let wanted = asked.dilate(-over.max(px(0.0)).min(spare));
+            if show(&scroll, wanted) {
+                // The page has been laid out: the next frame shows it moved.
+                drawn.defer(app, |later, _| later.refresh());
+            }
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .size_0()
 }
 
 /// Where the whole page is, what is scrolled out included.

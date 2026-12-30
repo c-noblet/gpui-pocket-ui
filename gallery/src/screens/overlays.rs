@@ -3,9 +3,9 @@
 use gpui::{App, Context, Entity, Window, prelude::*};
 use gpui_pocket_ui::icon;
 use gpui_pocket_ui::material::{
-    BottomSheet, Button, DialogOption, DrawerItem, FullScreenDialog, Menu, MenuAnchor, MenuItem,
-    NavigationDrawer, RichTooltip, SearchSuggestion, SearchView, SimpleDialog, Submenu, TextField,
-    Variant,
+    BottomSheet, Button, Dialog, DialogOption, DrawerItem, FullScreenDialog, Menu, MenuAnchor,
+    MenuItem, NavigationDrawer, RichTooltip, SearchSuggestion, SearchView, SimpleDialog, Submenu,
+    TextField, Variant,
 };
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
 
@@ -27,6 +27,10 @@ pub(crate) struct State {
     pub(crate) tip_anchor: MenuAnchor,
     pub(crate) search: OverlayState,
     query: Entity<TextField>,
+    pub(crate) remove: OverlayState,
+    pub(crate) rename: OverlayState,
+    name: Entity<TextField>,
+    pub(crate) publish: OverlayState,
     pub(crate) chosen: &'static str,
 }
 
@@ -47,6 +51,15 @@ impl State {
             tip_anchor: MenuAnchor::new(),
             search: OverlayState::new(cx),
             query: cx.new(|cx| TextField::search_bar("query", "Search the mail", cx)),
+            remove: OverlayState::new(cx),
+            rename: OverlayState::new(cx),
+            name: cx.new(|cx| {
+                TextField::new("dialog-name", "New name", cx)
+                    .placeholder("New name")
+                    .hide_label()
+                    .height(48.0)
+            }),
+            publish: OverlayState::new(cx),
             chosen: "Nothing chosen yet",
         }
     }
@@ -235,6 +248,34 @@ fn search<'a>(state: &'a State, cx: &mut Context<Router>) -> SearchView<'a> {
     .child(found("found-travel", "Travel", cx))
 }
 
+/// A confirmation of something that cannot be undone.
+fn remove<'a>(state: &'a State, cx: &mut Context<Router>) -> Dialog<'a> {
+    let pick: Pick = |s| &mut s.remove;
+    Dialog::new(&state.remove, "Delete the list?", closes(cx, pick, None))
+        .body("Its words are deleted with it.")
+        .destructive()
+        .dismiss("Cancel", closes(cx, pick, None))
+        .confirm("Delete", closes(cx, pick, Some("List deleted")))
+}
+
+/// A field under the title.
+fn rename<'a>(state: &'a State, cx: &mut Context<Router>) -> Dialog<'a> {
+    let pick: Pick = |s| &mut s.rename;
+    Dialog::new(&state.rename, "Rename", closes(cx, pick, None))
+        .child(state.name.clone())
+        .dismiss("Cancel", closes(cx, pick, None))
+        .confirm("Rename", closes(cx, pick, Some("Renamed")))
+}
+
+fn publish<'a>(state: &'a State, cx: &mut Context<Router>) -> Dialog<'a> {
+    let pick: Pick = |s| &mut s.publish;
+    Dialog::new(&state.publish, "Publish now?", closes(cx, pick, None))
+        .body("Everyone with the link can read it.")
+        .dismiss("Later", closes(cx, pick, None))
+        .confirm("Publish", closes(cx, pick, Some("Published")))
+        .confirm_variant(Variant::Filled)
+}
+
 /// Add every overlay of the gallery to `host`.
 pub(crate) fn host(host: OverlayHost, state: &State, cx: &mut Context<Router>) -> OverlayHost {
     host.overlay(menu(state, cx))
@@ -244,6 +285,9 @@ pub(crate) fn host(host: OverlayHost, state: &State, cx: &mut Context<Router>) -
         .overlay(places(state, cx))
         .overlay(tip(state, cx))
         .overlay(search(state, cx))
+        .overlay(remove(state, cx))
+        .overlay(rename(state, cx))
+        .overlay(publish(state, cx))
         .overlay(
             destinations("modal", state, cx)
                 .modal(&state.drawer, closes(cx, |s| &mut s.drawer, None)),
