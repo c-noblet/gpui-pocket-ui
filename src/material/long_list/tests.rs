@@ -4,7 +4,7 @@ use gpui::{
 
 use super::*;
 use crate::material::conformance;
-use crate::test_support::{Count, drag, open, press, tree};
+use crate::test_support::{Count, coast, drag, open, press, tree};
 
 struct Page {
     state: LongListState,
@@ -146,4 +146,14 @@ fn a_screen_reader_is_given_a_list_with_places(cx: &mut TestAppContext) {
     assert_eq!(conformance::node(&nodes, "Mails")["role"], "List");
     assert!(nodes.iter().any(|node| node["role"] == "ListItem"));
     assert_eq!(conformance::node(&nodes, "Refresh")["role"], "Button");
+}
+
+#[gpui::test]
+fn what_coasts_does_not_refresh(cx: &mut TestAppContext) {
+    let (page, cx) = page(cx, 100);
+    let at = cx.debug_bounds("mails").unwrap().center();
+    pan(cx, -100.0);
+    // Down, with steps as long as after a late frame.
+    coast(cx, at, point(px(0.0), px(300.0)));
+    assert_eq!(page.read_with(cx, |page, _| page.refreshed.get()), 0);
 }

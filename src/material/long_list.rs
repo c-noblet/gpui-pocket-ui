@@ -237,11 +237,12 @@ impl Pull {
                 *self = Pull::Pulling((pulled + delta.y).max(px(0.0)));
             }
             (TouchPhase::Moved, Pull::Idle) => {}
-            (TouchPhase::Ended, pull) => {
+            (TouchPhase::Ended, Pull::Pulling(pulled)) => {
                 *self = Pull::Idle;
-                return f32::from(pull.distance() + delta.y) * DRAG >= THRESHOLD;
+                return f32::from(pulled + delta.y) * DRAG >= THRESHOLD;
             }
-            (TouchPhase::Cancelled, _) => *self = Pull::Idle,
+            // Also the end of a fling, whose last step is long after a late frame.
+            (TouchPhase::Ended | TouchPhase::Cancelled, _) => *self = Pull::Idle,
         }
         false
     }
