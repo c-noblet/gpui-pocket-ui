@@ -1,6 +1,7 @@
 use super::*;
+use crate::a11y::probe;
 use crate::material::conformance;
-use crate::test_support::{open, tree};
+use crate::test_support::{Count, open, tree};
 use gpui::{Context, Render, TestAppContext};
 
 #[gpui::test]
@@ -61,6 +62,38 @@ fn a_still_tile_is_one_list_item_with_all_its_texts(cx: &mut TestAppContext) {
     assert_eq!(three["role"], "ListItem");
     assert_eq!(three["selected"], true);
     assert!(!three["on_action"].to_string().contains("Click"));
+}
+
+struct Acting {
+    pinned: Count,
+}
+
+impl Render for Acting {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let pinned = self.pinned.clone();
+        div().w(px(320.0)).child(
+            ListTile::new("mail", "Lunch")
+                .on_click(|_, _, _| {})
+                .action("Pin", move |_, _, _| pinned.add()),
+        )
+    }
+}
+
+#[gpui::test]
+fn a_named_action_is_on_the_node_on_android_and_a_button_elsewhere(cx: &mut TestAppContext) {
+    for android in [true, false] {
+        let _android = android.then(probe::android);
+        let (_, cx) = open(cx, |_, _| Acting {
+            pinned: Count::default(),
+        });
+
+        let nodes = tree(cx);
+
+        let tile = conformance::node(&nodes, "Lunch")["on_action"].to_string();
+        assert_eq!(tile.contains("CustomAction"), android, "{tile}");
+        let apart = nodes.iter().any(|node| node["label"] == "Lunch, Pin");
+        assert_eq!(apart, !android);
+    }
 }
 
 #[test]

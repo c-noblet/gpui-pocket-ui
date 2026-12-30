@@ -40,7 +40,13 @@ fn reorder(router: &Router, cx: &mut Context<Router>) -> ReorderList {
         list.item(ReorderItem::new(
             name,
             format!("Reorder {name}"),
-            ListTile::new(SharedString::from(format!("grocery-{name}")), name),
+            ListTile::new(SharedString::from(format!("grocery-{name}")), name).action(
+                format!("Note {name}"),
+                cx.listener(move |this, _, _, cx| {
+                    this.rows.done = Some(format!("Noted: {name}"));
+                    cx.notify();
+                }),
+            ),
         ))
     })
 }
@@ -104,7 +110,7 @@ fn in_a_card(cx: &mut Context<Router>) -> Card {
 /// Rows whose actions and moves the page offers elsewhere.
 fn without_buttons(router: &Router, cx: &mut Context<Router>) -> Card {
     let content = ListTile::new("swiped-bare", "Message without a button");
-    let row = SwipeRow::new("bare-row", "Actions for the bare message", content)
+    let row = SwipeRow::tile("bare-row", "Actions for the bare message", content)
         .end_action(action(cx, ("bare-delete", 0), "Delete", CLOSE).destructive())
         .hide_actions_button()
         .fill(white);
@@ -117,7 +123,7 @@ fn without_buttons(router: &Router, cx: &mut Context<Router>) -> Card {
             cx.notify();
         }));
     let list = router.rows.order.iter().fold(list, |list, &name| {
-        list.item(ReorderItem::new(
+        list.item(ReorderItem::tile(
             name,
             format!("Drag {name}"),
             ListTile::new(SharedString::from(format!("bare-{name}")), name),
@@ -144,7 +150,7 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
         .children((1..=3usize).map(|row| {
             let content = ListTile::new(("swiped", row), format!("Message {row}"))
                 .supporting("Swipe right to archive, left to delete");
-            SwipeRow::new(
+            SwipeRow::tile(
                 ("swipe-row", row),
                 format!("Actions for message {row}"),
                 content,

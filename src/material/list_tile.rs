@@ -14,6 +14,11 @@
 //! A screen reader is given one node: the headline, the other texts after it. A control
 //! given to [`ListTile::trailing`] is a node of its own when the tile has no `on_click`.
 //!
+//! **Named actions.** [`ListTile::action`] adds what a screen reader can do with the row
+//! besides pressing it. On Android they are custom actions of the tile's node, in TalkBack's
+//! actions menu. On iOS, and for a disabled tile, each is a button of its own named after
+//! the headline and the action. Neither touch nor the keyboard reaches them.
+//!
 //! A long headline wraps. [`ListTile::single_line`] cuts it with "…" instead.
 //!
 //! <https://m3.material.io/components/lists/specs>
@@ -28,11 +33,11 @@ use std::rc::Rc;
 
 use gpui::accesskit::Role;
 use gpui::{
-    AnyElement, App, ClickEvent, Div, ElementId, Hsla, SharedString, Window, div, prelude::*, px,
-    rems, transparent_black,
+    AnyElement, App, ClickEvent, Div, ElementId, Hsla, SharedString, Stateful, Window, div,
+    prelude::*, px, rems, transparent_black,
 };
 
-use crate::a11y::{Flag, flag};
+use crate::a11y::{Flag, Named, SPOKEN, actions_on_node, declare, flag, spoken_action};
 use crate::icon::glyph;
 use crate::pressable::{OnClick, pressable, state_layer};
 use crate::theme::{Colors, Theme};
@@ -76,6 +81,7 @@ pub struct ListTile {
     disabled: bool,
     single_line: bool,
     on_click: Option<OnClick>,
+    actions: Vec<Named>,
 }
 
 impl ListTile {
@@ -96,6 +102,7 @@ impl ListTile {
             disabled: false,
             single_line: false,
             on_click: None,
+            actions: Vec::new(),
         }
     }
 
@@ -168,6 +175,21 @@ impl ListTile {
     ) -> Self {
         self.on_click = Some(Rc::new(on_click));
         self
+    }
+
+    /// One more thing a screen reader can do with the row, named `label`. See the
+    /// [module](self).
+    pub fn action(
+        mut self,
+        label: impl Into<SharedString>,
+        run: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.actions.push((label.into(), Rc::new(run)));
+        self
+    }
+
+    pub(crate) fn is_disabled(&self) -> bool {
+        self.disabled
     }
 
     pub(crate) fn set_on_click(&mut self, on_click: OnClick) {
@@ -280,18 +302,76 @@ impl ListTile {
     }
 }
 
+/// What a [`SwipeRow`](super::SwipeRow) or a [`ReorderItem`](super::ReorderItem) shows. A
+/// tile is kept as one, so that the row can give it its actions.
+pub(crate) enum RowContent {
+    Tile(Box<ListTile>),
+    Other(AnyElement),
+}
+
+impl RowContent {
+    /// The tile, when its node can hold the row's actions.
+    pub(crate) fn takes_actions(&self) -> bool {
+        actions_on_node() && matches!(self, Self::Tile(tile) if !tile.is_disabled())
+    }
+
+    /// The content, with `actions` on the tile's node where [`RowContent::takes_actions`].
+    pub(crate) fn draw(self, actions: Vec<Named>) -> AnyElement {
+        match self {
+            Self::Tile(mut tile) => {
+                tile.actions.extend(actions);
+                tile.into_any_element()
+            }
+            Self::Other(element) => element,
+        }
+    }
+}
+
+/// Puts the named actions of a tile on its node, or on nodes of their own along its bottom.
+fn named(
+    element: Stateful<Div>,
+    headline: &SharedString,
+    actions: Vec<Named>,
+    disabled: bool,
+) -> Stateful<Div> {
+    if actions.is_empty() {
+        return element;
+    }
+    // A disabled tile's node is flagged, which leaves no room for custom actions.
+    if actions_on_node() && !disabled {
+        return declare(element, headline, None, actions);
+    }
+    let mut bottom = 0.0;
+    let nodes = actions
+        .into_iter()
+        .enumerate()
+        .map(|(index, (label, run))| {
+            let node = spoken_action(
+                ("tile-action", index),
+                format!("{headline}, {label}"),
+                move |window, cx| run(&ClickEvent::default(), window, cx),
+            )
+            .bottom(px(bottom));
+            bottom += SPOKEN;
+            node
+        });
+    element.relative().children(nodes.collect::<Vec<_>>())
+}
+
 fn radius(selected: bool) -> f32 {
     if selected { SELECTED_RADIUS } else { 0.0 }
 }
 
 impl RenderOnce for ListTile {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
         let icon = Theme::roles(cx).icon;
         let spoken = self.spoken();
         let id = self.id.clone();
         let (selected, disabled) = (self.selected, self.disabled);
         let radius = radius(selected == Some(true));
+        let headline = self.headline.clone();
+        let actions = std::mem::take(&mut self.actions);
 
         let Some(on_click) = self.on_click.clone() else {
             let selector = id.clone();
@@ -305,18 +385,19 @@ impl RenderOnce for ListTile {
                 .flex_none()
                 .w_full()
                 .child(self.draw(0.0, icon, &colors));
-            return if disabled {
-                flag(item, Flag::Disabled).into_any_element()
+            let item = if disabled {
+                flag(item, Flag::Disabled)
             } else {
-                item.into_any_element()
+                item
             };
+            return named(item, &headline, actions, disabled).into_any_element();
         };
 
         let (main, _) = content(selected == Some(true), disabled, &colors);
         let drawn = self.draw(INSET, icon, &colors).when(!disabled, |row| {
             row.child(state_layer(main).rounded(px(radius)))
         });
-        pressable(
+        let item = pressable(
             id,
             Role::Button,
             spoken,
@@ -328,8 +409,8 @@ impl RenderOnce for ListTile {
         .flex_none()
         .w_full()
         .rounded(px(radius))
-        .child(drawn)
-        .into_any_element()
+        .child(drawn);
+        named(item, &headline, actions, disabled).into_any_element()
     }
 }
 

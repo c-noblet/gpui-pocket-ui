@@ -2,11 +2,12 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::{
-    Context, IntoElement, Render, TestAppContext, TouchPhase, VisualTestContext, Window, div,
-    point, px,
+    ClickEvent, Context, IntoElement, Render, TestAppContext, TouchPhase, VisualTestContext,
+    Window, div, point, px,
 };
 
 use super::*;
+use crate::a11y::probe;
 use crate::material::conformance;
 use crate::material::list_tile::ListTile;
 use crate::test_support::{drag, open, press, touch, touch_tap, tree};
@@ -175,4 +176,52 @@ fn with_its_own_buttons_the_handle_only_drags_and_takes_arrows(cx: &mut TestAppC
     drag(cx, handle.center(), point(px(0.0), row * 1.2));
     cx.run_until_parked();
     assert_eq!(*moved.borrow(), [(0, 1), (0, 1)]);
+}
+
+struct Tiles {
+    moved: Rc<RefCell<Vec<(usize, usize)>>>,
+}
+
+impl Render for Tiles {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let moved = self.moved.clone();
+        let item = |name: &'static str| {
+            let tile = ListTile::new(SharedString::from(format!("tile-{name}")), name);
+            ReorderItem::tile(name, format!("Reorder {name}"), tile)
+        };
+        let list = ReorderList::new("list", "Groceries", "Move up", "Move down")
+            .hide_move_buttons()
+            .item(item("Milk"))
+            .item(item("Bread"))
+            .item(item("Eggs"))
+            .on_move(move |&step, _, _| moved.borrow_mut().push(step));
+        div().w(px(360.0)).child(list)
+    }
+}
+
+#[gpui::test]
+fn on_android_a_tile_offers_the_moves_it_can_make(cx: &mut TestAppContext) {
+    let _android = probe::android();
+    let moved = Rc::new(RefCell::new(Vec::new()));
+    let (_, cx) = open(cx, |_, _| Tiles {
+        moved: moved.clone(),
+    });
+
+    let nodes = tree(cx);
+
+    let bread = conformance::node(&nodes, "Bread")["on_action"].to_string();
+    assert!(bread.contains("CustomAction"), "{bread}");
+    for (name, labels) in [
+        ("Milk", &["Move down"][..]),
+        ("Bread", &["Move up", "Move down"]),
+        ("Eggs", &["Move up"]),
+    ] {
+        let declared = probe::declared(name).unwrap().actions;
+        let found: Vec<_> = declared.iter().map(|(label, _)| label.as_ref()).collect();
+        assert_eq!(found, labels, "{name}");
+    }
+    for (_, run) in probe::declared("Bread").unwrap().actions {
+        cx.update(|window, cx| run(&ClickEvent::default(), window, cx));
+    }
+    assert_eq!(*moved.borrow(), [(1, 0), (1, 2)]);
 }

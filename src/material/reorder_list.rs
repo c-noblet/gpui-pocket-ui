@@ -23,7 +23,9 @@
 //!
 //! [`ReorderList::hide_move_buttons`] is for an app whose rows hold their own up and down
 //! buttons. Pressing the handle then does nothing, so screen readers are not told of it;
-//! dragging it and the arrow keys on it still work.
+//! dragging it and the arrow keys on it still work. On Android, an item made with
+//! [`ReorderItem::tile`] also offers TalkBack "Move up" and "Move down" as custom actions of
+//! the tile; for any other item, a screen reader has only the app's own buttons.
 //!
 //! The dragged row is lifted as `ItemDraggedContainerElevation` (level 4) of [`ListTokens`]
 //! of androidx.compose.material3 (Apache-2.0) says.
@@ -43,8 +45,10 @@ use gpui::{
 };
 
 use super::button::{Button, Variant};
-use crate::a11y::{Flag, flag};
+use super::list_tile::{ListTile, RowContent};
+use crate::a11y::{Flag, Named, flag};
 use crate::icon::{self, Icon};
+use crate::pressable::OnClick;
 use crate::theme::{Colors, Theme};
 
 /// Room between two buttons and beside them.
@@ -58,7 +62,7 @@ const SLOP: f32 = 8.0;
 pub struct ReorderItem {
     id: SharedString,
     handle_label: SharedString,
-    content: AnyElement,
+    content: RowContent,
 }
 
 impl ReorderItem {
@@ -72,7 +76,21 @@ impl ReorderItem {
         Self {
             id: id.into(),
             handle_label: handle_label.into(),
-            content: content.into_any_element(),
+            content: RowContent::Other(content.into_any_element()),
+        }
+    }
+
+    /// An item that shows `tile`, whose node takes the moves when the list has no move
+    /// buttons (see the [module](self)).
+    pub fn tile(
+        id: impl Into<SharedString>,
+        handle_label: impl Into<SharedString>,
+        tile: ListTile,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            handle_label: handle_label.into(),
+            content: RowContent::Tile(Box::new(tile)),
         }
     }
 }
@@ -307,6 +325,36 @@ fn moves(shared: &Shared, index: usize, id: &SharedString, labels: &[SharedStrin
         .child(button("down", &labels[1], Some(index + 1)))
 }
 
+/// The moves the row at `index` can make, for the node of its tile.
+fn named(shared: &Shared, index: usize, labels: &[SharedString; 2]) -> Vec<Named> {
+    let ends = [index.checked_sub(1), Some(index + 1)];
+    let moves = labels.iter().zip(ends);
+    moves
+        .filter(|(_, to)| to.is_some_and(|to| to < shared.count))
+        .map(|(label, to)| {
+            let shared = shared.clone();
+            let run: OnClick = Rc::new(move |_, window, cx| shared.move_by(index, to, window, cx));
+            (label.clone(), run)
+        })
+        .collect()
+}
+
+/// What the row shows, with the moves on its tile when the list has no buttons for them.
+fn content(
+    shared: &Shared,
+    index: usize,
+    content: RowContent,
+    labels: &[SharedString; 2],
+) -> AnyElement {
+    let on_tile = !shared.buttons && content.takes_actions();
+    let actions = if on_tile {
+        named(shared, index, labels)
+    } else {
+        Vec::new()
+    };
+    content.draw(actions)
+}
+
 /// Records where a row is laid out.
 fn place(shared: &Shared, index: usize) -> impl IntoElement {
     let places = shared.places.clone();
@@ -353,7 +401,12 @@ fn row(
         .when(held.is_some(), |front| {
             front.bg(colors.surface_container_high).shadow_lg()
         })
-        .child(div().flex_1().min_w_0().child(item.content))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(content(shared, index, item.content, labels)),
+        )
         .child(handle(shared, index, &item.id, item.handle_label));
     // Drawn over the rows it passes.
     let front = if held.is_some() {

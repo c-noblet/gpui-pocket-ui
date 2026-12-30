@@ -213,10 +213,24 @@ Card::new("mail", "Mail").fill(white).child(
 
 `Card` takes `padding(dp)` (16 by default) and `gap(dp)` between its parts (8 by default);
 with both at 0, rows fill the card and touch. `SwipeRow::hide_actions_button()` removes the
-button at the end of the row: a screen reader still finds each action, but the app has to
-offer it elsewhere to keyboard and touch users. `ReorderList::hide_move_buttons()` is for
-rows with their own up and down buttons: the handle only drags and takes the arrow keys,
-and screen readers do not find it.
+button at the end of the row, and the app has to offer the actions elsewhere to keyboard and
+touch users. `ReorderList::hide_move_buttons()` is for rows with their own up and down
+buttons: the handle only drags and takes the arrow keys, and screen readers do not find it.
+
+A screen reader still finds the actions of a row without its button. Make the row with the
+tile it shows, and on Android they are custom actions of that tile, in TalkBack's actions
+menu; so are "move up" and "move down" for a list without its buttons:
+
+```rust,ignore
+SwipeRow::tile("lunch", "Actions for Lunch", ListTile::new("tile", "Lunch"))
+    .end_action(delete)
+    .hide_actions_button();
+ReorderItem::tile("milk", "Reorder Milk", ListTile::new("tile-milk", "Milk"));
+```
+
+A row made with `new`, a disabled tile, and every row on iOS give each swipe action a button
+of its own that only a screen reader finds; `ReorderItem::new` gives no moves. A tile also
+takes actions of its own with `ListTile::action(label, handler)`.
 
 A long headline of a `ListTile` or an `ExpansionTile` wraps; `single_line()` keeps it on one
 line that ends in "…". A screen reader still says all of it.

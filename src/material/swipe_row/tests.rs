@@ -5,6 +5,7 @@ use gpui::{
 };
 
 use super::*;
+use crate::a11y::probe;
 use crate::material::conformance;
 use crate::material::list_tile::ListTile;
 use crate::test_support::{Count, coast, drag, open, press, tap, touch, tree};
@@ -183,6 +184,87 @@ fn without_its_button_the_row_keeps_the_swipes_and_the_reader(cx: &mut TestAppCo
 
     pan(cx, -120.0, 0.0);
     assert_eq!(deleted.get(), 1);
+}
+
+struct Tiled {
+    archived: Count,
+    deleted: Count,
+    disabled: bool,
+}
+
+impl Render for Tiled {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let (archived, deleted) = (self.archived.clone(), self.deleted.clone());
+        let tile = ListTile::new("tile", "Lunch")
+            .disabled(self.disabled)
+            .on_click(|_, _, _| {});
+        let row = SwipeRow::tile("mail", "Actions for Lunch", tile)
+            .hide_actions_button()
+            .start_action(SwipeAction::new(
+                "archive",
+                "Archive",
+                icon::CHECK,
+                move |_, _, _| archived.add(),
+            ))
+            .end_action(SwipeAction::new(
+                "delete",
+                "Delete",
+                icon::CLOSE,
+                move |_, _, _| deleted.add(),
+            ));
+        div().w(px(360.0)).child(row)
+    }
+}
+
+fn tiled(cx: &mut TestAppContext, disabled: bool) -> (Count, Count, &mut VisualTestContext) {
+    let (archived, deleted) = (Count::default(), Count::default());
+    let (_, cx) = open(cx, |_, _| Tiled {
+        archived: archived.clone(),
+        deleted: deleted.clone(),
+        disabled,
+    });
+    (archived, deleted, cx)
+}
+
+#[gpui::test]
+fn on_android_the_actions_are_on_the_node_of_the_tile(cx: &mut TestAppContext) {
+    let _android = probe::android();
+    let (archived, deleted, cx) = tiled(cx, false);
+
+    let nodes = tree(cx);
+
+    let tile = conformance::node(&nodes, "Lunch");
+    let actions = tile["on_action"].to_string();
+    assert!(actions.contains("CustomAction"), "{actions}");
+    assert!(
+        nodes.iter().all(|node| node["label"]
+            .as_str()
+            .is_none_or(|label| !label.starts_with("Actions for"))),
+        "no node beside the tile"
+    );
+    let declared = probe::declared("Lunch").unwrap().actions;
+    let labels: Vec<_> = declared.iter().map(|(label, _)| label.as_ref()).collect();
+    assert_eq!(labels, ["Archive", "Delete"]);
+    for (_, run) in declared {
+        cx.update(|window, cx| run(&ClickEvent::default(), window, cx));
+    }
+    assert_eq!((archived.get(), deleted.get()), (1, 1));
+}
+
+#[gpui::test]
+fn a_disabled_tile_and_other_platforms_keep_the_separate_buttons(cx: &mut TestAppContext) {
+    for (android, disabled) in [(true, true), (false, false)] {
+        let _android = android.then(probe::android);
+        let (_, _, cx) = tiled(cx, disabled);
+
+        let nodes = tree(cx);
+
+        for label in ["Actions for Lunch, Archive", "Actions for Lunch, Delete"] {
+            assert_eq!(conformance::node(&nodes, label)["role"], "Button");
+        }
+        let tile = conformance::node(&nodes, "Lunch");
+        assert!(!tile["on_action"].to_string().contains("CustomAction"));
+    }
 }
 
 /// Rows whose action takes them out of the list: the next one moves up to their place.

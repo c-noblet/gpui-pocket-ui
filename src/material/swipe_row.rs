@@ -18,8 +18,11 @@
 //! under it, and hides them.
 //!
 //! [`SwipeRow::hide_actions_button`] takes that button away and gives its room to the
-//! content. A screen reader then finds each action as a button named after the row and
-//! the action, such as "Actions for Lunch, Delete". **A keyboard, and a finger that does
+//! content. On Android, the actions of a row made with [`SwipeRow::tile`] are then custom
+//! actions of the tile's node, in TalkBack's actions menu, under their own labels. On iOS,
+//! for a disabled tile, and for a row made with [`SwipeRow::new`], a screen reader finds
+//! each action as a button named after the row and the action, such as "Actions for Lunch,
+//! Delete". **A keyboard, and a finger that does
 //! not swipe, have no way to the actions any more: the app has to offer them elsewhere.**
 //!
 //! The threshold is `SwipeToDismissBoxDefaults.positionalThreshold` of
@@ -35,8 +38,9 @@ use gpui::{
 };
 
 use super::button::{Button, Variant};
+use super::list_tile::{ListTile, RowContent};
 use super::pan::{self, Track};
-use crate::a11y::{SPOKEN, spoken_action};
+use crate::a11y::{Named, SPOKEN, spoken_action};
 use crate::icon::{self, Icon, glyph};
 use crate::pressable::OnClick;
 use crate::theme::{Colors, Theme};
@@ -88,7 +92,7 @@ impl SwipeAction {
 pub struct SwipeRow {
     id: ElementId,
     actions_label: SharedString,
-    content: AnyElement,
+    content: RowContent,
     start: Option<SwipeAction>,
     end: Option<SwipeAction>,
     fill: Option<fn(&Colors) -> Hsla>,
@@ -103,10 +107,32 @@ impl SwipeRow {
         actions_label: impl Into<SharedString>,
         content: impl IntoElement,
     ) -> Self {
+        Self::holding(
+            id.into(),
+            actions_label.into(),
+            RowContent::Other(content.into_any_element()),
+        )
+    }
+
+    /// A row that shows `tile`, whose node takes the row's actions when the row has no
+    /// button (see the [module](self)).
+    pub fn tile(
+        id: impl Into<ElementId>,
+        actions_label: impl Into<SharedString>,
+        tile: ListTile,
+    ) -> Self {
+        Self::holding(
+            id.into(),
+            actions_label.into(),
+            RowContent::Tile(Box::new(tile)),
+        )
+    }
+
+    fn holding(id: ElementId, actions_label: SharedString, content: RowContent) -> Self {
         Self {
-            id: id.into(),
-            actions_label: actions_label.into(),
-            content: content.into_any_element(),
+            id,
+            actions_label,
+            content,
             start: None,
             end: None,
             fill: None,
@@ -251,6 +277,14 @@ fn spoken(label: &SharedString, actions: [Option<&SwipeAction>; 2]) -> Vec<State
         .collect()
 }
 
+/// The same actions, for the node of the row's tile.
+fn named(actions: [Option<&SwipeAction>; 2]) -> Vec<Named> {
+    let actions = actions.into_iter().flatten();
+    actions
+        .map(|action| (action.label.clone(), action.run.clone()))
+        .collect()
+}
+
 /// Paints the row: always `surface`, or what [`SwipeRow::fill`] names while it moves.
 fn painted(front: Div, fill: Option<fn(&Colors) -> Hsla>, moving: bool, colors: &Colors) -> Div {
     match fill {
@@ -298,7 +332,12 @@ impl RenderOnce for SwipeRow {
         let under = under.map(|action| behind(action, distance, &colors));
 
         let label = self.button.then(|| self.actions_label.clone());
-        let front = front(self.id.clone(), label, self.content, &open).left(distance);
+        let sides = [self.start.as_ref(), self.end.as_ref()];
+        let on_tile = !self.button && self.content.takes_actions();
+        let actions = if on_tile { named(sides) } else { Vec::new() };
+        let apart = !self.button && !on_tile;
+        let content = self.content.draw(actions);
+        let front = front(self.id.clone(), label, content, &open).left(distance);
         let front = painted(front, self.fill, distance != px(0.0), &colors);
         let row = div()
             .id((self.id.clone(), "swipe"))
@@ -307,9 +346,8 @@ impl RenderOnce for SwipeRow {
             .overflow_hidden()
             .children(under)
             .child(front)
-            .when(!self.button, |row| {
-                let actions = [self.start.as_ref(), self.end.as_ref()];
-                row.children(spoken(&self.actions_label, actions))
+            .when(apart, |row| {
+                row.children(spoken(&self.actions_label, sides))
             });
         let runs = [&self.start, &self.end].map(|side| side.as_ref().map(|a| a.run.clone()));
         let row = swiped(row, track, runs);
