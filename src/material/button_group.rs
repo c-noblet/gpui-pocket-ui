@@ -101,6 +101,7 @@ pub struct SplitButton {
     icon: Option<SharedString>,
     variant: Variant,
     disabled: bool,
+    destructive: bool,
     on_click: Option<OnClick>,
     on_more: Option<OnClick>,
 }
@@ -120,6 +121,7 @@ impl SplitButton {
             icon: None,
             variant: Variant::Filled,
             disabled: false,
+            destructive: false,
             on_click: None,
             on_more: None,
         }
@@ -140,6 +142,12 @@ impl SplitButton {
     /// Both halves greyed, and neither pressed nor focused.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Both halves in the error colours: what it does cannot be undone.
+    pub fn destructive(mut self) -> Self {
+        self.destructive = true;
         self
     }
 
@@ -239,7 +247,7 @@ fn around(pressed: Stateful<Div>, first: bool, (outer, inner): (f32, f32)) -> St
 impl RenderOnce for SplitButton {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
-        let mut paint = button::paint(self.variant, false, None, &colors);
+        let mut paint = button::paint(self.variant, false, None, self.destructive, &colors);
         if self.disabled {
             paint = paint.disabled(&colors);
         }

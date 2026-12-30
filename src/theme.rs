@@ -459,6 +459,8 @@ mod tests {
                 colors.surface_container_highest,
             ] {
                 assert!(contrast(colors.outline, surface) >= 3.0);
+                // The outline and the fill of a destructive button.
+                assert!(contrast(colors.error, surface) >= 3.0);
                 assert!(contrast(colors.primary, surface) >= 3.0);
                 // The bar of a progress indicator on its track.
                 assert!(contrast(colors.primary, colors.secondary_container) >= 3.0);

@@ -10,7 +10,20 @@
 //! Button::new("save", "Save").on_click(cx.listener(|this, _, _, cx| this.save(cx)));
 //! Button::new("cancel", "Cancel").variant(Variant::Text);
 //! Button::icon("close", Icon::new(icon::CLOSE, "Close")).variant(Variant::Tonal);
+//! Button::new("delete", "Delete").destructive().full_width().height(56.0);
+//! Button::new("skip", "Skip")
+//!     .variant(Variant::Outlined)
+//!     .fill(|colors| colors.surface_container_high);
+//! Button::new("play", "Play")
+//!     .on_click(cx.listener(Self::play))
+//!     .on_long_press("Play from the start", cx.listener(Self::restart));
 //! ```
+//!
+//! **Long press.** A hold of a finger, or of a mouse held still, runs the handler; lifting
+//! then does not click, and a finger that moves scrolls and runs nothing. A screen reader
+//! finds the action as a second button with its label, and a keyboard runs it with
+//! shift+enter or the `menu` key. A button inside a [`Tooltip`](super::tooltip::Tooltip)
+//! gets no long press from a finger: the tooltip takes it.
 //!
 //! <https://m3.material.io/components/buttons/specs>
 //! <https://m3.material.io/components/icon-buttons/specs>
@@ -19,10 +32,13 @@ use std::rc::Rc;
 
 use gpui::accesskit::{Role, Toggled};
 use gpui::{
-    App, ClickEvent, ElementId, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rems,
+    App, ClickEvent, Div, ElementId, FontWeight, Hsla, SharedString, Stateful, Window, div,
+    prelude::*, px, rems,
 };
 
+use crate::a11y::spoken_action;
 use crate::icon::{Icon, glyph};
+use crate::long_press;
 use crate::pressable::{CONTAINER, OnClick, pressable, ring_radius, state_layer};
 use crate::theme::{Colors, Theme};
 
@@ -79,7 +95,12 @@ pub struct Button {
     variant: Variant,
     selected: Option<bool>,
     disabled: bool,
+    destructive: bool,
+    full_width: bool,
+    fill: Option<fn(&Colors) -> Hsla>,
+    height: f32,
     on_click: Option<OnClick>,
+    long_press: Option<(SharedString, OnClick)>,
 }
 
 impl Button {
@@ -93,7 +114,12 @@ impl Button {
             variant: Variant::Filled,
             selected: None,
             disabled: false,
+            destructive: false,
+            full_width: false,
+            fill: None,
+            height: CONTAINER,
             on_click: None,
+            long_press: None,
         }
     }
 
@@ -129,6 +155,45 @@ impl Button {
         self
     }
 
+    /// Drawn in the error colours: what it does cannot be undone.
+    pub fn destructive(mut self) -> Self {
+        self.destructive = true;
+        self
+    }
+
+    /// What is drawn takes the width of the parent. An icon button stays square.
+    pub fn full_width(mut self) -> Self {
+        self.full_width = true;
+        self
+    }
+
+    /// What an [`Variant::Outlined`] button is filled with. The other variants, and an
+    /// outlined toggle that is on, ignore it. Take a surface role: the label keeps its
+    /// colour.
+    pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
+        self.fill = Some(fill);
+        self
+    }
+
+    /// The height of what is drawn, in dp; 40 by default. An icon button is as wide. The
+    /// target stays at least 48 dp, and a long or large label still makes it taller.
+    pub fn height(mut self, height: f32) -> Self {
+        self.height = height.max(0.0);
+        self
+    }
+
+    /// Runs when the button is held, instead of `on_click`. `label` names the action to
+    /// screen readers. The event says it is secondary (`ClickEvent::is_secondary`) after a
+    /// hold, and is a keyboard one from the keyboard or a screen reader.
+    pub fn on_long_press(
+        mut self,
+        label: impl Into<SharedString>,
+        on_long_press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.long_press = Some((label.into(), Rc::new(on_long_press)));
+        self
+    }
+
     pub(crate) fn set_on_click(&mut self, on_click: OnClick) {
         self.on_click = Some(on_click);
     }
@@ -147,8 +212,12 @@ pub(super) fn paint(
     variant: Variant,
     icon_only: bool,
     selected: Option<bool>,
+    destructive: bool,
     c: &Colors,
 ) -> Paint {
+    if destructive {
+        return error_paint(variant, selected, c);
+    }
     let off = selected == Some(false);
     let on = selected == Some(true);
     let (fill, content, outline) = match variant {
@@ -174,6 +243,28 @@ pub(super) fn paint(
     }
 }
 
+/// [`paint`] in the error colours.
+fn error_paint(variant: Variant, selected: Option<bool>, c: &Colors) -> Paint {
+    let off = selected == Some(false);
+    let on = selected == Some(true);
+    let (fill, content, outline) = match variant {
+        Variant::Filled | Variant::Tonal if off => {
+            (Some(c.surface_container_highest), c.error, None)
+        }
+        Variant::Filled => (Some(c.error), c.on_error, None),
+        Variant::Tonal => (Some(c.error_container), c.on_error_container, None),
+        Variant::Elevated => (Some(c.surface_container_low), c.error, None),
+        Variant::Outlined if on => (Some(c.error), c.on_error, None),
+        Variant::Outlined => (None, c.error, Some(c.error)),
+        Variant::Text => (None, c.error, None),
+    };
+    Paint {
+        fill,
+        content,
+        outline,
+    }
+}
+
 impl Paint {
     pub(super) fn disabled(self, c: &Colors) -> Self {
         Self {
@@ -184,20 +275,28 @@ impl Paint {
     }
 }
 
-impl RenderOnce for Button {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let colors = Theme::colors(window, cx);
-        let mut paint = paint(self.variant, self.icon_only, self.selected, &colors);
-        if self.disabled {
-            paint = paint.disabled(&colors);
+impl Button {
+    fn paint(&self, colors: &Colors) -> Paint {
+        let mut paint = paint(
+            self.variant,
+            self.icon_only,
+            self.selected,
+            self.destructive,
+            colors,
+        );
+        let outlined = self.variant == Variant::Outlined && self.selected != Some(true);
+        if let Some(fill) = self.fill.filter(|_| outlined) {
+            paint.fill = Some(fill(colors));
         }
+        if self.disabled {
+            paint = paint.disabled(colors);
+        }
+        paint
+    }
 
-        let shapes = Theme::shapes(cx);
-        let radius = if self.icon_only {
-            shapes.icon_button
-        } else {
-            shapes.button
-        };
+    /// What is drawn inside the target, with corners of `radius`.
+    fn drawn(&self, radius: f32, colors: &Colors) -> Div {
+        let paint = self.paint(colors);
         let elevated = self.variant == Variant::Elevated && !self.disabled;
         let drawn = div()
             .relative()
@@ -206,7 +305,7 @@ impl RenderOnce for Button {
             .justify_center()
             .gap(px(ICON_GAP))
             .min_w_0()
-            .min_h(px(CONTAINER))
+            .min_h(px(self.height))
             .rounded(px(radius))
             .when_some(paint.fill, |element, fill| element.bg(fill))
             .when_some(paint.outline, |element, outline| {
@@ -217,13 +316,35 @@ impl RenderOnce for Button {
                 element.child(state_layer(paint.content).rounded(px(radius)))
             });
 
-        let drawn = if self.icon_only {
-            drawn
-                .w(px(CONTAINER))
+        if self.icon_only {
+            let path = self.icon.clone();
+            return drawn
+                .w(px(self.height))
                 .flex_none()
-                .children(self.icon.map(|path| glyph(path, paint.content, None)))
+                .children(path.map(|path| glyph(path, paint.content, None)));
+        }
+        labelled(drawn, self, paint.content).when(self.full_width, |drawn| drawn.flex_1())
+    }
+}
+
+impl RenderOnce for Button {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = Theme::colors(window, cx);
+        let shapes = Theme::shapes(cx);
+        let radius = if self.icon_only {
+            shapes.icon_button
         } else {
-            labelled(drawn, self.variant, self.icon, &self.label, paint.content)
+            shapes.button
+        };
+        let drawn = self.drawn(radius, &colors);
+        let held = self.long_press.filter(|_| !self.disabled);
+        let (on_click, hold) = match held {
+            None => (self.on_click, None),
+            Some((label, run)) => {
+                let (click, listeners) =
+                    long_press::click_after(&self.id, self.on_click, run.clone(), window, cx);
+                (Some(click), Some((label, run, listeners)))
+            }
         };
 
         pressable(
@@ -232,9 +353,12 @@ impl RenderOnce for Button {
             self.label,
             self.disabled,
             colors.primary,
-            self.on_click,
+            on_click,
         )
         .rounded(px(ring_radius(radius)))
+        .when(self.full_width && !self.icon_only, |element| {
+            element.w_full()
+        })
         .when_some(self.selected, |element, selected| {
             element.aria_toggled(if selected {
                 Toggled::True
@@ -243,30 +367,51 @@ impl RenderOnce for Button {
             })
         })
         .child(drawn)
+        .when_some(hold, |element, (label, run, listeners)| {
+            held_action(element, label, run).child(listeners)
+        })
     }
 }
 
-fn labelled(
-    drawn: gpui::Div,
-    variant: Variant,
-    icon: Option<SharedString>,
-    label: &SharedString,
-    content: Hsla,
-) -> gpui::Div {
-    let side = if variant == Variant::Text {
+/// The other ways to a long press: a screen reader's own button, and the keyboard.
+fn held_action(element: Stateful<Div>, label: SharedString, run: OnClick) -> Stateful<Div> {
+    let spoken = run.clone();
+    element
+        .on_key_down(move |event, window, cx| {
+            let stroke = &event.keystroke;
+            let shift_enter = stroke.key == "enter" && stroke.modifiers.shift;
+            if stroke.key == "menu" || shift_enter {
+                cx.stop_propagation();
+                run(&ClickEvent::default(), window, cx);
+            }
+        })
+        .child(spoken_action(
+            "long-press-action",
+            label,
+            move |window, cx| {
+                spoken(&ClickEvent::default(), window, cx);
+            },
+        ))
+}
+
+fn labelled(drawn: Div, button: &Button, content: Hsla) -> Div {
+    let side = if button.variant == Variant::Text {
         TEXT_PADDING
     } else {
         PADDING
     };
-    let start = if icon.is_some() {
+    let start = if button.icon.is_some() {
         side.min(ICON_PADDING)
     } else {
         side
     };
+    // A low button keeps its height with less room above and below its line.
+    let padding_y = ((button.height - LABEL_LINE * 16.0) / 2.0).clamp(0.0, PADDING_Y);
+    let icon = button.icon.clone();
     drawn
         .pl(px(start))
         .pr(px(side))
-        .py(px(PADDING_Y))
+        .py(px(padding_y))
         .children(icon.map(|path| glyph(path, content, Some(LEADING_ICON))))
         .child(
             div()
@@ -276,9 +421,12 @@ fn labelled(
                 .line_height(rems(LABEL_LINE))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(content)
-                .child(label.clone()),
+                .child(button.label.clone()),
         )
 }
+
+#[cfg(test)]
+mod option_tests;
 
 #[cfg(test)]
 #[expect(clippy::arithmetic_side_effects, reason = "test sizes")]
@@ -465,12 +613,12 @@ mod tests {
             Variant::Text,
         ] {
             assert_ne!(
-                paint(variant, true, Some(true), &c),
-                paint(variant, true, Some(false), &c),
+                paint(variant, true, Some(true), false, &c),
+                paint(variant, true, Some(false), false, &c),
                 "{variant:?}"
             );
         }
-        let grey = paint(Variant::Filled, false, None, &c).disabled(&c);
+        let grey = paint(Variant::Filled, false, None, false, &c).disabled(&c);
         assert_eq!(grey.content, c.on_surface.opacity(DISABLED_CONTENT));
     }
 }

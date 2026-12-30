@@ -91,6 +91,17 @@ gpui_pocket_ui::init(theme, cx);
 The FAB, the switch, the slider, the badge, the avatar and the navigation pills keep their
 Material shape.
 
+A `Button` can be `destructive()` (the error colours), `full_width()`, taller or lower with
+`height(dp)`, and `fill(|colors| ..)` gives an outlined one a background role.
+`on_long_press(label, handler)` adds a second action to a hold; a screen reader finds it as
+a button named `label`, and a keyboard runs it with shift+enter or the `menu` key.
+
+```rust,ignore
+Button::new("play", "Play")
+    .on_click(cx.listener(Self::play))
+    .on_long_press("Play from the start", cx.listener(Self::restart));
+```
+
 Put an `OverlayHost` at the root of the window for dialogs:
 `OverlayHost::new(page).overlay(Dialog::new(&self.dialog, "Title", cx.listener(Self::keep)))`.
 

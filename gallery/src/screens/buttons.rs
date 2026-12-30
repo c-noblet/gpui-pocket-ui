@@ -2,7 +2,7 @@
 
 use gpui::{Context, Div, div, prelude::*};
 use gpui_pocket_ui::icon::{self, Icon};
-use gpui_pocket_ui::material::{Button, Fab, FabColor, FabSize, Variant};
+use gpui_pocket_ui::material::{Button, Fab, FabColor, FabSize, Snackbar, SplitButton, Variant};
 
 use super::Router;
 use crate::common::{column, section_label};
@@ -60,8 +60,75 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
                     cx.notify();
                 }))
         })))
+        .child(section_label("Destructive"))
+        .child(destructive(favourite))
+        .child(section_label(
+            "Full width, filled outline, height, long press",
+        ))
+        .child(options(cx))
         .child(section_label("Floating action buttons"))
         .child(fabs())
+}
+
+fn destructive(on: bool) -> Div {
+    row()
+        .children(VARIANTS.map(|(name, variant)| {
+            Button::new(("destructive", variant as usize), format!("Delete, {name}"))
+                .variant(variant)
+                .destructive()
+        }))
+        .children(VARIANTS.map(|(name, variant)| {
+            let label = format!("Delete icon, {name}");
+            Button::icon(
+                ("destructive-icon", variant as usize),
+                Icon::new(icon::CLOSE, label),
+            )
+            .variant(variant)
+            .destructive()
+            .selected(on)
+        }))
+        .child(SplitButton::new("destructive-split", "Delete", "More ways to delete").destructive())
+}
+
+/// Say in a snackbar what ran.
+fn say(router: &mut Router, message: &'static str, cx: &mut Context<Router>) {
+    router
+        .snackbars
+        .update(cx, |host, cx| host.show(Snackbar::new(message), cx));
+}
+
+fn options(cx: &mut Context<Router>) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .w_full()
+        .gap_2()
+        .child(Button::new("wide", "Full width").full_width())
+        .child(
+            Button::new("wide-filled", "Filled outline, 56 high")
+                .variant(Variant::Outlined)
+                .fill(|colors| colors.surface_container_high)
+                .full_width()
+                .height(56.0),
+        )
+        .child(
+            row()
+                .child(Button::new("low", "32 high").height(32.0))
+                .child(
+                    Button::icon("big", Icon::new(icon::CHECK, "Big check"))
+                        .variant(Variant::Filled)
+                        .height(56.0),
+                )
+                .child(
+                    Button::new("hold", "Hold me")
+                        .variant(Variant::Tonal)
+                        .on_click(cx.listener(|this, _, _, cx| say(this, "Clicked", cx)))
+                        .on_long_press(
+                            "Hold action",
+                            cx.listener(|this, _, _, cx| say(this, "Held", cx)),
+                        ),
+                ),
+        )
 }
 
 fn fabs() -> Div {
