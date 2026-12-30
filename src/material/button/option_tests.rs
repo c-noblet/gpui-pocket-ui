@@ -8,6 +8,7 @@ use gpui::{
 };
 
 use super::*;
+use crate::a11y::probe;
 use crate::icon::CLOSE;
 use crate::material::button_group::SplitButton;
 use crate::test_support::{Count, filled, open, press, swipe, tap, touch, touch_tap, tree};
@@ -388,6 +389,26 @@ fn a_screen_reader_finds_the_long_press_as_a_button(cx: &mut TestAppContext) {
     let low = point(target.center().x, target.bottom() - px(2.0));
     cx.simulate_click(low, Modifiers::none());
     assert_eq!(counts(&runs), (1, 0));
+}
+
+#[gpui::test]
+fn on_android_the_long_press_is_on_the_buttons_own_node(cx: &mut TestAppContext) {
+    let _android = probe::android();
+    let (runs, cx) = holding(cx, false);
+
+    let nodes = tree(cx);
+
+    assert!(nodes.iter().all(|n| n["label"] != "Play from the start"));
+    let button = nodes.iter().find(|n| n["label"] == "Play").unwrap();
+    let actions = button["on_action"].to_string();
+    assert!(actions.contains("ShowContextMenu"), "{actions}");
+    assert!(actions.contains("Click"), "{actions}");
+    let declared = probe::declared("Play").unwrap();
+    assert!(declared.actions.is_empty());
+    let (label, run) = declared.long_press.unwrap();
+    assert_eq!(label, "Play from the start");
+    cx.update(|window, cx| run(&ClickEvent::default(), window, cx));
+    assert_eq!(counts(&runs), (0, 1));
 }
 
 #[gpui::test]

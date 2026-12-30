@@ -21,9 +21,11 @@
 //! ```
 //!
 //! **Long press.** A hold of a finger, or of a mouse held still, runs the handler; lifting
-//! then does not click, and a finger that moves scrolls and runs nothing. A screen reader
-//! finds the action as a second button with its label, and a keyboard runs it with
-//! shift+enter or the `menu` key. A button inside a [`Tooltip`](super::tooltip::Tooltip)
+//! then does not click, and a finger that moves scrolls and runs nothing. On Android it is
+//! the long press of the button's own node: TalkBack says "double-tap and hold to " and the
+//! label, so name it by what it does ("delete the message"). On iOS a screen reader finds it
+//! as a second button with that label. A keyboard runs it with shift+enter or the `menu`
+//! key. A button inside a [`Tooltip`](super::tooltip::Tooltip)
 //! gets no long press from a finger: the tooltip takes it.
 //!
 //! <https://m3.material.io/components/buttons/specs>
@@ -37,7 +39,7 @@ use gpui::{
     rems,
 };
 
-use crate::a11y::spoken_action;
+use crate::a11y::{actions_on_node, declare, spoken_action};
 use crate::icon::{Icon, glyph};
 use crate::long_press;
 use crate::pressable::{CONTAINER, OnClick, pressable, ring_radius, state_layer};
@@ -177,7 +179,7 @@ impl Button {
     }
 
     /// Runs when the button is held, instead of `on_click`. `label` names the action to
-    /// screen readers. The event says it is secondary (`ClickEvent::is_secondary`) after a
+    /// screen readers (see the [module](self)). The event says it is secondary (`ClickEvent::is_secondary`) after a
     /// hold, and is a keyboard one from the keyboard or a screen reader.
     pub fn on_long_press(
         mut self,
@@ -353,6 +355,7 @@ impl RenderOnce for Button {
             }
         };
 
+        let name = self.label.clone();
         pressable(
             self.id,
             Role::Button,
@@ -374,30 +377,37 @@ impl RenderOnce for Button {
         })
         .child(drawn)
         .when_some(hold, |element, (label, run, listeners)| {
-            held_action(element, label, run).child(listeners)
+            held_action(element, &name, label, run).child(listeners)
         })
     }
 }
 
-/// The other ways to a long press: a screen reader's own button, and the keyboard.
-fn held_action(element: Stateful<Div>, label: SharedString, run: OnClick) -> Stateful<Div> {
+/// The other ways to a long press: a screen reader's, and the keyboard.
+fn held_action(
+    element: Stateful<Div>,
+    button: &SharedString,
+    label: SharedString,
+    run: OnClick,
+) -> Stateful<Div> {
     let spoken = run.clone();
-    element
-        .on_key_down(move |event, window, cx| {
-            let stroke = &event.keystroke;
-            let shift_enter = stroke.key == "enter" && stroke.modifiers.shift;
-            if stroke.key == "menu" || shift_enter {
-                cx.stop_propagation();
-                run(&ClickEvent::default(), window, cx);
-            }
-        })
-        .child(spoken_action(
-            "long-press-action",
-            label,
-            move |window, cx| {
-                spoken(&ClickEvent::default(), window, cx);
-            },
-        ))
+    let element = element.on_key_down(move |event, window, cx| {
+        let stroke = &event.keystroke;
+        let shift_enter = stroke.key == "enter" && stroke.modifiers.shift;
+        if stroke.key == "menu" || shift_enter {
+            cx.stop_propagation();
+            run(&ClickEvent::default(), window, cx);
+        }
+    });
+    if actions_on_node() {
+        return declare(element, button, Some((label, spoken)), Vec::new());
+    }
+    element.child(spoken_action(
+        "long-press-action",
+        label,
+        move |window, cx| {
+            spoken(&ClickEvent::default(), window, cx);
+        },
+    ))
 }
 
 fn labelled(drawn: Div, button: &Button, paint: Paint, text: ButtonText) -> Div {

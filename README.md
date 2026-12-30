@@ -163,8 +163,10 @@ let theme = Theme {
 
 A `Button` can be `destructive()` (the error colours), `full_width()`, taller or lower with
 `height(dp)`, and `fill(|colors| ..)` gives an outlined one a background role.
-`on_long_press(label, handler)` adds a second action to a hold; a screen reader finds it as
-a button named `label`, and a keyboard runs it with shift+enter or the `menu` key.
+`on_long_press(label, handler)` adds a second action to a hold. On Android it is the long
+press of the button's node, read by TalkBack as "double-tap and hold to " and the label, so
+name it by what it does; on iOS a screen reader finds a second button named `label`. A
+keyboard runs it with shift+enter or the `menu` key.
 
 ```rust,ignore
 Button::new("play", "Play")
