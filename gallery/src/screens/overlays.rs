@@ -275,6 +275,7 @@ fn publish<'a>(state: &'a State, cx: &mut Context<Router>) -> Dialog<'a> {
         .dismiss("Later", closes(cx, pick, None))
         .confirm("Publish", closes(cx, pick, Some("Published")))
         .confirm_variant(Variant::Filled)
+        .dismiss_variant(Variant::Tonal)
 }
 
 /// Add every overlay of the gallery to `host`.
