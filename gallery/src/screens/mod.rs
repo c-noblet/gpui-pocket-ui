@@ -33,8 +33,8 @@ pub mod tooltips;
 use crate::common;
 
 use gpui::{
-    App, Context, Edges, Entity, FocusHandle, FontWeight, KeyBinding, Pixels, Window, actions, div,
-    prelude::*, px,
+    App, Context, Edges, Entity, FocusHandle, FontWeight, Hsla, KeyBinding, Pixels, Window,
+    actions, div, prelude::*, px,
 };
 use gpui_pocket::{StatusBarContentStyle, SystemChromeStyle, set_system_chrome};
 use gpui_pocket_ui::icon::{ARROW_BACK, Icon};
@@ -42,7 +42,7 @@ use gpui_pocket_ui::material::{
     Button, Dialog, Markdown, ScrollPage, SnackbarHost, TopAppBar, TopAppBarVariant, Variant,
 };
 use gpui_pocket_ui::overlay::{OverlayHost, OverlayState};
-use gpui_pocket_ui::theme::{Appearance, ButtonText, DialogTitle, Shapes, Theme};
+use gpui_pocket_ui::theme::{Appearance, Borders, ButtonText, Colors, DialogTitle, Shapes, Theme};
 
 actions!(
     gallery,
@@ -268,6 +268,61 @@ fn small_title() -> DialogTitle {
     }
 }
 
+/// The borders of the "Borders" setting.
+fn outlined() -> Borders {
+    let role: fn(&Colors) -> Hsla = |colors| colors.outline_variant;
+    Borders {
+        menu: Some(role),
+        dialog: Some(role),
+    }
+}
+
+/// The light scheme of the "White surfaces" setting: menus and dialogs of the white of
+/// cards, where only a shadow separates them.
+fn white_surfaces() -> Colors {
+    let light = Colors::light();
+    Colors {
+        surface_container: light.surface_container_lowest,
+        surface_container_high: light.surface_container_lowest,
+        ..light
+    }
+}
+
+/// One button of the index that changes the theme: its id, its label and the change.
+type Setting = (&'static str, &'static str, fn(&mut Theme));
+
+/// The settings for the menus and dialogs.
+fn surface_settings(cx: &App) -> [Setting; 2] {
+    let borders = if Theme::get(cx).borders == Borders::default() {
+        "Borders"
+    } else {
+        "No borders"
+    };
+    let toggle_borders: fn(&mut Theme) = |theme| {
+        theme.borders = if theme.borders == Borders::default() {
+            outlined()
+        } else {
+            Borders::default()
+        };
+    };
+    let white = if Theme::get(cx).light == Colors::light() {
+        "White surfaces"
+    } else {
+        "Material surfaces"
+    };
+    let toggle_white: fn(&mut Theme) = |theme| {
+        theme.light = if theme.light == Colors::light() {
+            white_surfaces()
+        } else {
+            Colors::light()
+        };
+    };
+    [
+        ("borders", borders, toggle_borders),
+        ("white", white, toggle_white),
+    ]
+}
+
 // ── Router ───────────────────────────────────────────────────────────────────
 
 /// Top-level view: it owns the current screen and what the pages change.
@@ -405,12 +460,14 @@ impl Router {
             ("titles", titles, toggle_titles),
         ];
         settings
+            .into_iter()
+            .chain(surface_settings(cx))
             .map(|(id, label, change)| {
                 Button::new(id, label)
                     .variant(Variant::Tonal)
                     .on_click(cx.listener(move |_, _, _, cx| Self::change_theme(cx, change)))
             })
-            .into()
+            .collect()
     }
 
     fn close_dialog(&mut self, answer: &'static str, window: &mut Window, cx: &mut Context<Self>) {

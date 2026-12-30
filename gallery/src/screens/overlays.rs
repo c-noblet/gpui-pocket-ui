@@ -15,6 +15,9 @@ use super::Router;
 pub(crate) struct State {
     pub(crate) menu: OverlayState,
     pub(crate) menu_anchor: MenuAnchor,
+    /// A menu that opens over a card.
+    pub(crate) card_menu: OverlayState,
+    pub(crate) card_anchor: MenuAnchor,
     wrap_lines: bool,
     export_open: bool,
     pub(crate) account: OverlayState,
@@ -39,6 +42,8 @@ impl State {
         Self {
             menu: OverlayState::new(cx),
             menu_anchor: MenuAnchor::new(),
+            card_menu: OverlayState::new(cx),
+            card_anchor: MenuAnchor::new(),
             wrap_lines: false,
             export_open: false,
             account: OverlayState::new(cx),
@@ -142,6 +147,18 @@ fn menu<'a>(state: &'a State, cx: &mut Context<Router>) -> Menu<'a> {
             .item(MenuItem::new("menu-pdf", "As PDF").on_click(closes(cx, pick, Some("PDF"))))
             .item(MenuItem::new("menu-text", "As text").on_click(closes(cx, pick, Some("Text")))),
     )
+}
+
+fn card_menu<'a>(state: &'a State, cx: &mut Context<Router>) -> Menu<'a> {
+    let pick: Pick = |s| &mut s.card_menu;
+    Menu::new(
+        &state.card_menu,
+        &state.card_anchor,
+        "Recipe",
+        closes(cx, pick, None),
+    )
+    .item(MenuItem::new("card-share", "Share").on_click(closes(cx, pick, Some("Share"))))
+    .item(MenuItem::new("card-delete", "Delete").on_click(closes(cx, pick, Some("Delete"))))
 }
 
 fn account<'a>(state: &'a State, cx: &mut Context<Router>) -> SimpleDialog<'a> {
@@ -281,6 +298,7 @@ fn publish<'a>(state: &'a State, cx: &mut Context<Router>) -> Dialog<'a> {
 /// Add every overlay of the gallery to `host`.
 pub(crate) fn host(host: OverlayHost, state: &State, cx: &mut Context<Router>) -> OverlayHost {
     host.overlay(menu(state, cx))
+        .overlay(card_menu(state, cx))
         .overlay(account(state, cx))
         .overlay(event(state, cx))
         .overlay(share(state, cx))

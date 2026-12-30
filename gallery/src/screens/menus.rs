@@ -1,7 +1,7 @@
 //! Menu and search view.
 
 use gpui::{Context, Div, div, prelude::*};
-use gpui_pocket_ui::material::Button;
+use gpui_pocket_ui::material::{Button, Card, Variant};
 
 use super::{Router, overlays};
 use crate::common::{column, section_label};
@@ -20,6 +20,20 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
             ),
         )
         .child(state.chosen)
+        .child(section_label("Menu over a card"))
+        .child(
+            Card::new("menu-card", "Recipe")
+                .fill(|colors| colors.surface_container_lowest)
+                .child(
+                    div().flex().child(
+                        state.card_anchor.wrap(
+                            Button::new("open-card-menu", "Edit the recipe")
+                                .variant(Variant::Text)
+                                .on_click(overlays::opens(cx, |s| &mut s.card_menu)),
+                        ),
+                    ),
+                ),
+        )
         .child(section_label("Search view"))
         .child(
             div()

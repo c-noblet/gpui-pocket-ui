@@ -44,7 +44,7 @@ use crate::material::button::{Button, Variant};
 use crate::material::scroll_page::answer_autoscroll;
 use crate::material::text_field::AROUND;
 use crate::overlay::{OnDismiss, Overlay, OverlayState, Room};
-use crate::pressable::OnClick;
+use crate::pressable::{OnClick, border};
 use crate::theme::{Colors, DialogTitle, Theme};
 
 /// Padding inside the container.
@@ -280,10 +280,14 @@ impl RenderOnce for Content {
             .children(button("dialog-dismiss", self.dismiss, false))
             .children(button("dialog-confirm", self.confirm, self.destructive));
 
+        let radius = Theme::shapes(cx).dialog;
+        let outline = border(Theme::get(cx).borders.dialog, radius, &colors);
         let dialog = div()
+            .debug_selector(|| "dialog".into())
+            .relative()
             .flex()
             .min_h_0()
-            .rounded(px(Theme::shapes(cx).dialog))
+            .rounded(px(radius))
             .bg(colors.surface_container_high);
         let dialog = if low {
             dialog
@@ -304,6 +308,7 @@ impl RenderOnce for Content {
         } else {
             dialog.flex_col().child(above).child(actions)
         }
+        .children(outline)
     }
 }
 

@@ -393,6 +393,36 @@ impl Texts {
     }
 }
 
+/// The line of 1 dp around the menus and the dialogs, as the colour role it is drawn
+/// with. None by default. It follows the family's radius of [`Shapes`] and takes no room.
+///
+/// Name the fields you set and end a literal with `..Default::default()`: more may come.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Borders {
+    /// A [`Menu`](crate::material::Menu) and the list of an
+    /// [`Autocomplete`](crate::material::Autocomplete).
+    pub menu: Option<fn(&Colors) -> Hsla>,
+    /// A [`Dialog`](crate::material::Dialog) and a
+    /// [`SimpleDialog`](crate::material::SimpleDialog).
+    pub dialog: Option<fn(&Colors) -> Hsla>,
+}
+
+impl PartialEq for Borders {
+    fn eq(&self, other: &Self) -> bool {
+        same_role(self.menu, other.menu) && same_role(self.dialog, other.dialog)
+    }
+}
+
+/// Whether two settings name the same function. `Theme` is comparable, and two roles
+/// that differ by address alone only make it compare as changed.
+fn same_role(a: Option<fn(&Colors) -> Hsla>, b: Option<fn(&Colors) -> Hsla>) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => std::ptr::fn_addr_eq(a, b),
+        (None, None) => true,
+        (Some(_), None) | (None, Some(_)) => false,
+    }
+}
+
 /// Which of the two schemes is shown.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Appearance {
@@ -405,7 +435,7 @@ pub enum Appearance {
     Dark,
 }
 
-/// The colours, shapes and text styles of the app. Give it to [`crate::init`]; the default is the baseline.
+/// The colours, shapes, borders and text styles of the app. Give it to [`crate::init`]; the default is the baseline.
 ///
 /// Change it later with `cx.set_global`, then `cx.refresh_windows()`. End a literal of it,
 /// and of the structs inside, with `..Default::default()`, so that a new field does not
@@ -422,6 +452,8 @@ pub struct Theme {
     pub shapes: Shapes,
     /// The text styles of the Components.
     pub text: Texts,
+    /// The borders of the menus and the dialogs.
+    pub borders: Borders,
 }
 
 impl Global for Theme {}
@@ -434,6 +466,7 @@ impl Default for Theme {
             appearance: Appearance::System,
             shapes: Shapes::default(),
             text: Texts::default(),
+            borders: Borders::default(),
         }
     }
 }

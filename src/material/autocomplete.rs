@@ -25,10 +25,11 @@
 use std::rc::Rc;
 
 use gpui::accesskit::{Live, Role};
-use gpui::{App, ElementId, Entity, SharedString, Window, div, prelude::*, px};
+use gpui::{App, ElementId, Entity, Hsla, SharedString, Window, div, prelude::*, px};
 
 use super::row::{Look, Row};
 use super::text_field::TextField;
+use crate::pressable::border;
 use crate::theme::{Colors, Theme};
 
 /// Room above the first suggestion and below the last.
@@ -96,7 +97,12 @@ impl Autocomplete {
         self
     }
 
-    fn list(&self, radius: f32, colors: &Colors) -> impl IntoElement {
+    fn list(
+        &self,
+        radius: f32,
+        outline: Option<fn(&Colors) -> Hsla>,
+        colors: &Colors,
+    ) -> impl IntoElement {
         let look = Look {
             radius: 0.0,
             height: ITEM,
@@ -120,11 +126,14 @@ impl Autocomplete {
                 row.draw(id, Role::ListBoxOption, &look)
             })
             .collect();
+        let selector = self.id.clone();
         div()
             .id(ElementId::Name(self.id.clone()))
+            .debug_selector(move || selector.to_string())
             .role(Role::ListBox)
             .aria_label(self.label.clone())
             .a11y_synthetic_children(|tree| tree.parent_node().set_live(Live::Polite))
+            .relative()
             .flex()
             .flex_col()
             .py(px(PADDING_Y))
@@ -132,14 +141,16 @@ impl Autocomplete {
             .bg(colors.surface_container)
             .shadow_md()
             .children(rows)
+            .children(border(outline, radius, colors))
     }
 }
 
 impl RenderOnce for Autocomplete {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
-        let list =
-            (!self.suggestions.is_empty()).then(|| self.list(Theme::shapes(cx).menu, &colors));
+        let outline = Theme::get(cx).borders.menu;
+        let list = (!self.suggestions.is_empty())
+            .then(|| self.list(Theme::shapes(cx).menu, outline, &colors));
         div()
             .flex()
             .flex_col()

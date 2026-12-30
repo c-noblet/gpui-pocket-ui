@@ -42,6 +42,7 @@ use gpui::{
 use super::row::{Look, Row};
 use crate::icon;
 use crate::overlay::{OnDismiss, Overlay, OverlayState};
+use crate::pressable::border;
 use crate::theme::{Colors, Theme};
 
 pub use crate::overlay::AnchorState as MenuAnchor;
@@ -327,15 +328,17 @@ impl From<Menu<'_>> for Overlay {
 impl RenderOnce for Content {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
+        let radius = Theme::shapes(cx).menu;
         div()
             .debug_selector(|| "menu".into())
+            .relative()
             .flex()
             .flex_col()
             .flex_none()
             .min_w(px(MIN_WIDTH))
             .max_w(px(MAX_WIDTH))
             .py(px(PADDING_Y))
-            .rounded(px(Theme::shapes(cx).menu))
+            .rounded(px(radius))
             .bg(colors.surface_container)
             .shadow_md()
             .children(self.entries.into_iter().map(|entry| {
@@ -359,6 +362,7 @@ impl RenderOnce for Content {
                         .into_any_element(),
                 }
             }))
+            .children(border(Theme::get(cx).borders.menu, radius, &colors))
     }
 }
 

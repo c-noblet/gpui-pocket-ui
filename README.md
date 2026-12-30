@@ -118,6 +118,15 @@ label does not fit its height.
 (32) and weight (normal). `FullScreenDialog` keeps the title of its top bar, and a rich
 tooltip its subhead.
 
+`Theme::borders` draws a line of 1 dp around a family: `menu` (`Menu` and the list of an
+`Autocomplete`) and `dialog` (`Dialog` and `SimpleDialog`), each the colour role to use,
+none by default. It follows the radius, moves nothing and stays over the press layer of
+the rows. It helps where the menu and what is under it have the same colour.
+
+```rust,ignore
+theme.borders.menu = Some(|colors| colors.outline_variant);
+```
+
 End a literal of `Theme`, and of the structs inside it, with `..Default::default()`: a later
 version may add a field.
 

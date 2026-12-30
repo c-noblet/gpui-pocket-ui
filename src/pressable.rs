@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use crate::theme::Colors;
 use gpui::accesskit::Role;
 use gpui::{
     App, ClickEvent, Div, ElementId, Hsla, MouseButton, SharedString, Stateful, Window, div,
@@ -87,6 +88,18 @@ pub fn state_layer(content: Hsla) -> Stateful<Div> {
         .inset_0()
         .rounded_full()
         .group_active(GROUP, move |style| style.bg(content.opacity(PRESSED)))
+}
+
+/// A line of 1 dp around a container, which must be `relative` and take it as its last
+/// child: it is then drawn over the press layers and moves nothing.
+pub(crate) fn border(
+    role: Option<fn(&Colors) -> Hsla>,
+    radius: f32,
+    colors: &Colors,
+) -> Option<Div> {
+    let color = role?(colors);
+    let edge = div().absolute().inset_0().rounded(px(radius));
+    Some(edge.border_1().border_color(color))
 }
 
 #[cfg(test)]

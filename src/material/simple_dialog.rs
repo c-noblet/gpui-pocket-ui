@@ -32,6 +32,7 @@ use gpui::{
 use super::row::{Look, Row};
 use crate::icon;
 use crate::overlay::{OnDismiss, Overlay, OverlayState};
+use crate::pressable::border;
 use crate::theme::Theme;
 
 /// Padding inside the container.
@@ -175,12 +176,15 @@ impl RenderOnce for Content {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
         let title = Theme::text(cx).dialog_title;
+        let radius = Theme::shapes(cx).dialog;
         div()
+            .debug_selector(|| "dialog".into())
+            .relative()
             .flex()
             .flex_col()
             .flex_none()
             .py(px(PADDING))
-            .rounded(px(Theme::shapes(cx).dialog))
+            .rounded(px(radius))
             .bg(colors.surface_container_high)
             .child(
                 div()
@@ -194,6 +198,7 @@ impl RenderOnce for Content {
                     .child(self.title),
             )
             .children(self.options)
+            .children(border(Theme::get(cx).borders.dialog, radius, &colors))
     }
 }
 

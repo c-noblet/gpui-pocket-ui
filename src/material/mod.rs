@@ -103,6 +103,8 @@ mod toggle;
 mod words;
 
 // ── Feedback & overlays ──────────────────────────────────────────────────────
+#[cfg(test)]
+mod border_tests;
 pub mod dialog;
 pub mod empty_state;
 #[cfg(test)]
