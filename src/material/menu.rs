@@ -40,6 +40,7 @@ use gpui::{
 };
 
 use super::row::{Look, Row};
+use crate::a11y;
 use crate::icon;
 use crate::overlay::{OnDismiss, Overlay, OverlayState};
 use crate::pressable::border;
@@ -342,10 +343,10 @@ impl RenderOnce for Content {
             .rounded(px(radius))
             .bg(colors.surface_container)
             .shadow_md()
-            .children(self.entries.into_iter().map(|entry| {
+            .children(self.entries.into_iter().enumerate().map(|(index, entry)| {
                 match entry {
                     Entry::Item(item) => item.into_any_element(),
-                    Entry::Header(text) => div()
+                    Entry::Header(text) => a11y::text(("menu-header", index), text)
                         .flex_none()
                         .px(px(ITEM_PADDING))
                         .py(px(ICON_GAP))
@@ -353,7 +354,6 @@ impl RenderOnce for Content {
                         .line_height(rems(TEXT.1))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(colors.on_surface_variant)
-                        .child(text)
                         .into_any_element(),
                     Entry::Divider => div()
                         .flex_none()

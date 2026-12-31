@@ -9,6 +9,9 @@
 //! - **Plain** — neutral gray translucent background
 //! - **Capsule** — pill-shaped filled or outlined buttons (SF style)
 
+use std::panic::Location;
+
+use crate::a11y;
 use gpui::{div, hsla, prelude::*, px, rgb};
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -31,7 +34,9 @@ const BLUE: u32 = 0x89b4fa;
 ///
 /// let btn = glass::button_tinted("Primary", 0.6, 0.6, 0.5);
 /// ```
+#[track_caller]
 pub fn button_tinted(label: &str, hue: f32, sat: f32, light: f32) -> impl IntoElement {
+    let caller = Location::caller();
     div()
         .px_4()
         .py(px(8.0))
@@ -39,7 +44,7 @@ pub fn button_tinted(label: &str, hue: f32, sat: f32, light: f32) -> impl IntoEl
         .bg(hsla(hue, sat, light, 0.18))
         .text_sm()
         .text_color(hsla(hue, sat, light + 0.15, 1.0))
-        .child(label.to_string())
+        .child(a11y::called_text(caller, "tinted", label))
 }
 
 // ── Plain button ─────────────────────────────────────────────────────────────
@@ -55,7 +60,9 @@ pub fn button_tinted(label: &str, hue: f32, sat: f32, light: f32) -> impl IntoEl
 ///
 /// let btn = glass::button_plain("Cancel", dark);
 /// ```
+#[track_caller]
 pub fn button_plain(label: &str, dark: bool) -> impl IntoElement {
+    let caller = Location::caller();
     let bg = if dark {
         hsla(0.0, 0.0, 1.0, 0.08)
     } else {
@@ -74,7 +81,7 @@ pub fn button_plain(label: &str, dark: bool) -> impl IntoElement {
         .bg(bg)
         .text_sm()
         .text_color(fg)
-        .child(label.to_string())
+        .child(a11y::called_text(caller, "plain", label))
 }
 
 // ── Buttons row (composite) ──────────────────────────────────────────────────

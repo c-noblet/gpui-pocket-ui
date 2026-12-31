@@ -351,7 +351,11 @@ fn handle(parts: &Parts, index: usize, focus: &FocusHandle, colors: &Colors) -> 
         .h(px(TARGET))
         .rounded_full()
         .border(px(RING))
-        .border_color(transparent_black());
+        .border_color(transparent_black())
+        // The app's words for the value, which the label over the handle shows.
+        .when_some(parts.value_label.as_ref(), |node, format| {
+            node.aria_value(format(current))
+        });
     if parts.disabled {
         return flag(base, Flag::Disabled);
     }

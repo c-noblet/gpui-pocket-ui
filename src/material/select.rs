@@ -261,11 +261,12 @@ impl RenderOnce for Select {
         let radius = Theme::shapes(cx).field;
         let chosen = self.selected.and_then(|i| self.options.get(i)).cloned();
         let boxed = self.boxed(chosen.clone(), roles, &colors, radius);
-        let name = match &self.error {
-            Some(error) => format!("{}, {error}", self.label).into(),
+        let below = self.error.clone().or(self.supporting.clone());
+        // The line under the box is in the name: the screen reader stops on the field only.
+        let name = match &below {
+            Some(line) => format!("{}, {line}", self.label).into(),
             None => self.label.clone(),
         };
-        let below = self.error.clone().or(self.supporting.clone());
         let label = (!self.label_hidden).then(|| small(self.label, quiet));
 
         pressable(

@@ -11,6 +11,9 @@
 //! - [`slider_row`] — a single labelled slider with configurable value and colour
 //! - [`sliders`] — a composite panel containing Brightness, Volume, and Opacity sliders
 
+use std::panic::Location;
+
+use crate::a11y;
 use gpui::{div, hsla, prelude::*, px, relative, rgb};
 
 use super::panel::{panel, separator_full};
@@ -61,6 +64,7 @@ const MAUVE: u32 = 0xcba6f7;
     clippy::too_many_lines,
     reason = "baseline"
 )]
+#[track_caller]
 pub fn slider_row(
     label: &str,
     icon: &str,
@@ -69,6 +73,7 @@ pub fn slider_row(
     track_inactive: gpui::Hsla,
     dark: bool,
 ) -> impl IntoElement {
+    let caller = Location::caller();
     let text_secondary = if dark {
         hsla(0.0, 0.0, 1.0, 0.55)
     } else {
@@ -95,14 +100,18 @@ pub fn slider_row(
                             div()
                                 .text_sm()
                                 .text_color(text_secondary)
-                                .child(label.to_string()),
+                                .child(a11y::called_text(caller, "label", label)),
                         ),
                 )
                 .child(
                     div()
                         .text_sm()
                         .text_color(text_secondary)
-                        .child(format!("{}%", (value * 100.0) as u32)),
+                        .child(a11y::called_text(
+                            caller,
+                            "percent",
+                            &format!("{}%", (value * 100.0) as u32),
+                        )),
                 ),
         )
         .child(

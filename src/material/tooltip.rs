@@ -41,6 +41,7 @@ use gpui::{
     Window, anchored, canvas, deferred, div, point, prelude::*, px, rems,
 };
 
+use crate::a11y;
 use crate::material::button::{Button, Variant};
 use crate::overlay::{AnchorState, OnDismiss, Overlay, OverlayState};
 use crate::pressable::OnClick;
@@ -138,7 +139,7 @@ impl RenderOnce for Tooltip {
                 .text_color(colors.inverse_on_surface)
                 .text_size(rems(PLAIN_TEXT.0))
                 .line_height(rems(PLAIN_TEXT.1))
-                .child(div().min_w_0().child(self.text));
+                .child(a11y::text("tooltip-text", self.text).min_w_0());
             deferred(
                 anchored()
                     .anchor(Anchor::BottomCenter)
@@ -303,7 +304,7 @@ impl RenderOnce for Content {
                     .font_weight(gpui::FontWeight::MEDIUM)
                     .child(self.title),
             )
-            .child(self.body)
+            .child(a11y::text("tooltip-body", self.body))
             .children(action)
     }
 }

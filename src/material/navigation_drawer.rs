@@ -39,6 +39,7 @@ use gpui::{
 
 use super::badge::{BadgeVariant, mark};
 use super::row::{Look, Row};
+use crate::a11y;
 use crate::overlay::{OnDismiss, Overlay, OverlayState, Placement};
 use crate::sideways::{Sideways, Step};
 use crate::theme::{Colors, Theme};
@@ -297,27 +298,31 @@ impl RenderOnce for NavigationDrawer {
     #[expect(clippy::arithmetic_side_effects, reason = "lengths in floats")]
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
-        let entries = self.entries.into_iter().map(|entry| match entry {
-            Entry::Item(item) => item.into_any_element(),
-            Entry::Headline(text) => div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .min_h(px(ITEM))
-                .px(px(ITEM_START))
-                .text_size(rems(TEXT.0))
-                .line_height(rems(TEXT.1))
-                .text_color(colors.on_surface_variant)
-                .child(div().min_w_0().child(text))
-                .into_any_element(),
-            Entry::Divider => div()
-                .flex_none()
-                .h(px(1.0))
-                .mx(px(ITEM_START))
-                .my(px(PADDING))
-                .bg(colors.outline_variant)
-                .into_any_element(),
-        });
+        let entries = self
+            .entries
+            .into_iter()
+            .enumerate()
+            .map(|(index, entry)| match entry {
+                Entry::Item(item) => item.into_any_element(),
+                Entry::Headline(text) => div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .min_h(px(ITEM))
+                    .px(px(ITEM_START))
+                    .text_size(rems(TEXT.0))
+                    .line_height(rems(TEXT.1))
+                    .text_color(colors.on_surface_variant)
+                    .child(a11y::text(("drawer-headline", index), text).min_w_0())
+                    .into_any_element(),
+                Entry::Divider => div()
+                    .flex_none()
+                    .h(px(1.0))
+                    .mx(px(ITEM_START))
+                    .my(px(PADDING))
+                    .bg(colors.outline_variant)
+                    .into_any_element(),
+            });
         let drawer = div()
             .id(self.id)
             .debug_selector(|| "drawer".into())

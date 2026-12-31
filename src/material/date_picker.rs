@@ -34,6 +34,7 @@ use gpui::{
 
 use super::button::Button;
 pub use super::calendar::{Date, Month, Weekday};
+use crate::a11y;
 use crate::icon::{CHEVRON, CHEVRON_LEFT, Icon};
 use crate::pressable::{CONTAINER, pressable, state_layer};
 use crate::theme::{Colors, Theme};
@@ -216,14 +217,13 @@ impl DatePicker {
             .flex()
             .items_center()
             .child(
-                div()
+                a11y::text("month", title)
                     .flex_1()
                     .min_w_0()
                     .pl(px(PADDING))
                     .text_size(rems(TITLE.0))
                     .line_height(rems(TITLE.1))
-                    .text_color(colors.on_surface_variant)
-                    .child(title),
+                    .text_color(colors.on_surface_variant),
             )
             .child(self.arrow("previous", previous, self.month.previous()))
             .child(self.arrow("next", next, self.month.next()))

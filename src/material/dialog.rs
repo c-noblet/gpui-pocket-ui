@@ -40,6 +40,7 @@ use gpui::{
     div, prelude::*, px, relative, rems,
 };
 
+use crate::a11y;
 use crate::material::button::{Button, Variant};
 use crate::material::scroll_page::answer_autoscroll;
 use crate::material::text_field::AROUND;
@@ -215,11 +216,10 @@ impl Content {
                     .child(title),
             )
             .children(body.map(|body| {
-                div()
+                a11y::text("dialog-body", body)
                     .text_size(rems(BODY_SIZE))
                     .line_height(rems(BODY_LINE))
                     .text_color(colors.on_surface_variant)
-                    .child(body)
             }))
             .children(children)
     }

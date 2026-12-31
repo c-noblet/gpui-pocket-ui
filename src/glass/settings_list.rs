@@ -5,6 +5,9 @@
 //! Each row has a leading icon, a title, and either a trailing toggle
 //! switch or a detail label with a chevron.
 
+use std::panic::Location;
+
+use crate::a11y;
 use gpui::{div, hsla, prelude::*, px};
 
 use super::panel::{panel, separator};
@@ -61,6 +64,7 @@ pub fn toggle(is_on: bool, _dark: bool) -> impl IntoElement {
 /// - `has_toggle` — whether to show a toggle instead of detail + chevron
 /// - `text_primary` / `text_secondary` — HSLA colours for the text
 /// - `dark` — dark-mode flag (forwarded to the toggle)
+#[track_caller]
 pub fn settings_row(
     icon: &str,
     title: &str,
@@ -70,6 +74,7 @@ pub fn settings_row(
     text_secondary: gpui::Hsla,
     dark: bool,
 ) -> impl IntoElement {
+    let caller = Location::caller();
     let row = div()
         .flex()
         .flex_row()
@@ -93,7 +98,7 @@ pub fn settings_row(
                 .flex_1()
                 .text_base()
                 .text_color(text_primary)
-                .child(title.to_string()),
+                .child(a11y::called_text(caller, "title", title)),
         );
 
     if has_toggle {
@@ -110,7 +115,7 @@ pub fn settings_row(
                     div()
                         .text_base()
                         .text_color(text_secondary)
-                        .child(detail_text.to_string()),
+                        .child(a11y::called_text(caller, "detail", detail_text)),
                 )
                 .child(div().text_base().text_color(text_secondary).child("›")),
         )

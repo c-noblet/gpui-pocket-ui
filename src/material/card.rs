@@ -42,7 +42,7 @@ use gpui::{
     prelude::*, px, rems,
 };
 
-use crate::a11y::{Flag, flag};
+use crate::a11y::{self, Flag, flag};
 use crate::pressable::{OnClick, pressable, state_layer};
 use crate::theme::{Colors, Theme};
 
@@ -185,12 +185,18 @@ fn surface(variant: CardVariant, radius: f32, colors: &Colors) -> Div {
     }
 }
 
-fn part(part: Part, colors: &Colors) -> AnyElement {
+/// The part drawn. Its text gets a node, unless `name`, the card's, already says it.
+fn part(index: usize, part: Part, name: &str, colors: &Colors) -> AnyElement {
     let text = |size: (f32, f32), text: SharedString| {
+        let line = if name.contains(text.as_ref()) {
+            div().child(text).into_any_element()
+        } else {
+            a11y::text(("card-text", index), text).into_any_element()
+        };
         div()
             .text_size(rems(size.0))
             .line_height(rems(size.1))
-            .child(text)
+            .child(line)
     };
     match part {
         Part::Title(title) => text(TITLE, title)
@@ -203,11 +209,27 @@ fn part(part: Part, colors: &Colors) -> AnyElement {
     }
 }
 
+/// The name of a pressable card: a screen reader stops on the card and reads nothing
+/// else, so the title and the text follow the label.
+fn pressed_name(label: &SharedString, parts: &[Part]) -> SharedString {
+    parts.iter().fold(label.clone(), |name, part| match part {
+        Part::Title(text) | Part::Body(text) if !name.contains(text.as_ref()) => {
+            format!("{name}, {text}").into()
+        }
+        Part::Title(_) | Part::Body(_) | Part::Child(_) => name,
+    })
+}
+
 impl RenderOnce for Card {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
         let pressed = self.on_click.is_some();
         let radius = Theme::shapes(cx).card;
+        let name = if pressed {
+            pressed_name(&self.label, &self.parts)
+        } else {
+            self.label
+        };
         let drawn = surface(self.variant, radius, &colors)
             .when_some(self.fill, |card, fill| card.bg(fill(&colors)))
             .gap(px(self.gap))
@@ -215,14 +237,19 @@ impl RenderOnce for Card {
             .when(pressed && !self.disabled, |card| {
                 card.child(state_layer(colors.on_surface).rounded(px(radius)))
             })
-            .children(self.parts.into_iter().map(|p| part(p, &colors)))
+            .children(
+                self.parts
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, p)| part(index, p, &name, &colors)),
+            )
             .when(self.disabled, |card| card.opacity(DISABLED));
 
         if pressed {
             return pressable(
                 self.id,
                 Role::Button,
-                self.label,
+                name,
                 self.disabled,
                 colors.primary,
                 self.on_click,
@@ -239,7 +266,7 @@ impl RenderOnce for Card {
             .id(self.id)
             .debug_selector(move || selector.to_string())
             .role(Role::Group)
-            .aria_label(self.label)
+            .aria_label(name)
             .flex()
             .flex_none()
             .w_full()

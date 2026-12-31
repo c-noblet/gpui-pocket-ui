@@ -5,6 +5,9 @@
 //! Each notification has a leading app icon, an app name, a message body,
 //! and a timestamp — all rendered inside a frosted-glass panel.
 
+use std::panic::Location;
+
+use crate::a11y;
 use gpui::{div, hsla, prelude::*, px, rgb};
 
 use super::panel::panel;
@@ -45,6 +48,7 @@ const BLUE: u32 = 0x89b4fa;
 ///     text_primary, text_secondary, true,
 /// );
 /// ```
+#[track_caller]
 pub fn notification(
     icon: &str,
     app: &str,
@@ -54,6 +58,7 @@ pub fn notification(
     text_secondary: gpui::Hsla,
     dark: bool,
 ) -> impl IntoElement {
+    let caller = Location::caller();
     panel(dark).child(
         div()
             .flex()
@@ -87,20 +92,20 @@ pub fn notification(
                                 div()
                                     .text_sm()
                                     .text_color(text_primary)
-                                    .child(app.to_string()),
+                                    .child(a11y::called_text(caller, "app", app)),
                             )
                             .child(
                                 div()
                                     .text_xs()
                                     .text_color(text_secondary)
-                                    .child(time.to_string()),
+                                    .child(a11y::called_text(caller, "time", time)),
                             ),
                     )
                     .child(
                         div()
                             .text_sm()
                             .text_color(text_secondary)
-                            .child(message.to_string()),
+                            .child(a11y::called_text(caller, "message", message)),
                     ),
             ),
     )

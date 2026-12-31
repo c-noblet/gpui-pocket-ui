@@ -4,6 +4,9 @@
 //!
 //! The tree dump shows neither flag, so host tests read them off the node.
 
+use std::panic::Location;
+use std::sync::Arc;
+
 use gpui::accesskit::{Action, Role};
 use gpui::{App, ClickEvent, Div, ElementId, SharedString, Stateful, Window, div, prelude::*, px};
 use gpui_pocket::a11y_actions::{A11yActions, A11yActionsExt};
@@ -72,6 +75,30 @@ pub(crate) fn spoken_action(
         .bottom_0()
         .h(px(SPOKEN))
         .on_a11y_action(Action::Click, move |_, window, cx| run(window, cx))
+}
+
+/// A text of the app's on a node of its own: gpui gives none to a text in a plain `div`,
+/// so a screen reader would not find it. Not for a text that its parent's name already says.
+pub(crate) fn text(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
+    let text: SharedString = text.into();
+    div()
+        .id(id)
+        .role(Role::Label)
+        .aria_label(text.clone())
+        .child(text)
+}
+
+/// [`text`] for a function that is given no id: named after where it was called from, the
+/// `field` it fills and the text. The same text twice in the same field from one call, as
+/// in a loop, needs a parent with an id of its own around each.
+pub(crate) fn called_text(
+    caller: &'static Location<'static>,
+    field: &str,
+    content: &str,
+) -> Stateful<Div> {
+    let at = Arc::new(ElementId::CodeLocation(*caller));
+    let id = ElementId::NamedChild(at, format!("{field}:{content}").into());
+    text(id, content.to_owned())
 }
 
 /// A flag set on an element's own accessibility node.

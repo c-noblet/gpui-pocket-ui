@@ -170,11 +170,21 @@ fn mark(index: usize, state: &State, current: bool, colors: &Colors) -> Div {
 /// What a step says, and the line under its title with its colour.
 fn words(step: &Step, colors: &Colors) -> (SharedString, Option<SharedString>, Hsla) {
     let quiet = colors.on_surface_variant;
+    let named = |name: String| -> SharedString {
+        match &step.supporting {
+            Some(line) => format!("{name}, {line}").into(),
+            None => name.into(),
+        }
+    };
     match &step.state {
-        State::Open => (step.title.clone(), step.supporting.clone(), quiet),
+        State::Open => (
+            named(step.title.to_string()),
+            step.supporting.clone(),
+            quiet,
+        ),
         State::Done(word) => {
-            let name = format!("{}, {word}", step.title);
-            (name.into(), step.supporting.clone(), quiet)
+            let name = named(format!("{}, {word}", step.title));
+            (name, step.supporting.clone(), quiet)
         }
         State::Error(what) => {
             let name = format!("{}, {what}", step.title);
