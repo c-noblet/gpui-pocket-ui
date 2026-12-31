@@ -115,7 +115,11 @@ pub fn settings_row(
                     div()
                         .text_base()
                         .text_color(text_secondary)
-                        .child(a11y::called_text(caller, "detail", detail_text)),
+                        .child(a11y::called_text(
+                            caller,
+                            &format!("detail of {title}"),
+                            detail_text,
+                        )),
                 )
                 .child(div().text_base().text_color(text_secondary).child("›")),
         )

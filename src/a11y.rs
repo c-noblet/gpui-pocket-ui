@@ -88,9 +88,20 @@ pub(crate) fn text(id: impl Into<ElementId>, text: impl Into<SharedString>) -> S
         .child(text)
 }
 
+/// Whether `name` has `text` in it as whole words: "12" does not say "1".
+pub(crate) fn says(name: &str, text: &str) -> bool {
+    let edge = |c: Option<char>| !c.is_some_and(char::is_alphanumeric);
+    name.match_indices(text).any(|(at, found)| {
+        let (before, rest) = name.split_at(at);
+        let after = rest.strip_prefix(found).unwrap_or_default();
+        edge(before.chars().next_back()) && edge(after.chars().next())
+    })
+}
+
 /// [`text`] for a function that is given no id: named after where it was called from, the
-/// `field` it fills and the text. The same text twice in the same field from one call, as
-/// in a loop, needs a parent with an id of its own around each.
+/// `field` it fills and the text. In a loop, `field` must tell the rows apart: two equal
+/// ids stop a debug build while a screen reader is on. Two rows alike in every text need a
+/// parent with an id of its own around each.
 pub(crate) fn called_text(
     caller: &'static Location<'static>,
     field: &str,

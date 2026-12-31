@@ -238,3 +238,37 @@ fn the_texts_given_to_glass_are_read(cx: &mut TestAppContext) {
     }
     assert_eq!(texts(&nodes, "Mail"), 2, "the app and the message");
 }
+
+#[gpui::test]
+fn a_text_inside_a_longer_word_of_the_name_is_still_read(cx: &mut TestAppContext) {
+    let cx = drawn(cx, || {
+        Card::new("room", "Room 12")
+            .title("Room")
+            .body("1")
+            .into_any_element()
+    });
+    let nodes = tree(cx);
+    assert_eq!(texts(&nodes, "1"), 1);
+    assert_eq!(texts(&nodes, "Room"), 0);
+}
+
+/// Two equal ids would stop the test here, as in a debug build.
+#[gpui::test]
+fn rows_of_glass_with_the_same_detail_are_both_read(cx: &mut TestAppContext) {
+    let cx = drawn(cx, || {
+        let ink = gpui::black();
+        div()
+            .children(
+                ["Wi-Fi", "Bluetooth"].map(|title| {
+                    glass::settings_row("*", title, Some("Off"), false, ink, ink, false)
+                }),
+            )
+            .children(
+                ["Volume", "Light"].map(|label| glass::slider_row(label, "*", 0.5, 0, ink, false)),
+            )
+            .into_any_element()
+    });
+    let nodes = tree(cx);
+    assert_eq!(texts(&nodes, "Off"), 2);
+    assert_eq!(texts(&nodes, "50%"), 2);
+}

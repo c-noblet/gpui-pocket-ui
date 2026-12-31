@@ -109,7 +109,7 @@ pub fn slider_row(
                         .text_color(text_secondary)
                         .child(a11y::called_text(
                             caller,
-                            "percent",
+                            &format!("percent of {label}"),
                             &format!("{}%", (value * 100.0) as u32),
                         )),
                 ),

@@ -88,24 +88,22 @@ pub fn notification(
                             .flex()
                             .flex_row()
                             .justify_between()
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(text_primary)
-                                    .child(a11y::called_text(caller, "app", app)),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(text_secondary)
-                                    .child(a11y::called_text(caller, "time", time)),
-                            ),
+                            .child(div().text_sm().text_color(text_primary).child(
+                                a11y::called_text(caller, &format!("app, {time}, {message}"), app),
+                            ))
+                            .child(div().text_xs().text_color(text_secondary).child(
+                                a11y::called_text(caller, &format!("time, {app}, {message}"), time),
+                            )),
                     )
                     .child(
                         div()
                             .text_sm()
                             .text_color(text_secondary)
-                            .child(a11y::called_text(caller, "message", message)),
+                            .child(a11y::called_text(
+                                caller,
+                                &format!("message, {app}, {time}"),
+                                message,
+                            )),
                     ),
             ),
     )

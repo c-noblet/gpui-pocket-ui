@@ -188,7 +188,7 @@ fn surface(variant: CardVariant, radius: f32, colors: &Colors) -> Div {
 /// The part drawn. Its text gets a node, unless `name`, the card's, already says it.
 fn part(index: usize, part: Part, name: &str, colors: &Colors) -> AnyElement {
     let text = |size: (f32, f32), text: SharedString| {
-        let line = if name.contains(text.as_ref()) {
+        let line = if a11y::says(name, &text) {
             div().child(text).into_any_element()
         } else {
             a11y::text(("card-text", index), text).into_any_element()
@@ -213,7 +213,7 @@ fn part(index: usize, part: Part, name: &str, colors: &Colors) -> AnyElement {
 /// else, so the title and the text follow the label.
 fn pressed_name(label: &SharedString, parts: &[Part]) -> SharedString {
     parts.iter().fold(label.clone(), |name, part| match part {
-        Part::Title(text) | Part::Body(text) if !name.contains(text.as_ref()) => {
+        Part::Title(text) | Part::Body(text) if !a11y::says(&name, text) => {
             format!("{name}, {text}").into()
         }
         Part::Title(_) | Part::Body(_) | Part::Child(_) => name,
