@@ -34,6 +34,7 @@ pub(crate) struct State {
     pub(crate) rename: OverlayState,
     name: Entity<TextField>,
     pub(crate) publish: OverlayState,
+    pub(crate) update: OverlayState,
     pub(crate) chosen: &'static str,
 }
 
@@ -65,6 +66,7 @@ impl State {
                     .height(48.0)
             }),
             publish: OverlayState::new(cx),
+            update: OverlayState::new(cx),
             chosen: "Nothing chosen yet",
         }
     }
@@ -305,6 +307,17 @@ fn publish<'a>(state: &'a State, cx: &mut Context<Router>) -> Dialog<'a> {
         .dismiss_variant(Variant::Tonal)
 }
 
+/// Two long labels, for the setting that narrows the actions of a dialog.
+fn update<'a>(state: &'a State, cx: &mut Context<Router>) -> Dialog<'a> {
+    let pick: Pick = |s| &mut s.update;
+    Dialog::new(&state.update, "Update", closes(cx, pick, None))
+        .body("A new version is ready.")
+        .dismiss("Plus tard", closes(cx, pick, None))
+        .confirm("Télécharger", closes(cx, pick, Some("Downloading")))
+        .confirm_variant(Variant::Filled)
+        .dismiss_variant(Variant::Tonal)
+}
+
 /// Add every overlay of the gallery to `host`.
 pub(crate) fn host(host: OverlayHost, state: &State, cx: &mut Context<Router>) -> OverlayHost {
     host.overlay(menu(state, cx))
@@ -318,6 +331,7 @@ pub(crate) fn host(host: OverlayHost, state: &State, cx: &mut Context<Router>) -
         .overlay(remove(state, cx))
         .overlay(rename(state, cx))
         .overlay(publish(state, cx))
+        .overlay(update(state, cx))
         .overlay(
             destinations("modal", state, cx)
                 .fill(|colors| colors.surface_container_high)

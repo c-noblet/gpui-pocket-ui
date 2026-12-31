@@ -39,6 +39,10 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
                 .child(
                     Button::new("open-publish", "Publish")
                         .on_click(overlays::opens(cx, |s| &mut s.publish)),
+                )
+                .child(
+                    Button::new("open-update", "Update")
+                        .on_click(overlays::opens(cx, |s| &mut s.update)),
                 ),
         )
         .child(router.overlays.chosen)
