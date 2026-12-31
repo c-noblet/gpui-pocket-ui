@@ -254,6 +254,9 @@ the full width and puts the two buttons under it.
 Put an `OverlayHost` at the root of the window for dialogs:
 `OverlayHost::new(page).overlay(Dialog::new(&self.dialog, "Title", cx.listener(Self::keep)))`.
 
+The title of a `FullScreenDialog` stays on one line and is cut after a whole word; an action
+that does not fit beside it goes under it, over the whole width.
+
 A `Dialog` also takes `destructive()`, `confirm_variant(..)`, `dismiss_variant(..)` and
 `child(..)` for a Component under the text. Its actions stay on screen while the rest
 scrolls, also with the keyboard up on a phone held sideways.

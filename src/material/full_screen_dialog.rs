@@ -12,6 +12,10 @@
 //! )
 //! ```
 //!
+//! The title stays on one line and is cut after a whole word, with "…"; a screen reader
+//! gets the whole of it. When the action does not fit beside the title, it goes under
+//! the row, over the whole width.
+//!
 //! <https://m3.material.io/components/dialogs/specs>
 //!
 //! androidx.compose.material3 has no full screen dialog. The top bar takes the numbers of
@@ -22,14 +26,15 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, DismissEvent, Hsla, SharedString, Window, div, prelude::*, px,
-    rems,
+    AnyElement, App, ClickEvent, DismissEvent, Div, Entity, FontWeight, Hsla, Pixels, SharedString,
+    Window, canvas, div, prelude::*, px, rems,
 };
 
 use crate::icon::{self, Icon};
 use crate::material::button::{Button, Variant};
+use crate::material::words::line_width;
 use crate::overlay::{OnDismiss, Overlay, OverlayState, Placement};
-use crate::pressable::OnClick;
+use crate::pressable::{OnClick, TARGET};
 use crate::theme::{Colors, Theme};
 
 /// The smallest height of the top bar.
@@ -41,6 +46,8 @@ const PADDING: f32 = 24.0;
 /// Title size and line, in rems so that they follow the text size.
 const TITLE_SIZE: f32 = 1.375;
 const TITLE_LINE: f32 = 1.75;
+/// What a text button adds to the width of its label: its padding and its focus ring.
+const ACTION_AROUND: f32 = 32.0;
 
 /// A dialog over the whole window. Give it to an `OverlayHost`.
 pub struct FullScreenDialog<'a> {
@@ -115,17 +122,112 @@ impl From<FullScreenDialog<'_>> for Overlay {
     }
 }
 
+/// `title` if it fits in `room`, else its first words and "…". A first word that does
+/// not fit is left whole, for the line to cut.
+fn fitted(title: SharedString, room: Pixels, window: &Window) -> SharedString {
+    let wide = |text: &str| line_width(text, TITLE_SIZE, FontWeight::NORMAL, window);
+    if wide(&title) <= room {
+        return title;
+    }
+    let ends = title
+        .char_indices()
+        .filter(|(_, c)| c.is_whitespace())
+        .map(|(at, _)| at);
+    ends.filter_map(|end| title.get(..end))
+        .map(|start| format!("{}…", start.trim_end()))
+        .take_while(|cut| wide(cut) <= room)
+        .last()
+        .map_or(title.clone(), SharedString::from)
+}
+
+/// Whether the action named `label` goes beside the whole title, in `room`.
+#[expect(clippy::arithmetic_side_effects, reason = "lengths in floats")]
+fn beside(title: &str, label: &str, room: Pixels, window: &Window, cx: &App) -> bool {
+    let text = Theme::text(cx).button;
+    let title = line_width(title, TITLE_SIZE, FontWeight::NORMAL, window);
+    let label = line_width(label, text.size(), text.weight, window);
+    title + (label + px(ACTION_AROUND)).max(px(TARGET)) <= room
+}
+
+/// Keeps how wide the bar is drawn, and draws again when that changed.
+fn measure(width: Entity<Option<Pixels>>) -> impl IntoElement {
+    canvas(
+        move |bounds, window, cx| {
+            let drawn = Some(bounds.size.width);
+            if *width.read(cx) != drawn {
+                window.defer(cx, move |_, app| {
+                    width.update(app, |width, context| {
+                        *width = drawn;
+                        context.notify();
+                    });
+                });
+            }
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .inset_0()
+}
+
+/// The cross, the title and the action.
+#[expect(clippy::arithmetic_side_effects, reason = "lengths in floats")]
+fn bar(
+    title: SharedString,
+    close: Button,
+    action: Option<(SharedString, OnClick)>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Div {
+    let width = window.use_keyed_state("full-dialog-width", cx, |_, _| None::<Pixels>);
+    let wide = width.read(cx).unwrap_or(window.viewport_size().width);
+    // What the padding of the bar and of the title, and the cross, leave.
+    let room = wide - px(4.0 * BAR_PADDING + TARGET);
+    let below = action
+        .as_ref()
+        .is_some_and(|(label, _)| !beside(&title, label, room, window, cx));
+    let action = action.map(|(label, on_click)| {
+        let mut button = Button::new("full-dialog-action", label).variant(Variant::Text);
+        button.set_on_click(on_click);
+        button
+    });
+    let (at_end, under) = if below {
+        (None, action.map(Button::full_width))
+    } else {
+        (action, None)
+    };
+    let title = div()
+        .debug_selector(|| "full-dialog-title".into())
+        .flex_1()
+        .min_w_0()
+        .px(px(BAR_PADDING))
+        .text_size(rems(TITLE_SIZE))
+        .line_height(rems(TITLE_LINE))
+        .truncate()
+        .child(fitted(title, room, window));
+    let row = div()
+        .flex()
+        .items_center()
+        .min_h(px(BAR))
+        .child(close)
+        .child(title)
+        .children(at_end.map(|button| div().flex_none().child(button)));
+    div()
+        .relative()
+        .flex()
+        .flex_col()
+        .flex_none()
+        .px(px(BAR_PADDING))
+        .child(measure(width))
+        .child(row)
+        .children(under)
+}
+
 impl RenderOnce for Content {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
         let on_dismiss = self.on_dismiss;
         let close = Button::icon("full-dialog-close", Icon::new(icon::CLOSE, self.close))
             .on_click(move |_, over, app| on_dismiss(&DismissEvent, over, app));
-        let action = self.action.map(|(label, on_click)| {
-            let mut button = Button::new("full-dialog-action", label).variant(Variant::Text);
-            button.set_on_click(on_click);
-            button
-        });
 
         div()
             .flex()
@@ -133,26 +235,8 @@ impl RenderOnce for Content {
             .flex_1()
             .min_h_0()
             .bg(self.fill.map_or(colors.surface, |fill| fill(&colors)))
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .min_h(px(BAR))
-                    .px(px(BAR_PADDING))
-                    .child(close)
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .px(px(BAR_PADDING))
-                            .text_size(rems(TITLE_SIZE))
-                            .line_height(rems(TITLE_LINE))
-                            .text_color(colors.on_surface)
-                            .child(self.title),
-                    )
-                    .children(action.map(|button| div().flex_none().max_w_1_2().child(button))),
-            )
+            .text_color(colors.on_surface)
+            .child(bar(self.title, close, self.action, window, cx))
             .child(
                 div()
                     .id("full-dialog-body")
@@ -162,7 +246,6 @@ impl RenderOnce for Content {
                     .min_h_0()
                     .overflow_y_scroll()
                     .p(px(PADDING))
-                    .text_color(colors.on_surface)
                     .children(self.children),
             )
     }

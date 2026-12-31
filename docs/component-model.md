@@ -36,6 +36,7 @@ Copy `src/material/button.rs` (a control) or `src/material/dialog.rs` with its t
 - **Icons**: `Icon::new(path, label)` when it is the whole content, a bare path next to text. SVG only, no emoji, no glyph such as "✓". A new shipped icon is a Material Symbol added to `src/icon.rs`.
 - **Overlay** (dialog, sheet, drawer, menu, search view): the app holds an `OverlayState`; the Component becomes an `Overlay` with a label, a role, a `Placement` and an `on_dismiss`. Never draw your own scrim or bind Back.
 - **Room**: an overlay with actions keeps them on screen and scrolls what is above; the text field typed in there is followed with `answer_autoscroll`. `Overlay::room` tells a Component what the safe area and the keyboard leave, for a low window.
+- **Large text**: the bar of a full window keeps its title on one line, cut after a whole word, and puts an action that does not fit beside it under the row (`full_screen_dialog.rs`).
 - **Back** is the key `back`.
 - **Numbers** from Material 3 are named constants, with the specification's page linked in the module doc.
 - **Code**: every public item has `///`. Functions within 60 lines. Remove the old API and update the gallery in the same commit. A file with a modification notice keeps it.

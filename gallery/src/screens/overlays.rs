@@ -183,10 +183,15 @@ fn account<'a>(state: &'a State, cx: &mut Context<Router>) -> SimpleDialog<'a> {
 
 fn event<'a>(state: &'a State, cx: &mut Context<Router>) -> FullScreenDialog<'a> {
     let pick: Pick = |s| &mut s.event;
-    FullScreenDialog::new(&state.event, "New event", "Close", closes(cx, pick, None))
-        .action("Save", closes(cx, pick, Some("Event saved")))
-        .fill(|colors| colors.surface_container_lowest)
-        .child(gpui::div().child("What the event needs goes here. ".repeat(40)))
+    FullScreenDialog::new(
+        &state.event,
+        "New calendar event",
+        "Close",
+        closes(cx, pick, None),
+    )
+    .action("Save", closes(cx, pick, Some("Event saved")))
+    .fill(|colors| colors.surface_container_lowest)
+    .child(gpui::div().child("What the event needs goes here. ".repeat(40)))
 }
 
 fn share<'a>(state: &'a State, cx: &mut Context<Router>) -> BottomSheet<'a> {
