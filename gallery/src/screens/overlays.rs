@@ -137,6 +137,11 @@ fn menu<'a>(state: &'a State, cx: &mut Context<Router>) -> Menu<'a> {
     )
     .divider()
     .item(MenuItem::new("menu-paste", "Paste").disabled(true))
+    .item(
+        MenuItem::new("menu-delete", "Delete")
+            .destructive()
+            .on_click(closes(cx, pick, Some("Delete"))),
+    )
     .submenu(
         Submenu::new("menu-export", "Export", "expanded", "collapsed")
             .expanded(state.export_open)

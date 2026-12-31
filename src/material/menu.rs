@@ -76,6 +76,7 @@ pub struct MenuItem {
     nested: bool,
     /// One choice among the others, not a check box.
     single: bool,
+    destructive: bool,
 }
 
 impl MenuItem {
@@ -87,6 +88,7 @@ impl MenuItem {
             checked: None,
             nested: false,
             single: false,
+            destructive: false,
         }
     }
 
@@ -114,6 +116,12 @@ impl MenuItem {
         self.checked(current)
     }
 
+    /// Drawn in the error colours: what it does cannot be undone.
+    pub fn destructive(mut self) -> Self {
+        self.destructive = true;
+        self
+    }
+
     /// Shown greyed, and neither pressed nor focused.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.row.disabled = disabled;
@@ -130,10 +138,17 @@ impl MenuItem {
     }
 }
 
-fn look(colors: &Colors, icon: fn(&Colors) -> gpui::Hsla, disabled: bool) -> Look {
+fn look(
+    colors: &Colors,
+    icon: fn(&Colors) -> gpui::Hsla,
+    disabled: bool,
+    destructive: bool,
+) -> Look {
     let paint = |color: gpui::Hsla| {
         if disabled {
             colors.on_surface.opacity(DISABLED)
+        } else if destructive {
+            colors.error
         } else {
             color
         }
@@ -153,10 +168,17 @@ fn look(colors: &Colors, icon: fn(&Colors) -> gpui::Hsla, disabled: bool) -> Loo
     }
 }
 
+impl MenuItem {
+    /// The measures and colours of its row.
+    fn look(&self, colors: &Colors, icon: fn(&Colors) -> gpui::Hsla) -> Look {
+        look(colors, icon, self.row.disabled, self.destructive)
+    }
+}
+
 impl RenderOnce for MenuItem {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = Theme::colors(window, cx);
-        let mut look = look(&colors, Theme::roles(cx).icon, self.row.disabled);
+        let mut look = self.look(&colors, Theme::roles(cx).icon);
         if self.nested {
             look.start += NESTED;
         }

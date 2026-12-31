@@ -129,8 +129,21 @@ fn a_choice_is_spoken_as_one_of_several(cx: &mut TestAppContext) {
 fn the_icons_of_an_item_take_the_icon_role_and_the_trailing_text_does_not() {
     let c = Colors::light();
     let role: fn(&Colors) -> gpui::Hsla = |colors| colors.tertiary;
-    let resting = look(&c, role, false);
+    let resting = look(&c, role, false, false);
     assert_eq!(resting.icons, c.tertiary);
     assert_eq!(resting.trailing, c.on_surface_variant);
-    assert_ne!(look(&c, role, true).icons, c.tertiary);
+    assert_ne!(look(&c, role, true, false).icons, c.tertiary);
+}
+
+#[test]
+fn a_destructive_item_is_in_the_error_colour_and_grey_when_disabled() {
+    for c in [Colors::light(), Colors::dark()] {
+        let icon = |colors: &Colors| colors.on_surface_variant;
+        let item = || MenuItem::new("delete", "Delete").destructive();
+        let red = item().look(&c, icon);
+        assert_eq!([red.label, red.icons, red.trailing], [c.error; 3]);
+        let off = item().disabled(true).look(&c, icon);
+        let grey = c.on_surface.opacity(DISABLED);
+        assert_eq!([off.label, off.icons, off.trailing], [grey; 3]);
+    }
 }

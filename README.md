@@ -161,7 +161,7 @@ let theme = Theme {
 };
 ```
 
-`content(|colors| ..)` sets the colour of a button's
+A `MenuItem` takes `destructive()` too. `content(|colors| ..)` sets the colour of a button's
 label and icon, and of its press; a disabled button, a destructive one and a toggle that is
 on keep theirs. A `Button` can be `destructive()` (the error colours), `full_width()`, taller or lower with
 `height(dp)`, and `fill(|colors| ..)` gives an outlined one a background role.
