@@ -1,6 +1,6 @@
 //! Text fields and the search bar.
 
-use gpui::{Context, Div, Entity, SharedString, Window, div, prelude::*};
+use gpui::{App, ClickEvent, Context, Div, Entity, SharedString, Window, div, prelude::*};
 use gpui_pocket_ui::icon::{self, Icon};
 use gpui_pocket_ui::material::button;
 use gpui_pocket_ui::material::text_field::{Autocapitalize, KeyboardType, Kind, Labels, Variant};
@@ -152,6 +152,7 @@ fn compact(cx: &mut Context<Router>) -> Compact {
         TextField::new("field-add", "New item", cx)
             .variant(Variant::Outlined)
             .placeholder("Label hidden, 48 high")
+            .autocapitalize(Autocapitalize::Sentences)
             .fill(|colors| colors.surface_container_lowest)
             .hide_label()
             .height(48.0)
@@ -182,14 +183,30 @@ fn compact(cx: &mut Context<Router>) -> Compact {
     }
 }
 
-/// Centred, so that the field and what the button draws line up.
+/// Centred, so that the field and what the button draws line up. The button empties the
+/// field and the suggestion replaces its text, also in the middle of a word.
 fn beside_a_button(field: &Entity<TextField>) -> Div {
+    let set = |text: &'static str| {
+        let field = field.clone();
+        move |_: &ClickEvent, window: &mut Window, app: &mut App| {
+            field.update(app, |field, cx| field.set_text(text, window, cx));
+        }
+    };
     div()
         .flex()
         .items_center()
         .gap_2()
         .child(div().flex_1().min_w_0().child(field.clone()))
-        .child(Button::icon("field-add-go", Icon::new(icon::ADD, "Add")).height(48.0))
+        .child(
+            Button::new("field-add-oat", "Oat milk")
+                .variant(button::Variant::Text)
+                .on_click(set("Oat milk")),
+        )
+        .child(
+            Button::icon("field-add-go", Icon::new(icon::ADD, "Add"))
+                .height(48.0)
+                .on_click(set("")),
+        )
 }
 
 fn user_error(name: &str) -> Option<SharedString> {
