@@ -27,6 +27,7 @@ Copy `src/material/button.rs` (a control) or `src/material/dialog.rs` with its t
 - **Text**: size and line height in `rems` (pixels of the Material type scale / 16). No fixed width or height around text: use `min_w`, `min_h`, `max_w`, let it wrap (`min_w_0` on the flex child).
 - **Target**: at least `TARGET` (48 dp) each way. What is drawn may be smaller inside it: a text field lower than 48 keeps its pointer handlers on a wrapper of 48.
 - **Background**: a box the app may fill takes `fill(fn(&Colors) -> Hsla)`, never a colour, and keeps its own look without it. A row in a card is the case to watch: gpui clips to rectangles, so a row paints `fill` only while it moves and is transparent at rest, `fill` being the colour of what it is on.
+- **Content colour**: `Button::content(fn(&Colors) -> Hsla)` for the label, icon and press layer, like `fill`; `disabled`, `destructive` and a toggle that is on come first.
 - **Destructive**: an action that cannot be undone is an option `destructive()`, drawn in the error roles, never a colour of the app's.
 - **Sizes**: `height(dp)` and `full_width()` change what is drawn, never the target below 48 dp. `Card::padding` and `Card::gap` may go to 0.
 - **Read**: gpui gives no accessibility node to a plain `div().child(text)`. Text of the app's that a Component draws is in the label of its own node, or in a node of its own (`a11y::text`), never both. A pressable's name holds all the text in it.

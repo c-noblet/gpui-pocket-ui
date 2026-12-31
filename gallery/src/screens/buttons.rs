@@ -60,6 +60,19 @@ pub fn render(router: &Router, cx: &mut Context<Router>) -> Div {
                     cx.notify();
                 }))
         })))
+        .child(section_label("Content colour"))
+        .child(
+            row()
+                .child(
+                    Button::new("content-text", "Skip for now")
+                        .variant(Variant::Text)
+                        .content(|colors| colors.on_surface_variant),
+                )
+                .child(
+                    Button::icon("content-icon", Icon::new(icon::CLOSE, "Close the tip"))
+                        .content(|colors| colors.tertiary),
+                ),
+        )
         .child(section_label("Destructive"))
         .child(destructive(favourite))
         .child(section_label(

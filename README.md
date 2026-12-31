@@ -161,7 +161,9 @@ let theme = Theme {
 };
 ```
 
-A `Button` can be `destructive()` (the error colours), `full_width()`, taller or lower with
+`content(|colors| ..)` sets the colour of a button's
+label and icon, and of its press; a disabled button, a destructive one and a toggle that is
+on keep theirs. A `Button` can be `destructive()` (the error colours), `full_width()`, taller or lower with
 `height(dp)`, and `fill(|colors| ..)` gives an outlined one a background role.
 `on_long_press(label, handler)` adds a second action to a hold. On Android it is the long
 press of the button's node, read by TalkBack as "double-tap and hold to " and the label, so

@@ -423,3 +423,18 @@ fn a_disabled_button_has_no_long_press(cx: &mut TestAppContext) {
     assert_eq!(counts(&runs), (0, 0));
     assert!(tree(cx).iter().all(|n| n["label"] != "Play from the start"));
 }
+
+#[test]
+fn content_colours_label_and_icon_unless_disabled_destructive_or_on() {
+    let c = Colors::light();
+    let quiet = |colors: &Colors| colors.on_surface_variant;
+    let painted = |button: Button| button.content(|colors| colors.tertiary).themed(quiet, &c);
+    let close = || Button::icon("close", Icon::new(CLOSE, "Close"));
+    assert_eq!(painted(Button::new("b", "Skip")).content, c.tertiary);
+    assert_eq!(painted(close()).content, c.tertiary);
+    let grey = c.on_surface.opacity(0.38);
+    assert_eq!(painted(close().disabled(true)).content, grey);
+    assert_eq!(painted(close().destructive()).content, c.error);
+    let on = Button::new("b", "Bold").selected(true);
+    assert_eq!(painted(on).content, c.on_primary);
+}

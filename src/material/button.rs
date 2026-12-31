@@ -94,6 +94,7 @@ pub struct Button {
     destructive: bool,
     full_width: bool,
     fill: Option<fn(&Colors) -> Hsla>,
+    content: Option<fn(&Colors) -> Hsla>,
     height: f32,
     on_click: Option<OnClick>,
     long_press: Option<(SharedString, OnClick)>,
@@ -113,6 +114,7 @@ impl Button {
             destructive: false,
             full_width: false,
             fill: None,
+            content: None,
             height: CONTAINER,
             on_click: None,
             long_press: None,
@@ -168,6 +170,14 @@ impl Button {
     /// colour.
     pub fn fill(mut self, fill: fn(&Colors) -> Hsla) -> Self {
         self.fill = Some(fill);
+        self
+    }
+
+    /// The colour of the label and the icon, and of the layer that shows a press. A
+    /// disabled button, a destructive one and a toggle that is on keep their own. Take a
+    /// role that reaches 4.5:1 on what is behind it.
+    pub fn content(mut self, content: fn(&Colors) -> Hsla) -> Self {
+        self.content = Some(content);
         self
     }
 
@@ -297,6 +307,9 @@ impl Button {
         let off = self.selected != Some(true) && !self.disabled && !self.destructive;
         if self.icon_only && quiet && off {
             paint.content = icon(colors);
+        }
+        if let Some(content) = self.content.filter(|_| off) {
+            paint.content = content(colors);
         }
         paint
     }
