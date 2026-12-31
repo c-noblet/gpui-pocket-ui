@@ -254,6 +254,14 @@ the full width and puts the two buttons under it.
 Put an `OverlayHost` at the root of the window for dialogs:
 `OverlayHost::new(page).overlay(Dialog::new(&self.dialog, "Title", cx.listener(Self::keep)))`.
 
+`Theme::dialog_action_padding` is the padding beside the label of the two actions of a
+`Dialog`, in dp. It is unset by default, which keeps 12 for a text button and 24 for the
+others; a lower value keeps two long labels on one row of a narrow phone.
+
+```rust,ignore
+theme.dialog_action_padding = Some(12.0);
+```
+
 The title of a `FullScreenDialog` stays on one line and is cut after a whole word; an action
 that does not fit beside it goes under it, over the whole width.
 

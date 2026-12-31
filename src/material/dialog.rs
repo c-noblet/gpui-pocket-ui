@@ -29,7 +29,8 @@
 //! view. Under 240 dp of room the margin and the padding shrink, and when the room is also
 //! 480 dp wide the actions sit at the right of the scrolling part.
 //!
-//! The title is the theme's [`DialogTitle`](crate::theme::DialogTitle).
+//! The title is the theme's [`DialogTitle`](crate::theme::DialogTitle), and
+//! [`Theme::dialog_action_padding`](crate::theme::Theme) narrows the two actions.
 //!
 //! <https://m3.material.io/components/dialogs/specs>
 
@@ -225,11 +226,19 @@ impl Content {
     }
 }
 
-fn button(id: &'static str, action: Action, destructive: bool) -> Option<Button> {
+fn button(
+    id: &'static str,
+    action: Action,
+    destructive: bool,
+    padding: Option<f32>,
+) -> Option<Button> {
     let (label, on_click) = action.label?;
     let mut button = Button::new(id, label).variant(action.variant);
     if destructive {
         button = button.destructive();
+    }
+    if let Some(padding) = padding {
+        button.set_side_padding(padding);
     }
     button.set_on_click(on_click);
     Some(button)
@@ -270,6 +279,7 @@ impl RenderOnce for Content {
         let title = (self.title, Theme::text(cx).dialog_title);
         let above = Self::above(title, self.body, self.children, low, &colors);
         let above = scrolling(above, key, window, cx);
+        let padding = Theme::get(cx).dialog_action_padding;
         let actions = div()
             .flex()
             .flex_none()
@@ -277,8 +287,13 @@ impl RenderOnce for Content {
             .gap(px(ACTION_GAP))
             // One row in a low window: a second one would not fit.
             .when(!low, |element| element.flex_wrap())
-            .children(button("dialog-dismiss", self.dismiss, false))
-            .children(button("dialog-confirm", self.confirm, self.destructive));
+            .children(button("dialog-dismiss", self.dismiss, false, padding))
+            .children(button(
+                "dialog-confirm",
+                self.confirm,
+                self.destructive,
+                padding,
+            ));
 
         let radius = Theme::shapes(cx).dialog;
         let outline = border(Theme::get(cx).borders.dialog, radius, &colors);

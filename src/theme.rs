@@ -477,6 +477,9 @@ pub struct Theme {
     pub borders: Borders,
     /// The roles of the field outlines and of the icons.
     pub roles: Roles,
+    /// The padding beside the label of the two actions of a `Dialog`, in dp. None, the
+    /// default, keeps that of their variant: 12 for a text button, 24 for the others.
+    pub dialog_action_padding: Option<f32>,
 }
 
 impl Global for Theme {}
@@ -490,6 +493,7 @@ impl PartialEq for Theme {
             && self.appearance == other.appearance
             && self.shapes == other.shapes
             && self.text == other.text
+            && self.dialog_action_padding == other.dialog_action_padding
             && self.role_colors() == other.role_colors()
     }
 }
@@ -504,6 +508,7 @@ impl Default for Theme {
             text: Texts::default(),
             borders: Borders::default(),
             roles: Roles::default(),
+            dialog_action_padding: None,
         }
     }
 }

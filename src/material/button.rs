@@ -96,6 +96,8 @@ pub struct Button {
     fill: Option<fn(&Colors) -> Hsla>,
     content: Option<fn(&Colors) -> Hsla>,
     height: f32,
+    /// The padding beside the label, when a dialog names it.
+    side: Option<f32>,
     on_click: Option<OnClick>,
     long_press: Option<(SharedString, OnClick)>,
 }
@@ -116,6 +118,7 @@ impl Button {
             fill: None,
             content: None,
             height: CONTAINER,
+            side: None,
             on_click: None,
             long_press: None,
         }
@@ -198,6 +201,10 @@ impl Button {
     ) -> Self {
         self.long_press = Some((label.into(), Rc::new(on_long_press)));
         self
+    }
+
+    pub(crate) fn set_side_padding(&mut self, side: f32) {
+        self.side = Some(side.max(0.0));
     }
 
     pub(crate) fn set_on_click(&mut self, on_click: OnClick) {
@@ -424,11 +431,11 @@ fn held_action(
 }
 
 fn labelled(drawn: Div, button: &Button, paint: Paint, text: ButtonText) -> Div {
-    let side = if button.variant == Variant::Text {
+    let side = button.side.unwrap_or(if button.variant == Variant::Text {
         TEXT_PADDING
     } else {
         PADDING
-    };
+    });
     let start = if button.icon.is_some() {
         side.min(ICON_PADDING)
     } else {

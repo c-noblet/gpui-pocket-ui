@@ -325,7 +325,7 @@ fn role_setting(cx: &App) -> Setting {
 }
 
 /// The settings for the menus and dialogs.
-fn surface_settings(cx: &App) -> [Setting; 2] {
+fn surface_settings(cx: &App) -> [Setting; 3] {
     let borders = if no_borders(Theme::get(cx)) {
         "Borders"
     } else {
@@ -350,7 +350,16 @@ fn surface_settings(cx: &App) -> [Setting; 2] {
             Colors::light()
         };
     };
+    let actions = if Theme::get(cx).dialog_action_padding.is_none() {
+        "Narrow dialog actions"
+    } else {
+        "Material dialog actions"
+    };
+    let toggle_actions: fn(&mut Theme) = |theme| {
+        theme.dialog_action_padding = theme.dialog_action_padding.is_none().then_some(12.0);
+    };
     [
+        ("actions", actions, toggle_actions),
         ("borders", borders, toggle_borders),
         ("white", white, toggle_white),
     ]

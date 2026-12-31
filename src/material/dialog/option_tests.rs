@@ -47,6 +47,8 @@ impl Render for Page {
 struct Setup {
     window: (f32, f32),
     field: bool,
+    /// The field keeps its label and its full height.
+    labelled: bool,
     body: &'static str,
     ime: f32,
     options: Options,
@@ -58,6 +60,7 @@ impl Default for Setup {
         Self {
             window: (393.0, 851.0),
             field: false,
+            labelled: false,
             body: "The text will be lost.",
             ime: 0.0,
             options: |dialog| dialog,
@@ -78,10 +81,13 @@ fn show(cx: &mut TestAppContext, setup: Setup) -> Shown<'_> {
         context.set_global(theme);
         let field = setup.field.then(|| {
             context.new(|field| {
-                TextField::new("name", "Name", field)
-                    .variant(FieldVariant::Outlined)
-                    .hide_label()
-                    .height(40.0)
+                let outlined =
+                    TextField::new("name", "Name", field).variant(FieldVariant::Outlined);
+                if setup.labelled {
+                    outlined
+                } else {
+                    outlined.hide_label().height(40.0)
+                }
             })
         });
         Page {
@@ -363,4 +369,100 @@ fn tab_goes_through_the_field_and_the_actions_and_stays_inside(cx: &mut TestAppC
         });
     }
     assert!(reached);
+}
+
+/// A phone held upright with the keyboard up, at a large text size.
+fn upright(cx: &mut TestAppContext, scale: f32, height: f32) {
+    let mut app = show(
+        cx,
+        Setup {
+            window: (360.0, height),
+            field: true,
+            labelled: true,
+            body: "",
+            ..Setup::default()
+        },
+    );
+    app.cx
+        .update(|window, _| window.set_rem_size(px(16.0 * scale)));
+    app.draw();
+    app.focus_field();
+    app.keyboard(300.0);
+    app.draw();
+    let scroll = app.bounds("dialog-scroll");
+    let (title, field) = (app.bounds("dialog-title"), app.bounds("name-box"));
+    assert!(within(field, scroll), "{field:?} {scroll:?}");
+    if title.top() < scroll.top() {
+        swipe(app.cx, scroll.center(), px(600.0));
+        app.draw();
+        let title_again = app.bounds("dialog-title");
+        assert!(
+            title_again.top() >= scroll.top(),
+            "{title_again:?} {scroll:?}"
+        );
+    }
+}
+
+#[gpui::test]
+fn upright_at_large_text_the_title_and_the_field_are_whole(cx: &mut TestAppContext) {
+    upright(cx, 1.3, 780.0);
+}
+
+#[gpui::test]
+fn upright_at_twice_the_text_size_too(cx: &mut TestAppContext) {
+    upright(cx, 2.0, 780.0);
+}
+
+#[gpui::test]
+fn upright_on_a_short_phone_too(cx: &mut TestAppContext) {
+    upright(cx, 2.0, 600.0);
+}
+
+/// Two actions of 16 sp semibold with filled containers, on a phone 360 dp wide. Whether
+/// they are on one row, with `padding` in the theme.
+fn actions_on_one_row(cx: &mut TestAppContext, padding: Option<f32>) -> bool {
+    let (_, cx) = open(cx, |_, context| {
+        let mut theme = Theme::get(context);
+        theme.text.button.size = 16.0;
+        theme.text.button.line = 24.0;
+        theme.text.button.weight = gpui::FontWeight::SEMIBOLD;
+        theme.dialog_action_padding = padding;
+        context.set_global(theme);
+        Download(OverlayState::new(context))
+    });
+    cx.simulate_resize(size(px(360.0), px(760.0)));
+    let page = cx.update(|window, _| window.root::<Download>().flatten().expect("no page"));
+    cx.update(|window, app| {
+        page.update(app, |page, context| {
+            page.0.open(window, context);
+            context.notify();
+        });
+    });
+    cx.run_until_parked();
+    let dismiss = cx.debug_bounds("dialog-dismiss").expect("no dismiss");
+    let confirm = cx.debug_bounds("dialog-confirm").expect("no confirm");
+    dismiss.top() == confirm.top()
+}
+
+struct Download(OverlayState);
+
+impl Render for Download {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let dialog = Dialog::new(&self.0, "Mise à jour", |_, _, _| {})
+            .dismiss("Plus tard", |_, _, _| {})
+            .dismiss_variant(Variant::Tonal)
+            .confirm("Télécharger", |_, _, _| {})
+            .confirm_variant(Variant::Filled);
+        OverlayHost::new(div()).overlay(dialog)
+    }
+}
+
+#[gpui::test]
+fn the_theme_narrows_the_actions_so_that_two_stay_on_one_row(cx: &mut TestAppContext) {
+    assert!(actions_on_one_row(cx, Some(10.0)));
+}
+
+#[gpui::test]
+fn without_it_the_actions_keep_the_padding_of_their_kind(cx: &mut TestAppContext) {
+    assert!(!actions_on_one_row(cx, None));
 }
