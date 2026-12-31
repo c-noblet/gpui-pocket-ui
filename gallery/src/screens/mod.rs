@@ -408,7 +408,7 @@ impl Router {
             done: 0.6,
             selection: selection::State::default(),
             chips: chips::State::default(),
-            fields: fields::State::new(cx),
+            fields: fields::State::new(window, cx),
             overlays: overlays::State::new(cx),
             lists: lists::State::default(),
             navigation: navigation::State::default(),

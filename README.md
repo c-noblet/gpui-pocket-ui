@@ -182,6 +182,10 @@ Enter in a field of one line sends `TextFieldEvent::Submitted` and closes the ke
 `keep_keyboard_on_submit()` keeps the keyboard and the focus, for a list filled one item
 after the other.
 
+`autocapitalize(Autocapitalize::Sentences)` (or `Words`, `Characters`) has the soft keyboard
+start with a capital, from the field's text and caret. The default is `None`. Secrets and
+fields with another keyboard (email, address, number) never get capitals.
+
 `set_label`, `set_placeholder` and `set_labels` (the buttons over a selection) change the
 texts of a field that is in use, for a language change while the app runs.
 

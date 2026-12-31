@@ -2,12 +2,26 @@
 
 use std::ops::Range;
 
-use gpui::{Bounds, Context, EntityInputHandler, Pixels, Point, UTF16Selection, Window, px, size};
+use gpui::{
+    Bounds, Context, EntityInputHandler, Pixels, Point, TextInputConfiguration, UTF16Selection,
+    Window, px, size,
+};
 
 use super::layout::CARET_WIDTH;
 use super::{Kind, TextField};
 
 impl EntityInputHandler for TextField {
+    fn text_input_configuration(
+        &mut self,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> TextInputConfiguration {
+        TextInputConfiguration {
+            autocapitalize: self.capitalize,
+            ..TextInputConfiguration::default()
+        }
+    }
+
     fn text_for_range(
         &mut self,
         range: Range<usize>,

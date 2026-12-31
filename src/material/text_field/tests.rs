@@ -16,7 +16,7 @@ use gpui::{
 use serde_json::Value;
 
 use super::keyboard::probe;
-use super::{KeyboardType, Kind, Labels, TextField, TextFieldEvent, Variant};
+use super::{Autocapitalize, KeyboardType, Kind, Labels, TextField, TextFieldEvent, Variant};
 use crate::icon::{CLOSE, Icon};
 use crate::material::conformance::{node, targets_and_pointers};
 use crate::overlay::{Overlay, OverlayHost, OverlayState};
@@ -445,6 +445,38 @@ fn a_field_that_keeps_its_keyboard_submits_and_stays(cx: &mut TestAppContext) {
     let field = app.field(1);
     assert!(focused(app.cx, &field));
     assert_eq!(app.text(1), "milk");
+}
+
+/// Moves the focus from field to field, and collects what each has gpui pass to the platform.
+#[gpui::test]
+fn the_keyboard_is_told_the_capitals_of_the_focused_field(cx: &mut TestAppContext) {
+    let mut app = setup(cx);
+    app.form.update(app.cx, |form, cx| {
+        form.fields[1] = cx.new(|cx| {
+            TextField::new("capitals", NAME, cx)
+                .autocapitalize(Autocapitalize::Sentences)
+                .keep_keyboard_on_submit()
+        });
+        cx.notify();
+    });
+    draw(app.cx);
+
+    let mut asked = |index: usize| {
+        let at = app.at(index, 0);
+        app.tap_at(at);
+        let configuration = app.cx.update(|window, cx| {
+            let field = app.form.read(cx).fields[index].clone();
+            field.update(cx, |field, cx| field.text_input_configuration(window, cx))
+        });
+        assert!(!configuration.autocorrect && !configuration.suggestions);
+        assert_eq!(configuration.input_action, TextInputAction::Unspecified);
+        configuration.autocapitalize
+    };
+
+    assert_eq!(asked(0), Autocapitalize::None);
+    assert_eq!(asked(1), Autocapitalize::Sentences);
+    assert_eq!(asked(2), Autocapitalize::None);
+    assert_eq!(asked(1), Autocapitalize::Sentences);
 }
 
 #[gpui::test]

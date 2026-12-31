@@ -72,6 +72,7 @@ mod view;
 use std::ops::Range;
 use std::rc::Rc;
 
+pub use gpui::Autocapitalize;
 use gpui::{
     App, Bounds, ClickEvent, Context, ElementId, EventEmitter, FocusHandle, Focusable, Hsla,
     Pixels, Point, SharedString, Task, TextInputAction, Window,
@@ -165,6 +166,7 @@ pub struct TextField {
     kind: Kind,
     variant: Variant,
     keyboard: KeyboardType,
+    capitalize: Autocapitalize,
     placeholder: Option<SharedString>,
     supporting: Option<SharedString>,
     error: Option<SharedString>,
@@ -222,6 +224,7 @@ impl TextField {
             kind: Kind::Line,
             variant: Variant::Filled,
             keyboard: KeyboardType::Default,
+            capitalize: Autocapitalize::None,
             placeholder: None,
             supporting: None,
             error: None,
@@ -362,6 +365,14 @@ impl TextField {
         if read_only {
             self.editor.place(0);
         }
+        self
+    }
+
+    /// Which letters the soft keyboard makes capitals by itself; none by default. It follows
+    /// the text and the caret, and the user can still turn its shift key off. A secret and
+    /// any [`TextField::keyboard`] but the default one get no capitals.
+    pub fn autocapitalize(mut self, capitalize: Autocapitalize) -> Self {
+        self.capitalize = capitalize;
         self
     }
 

@@ -1,9 +1,9 @@
 //! Text fields and the search bar.
 
-use gpui::{Context, Div, Entity, SharedString, div, prelude::*};
+use gpui::{Context, Div, Entity, SharedString, Window, div, prelude::*};
 use gpui_pocket_ui::icon::{self, Icon};
 use gpui_pocket_ui::material::button;
-use gpui_pocket_ui::material::text_field::{KeyboardType, Kind, Labels, Variant};
+use gpui_pocket_ui::material::text_field::{Autocapitalize, KeyboardType, Kind, Labels, Variant};
 use gpui_pocket_ui::material::{Button, TextField, TextFieldEvent};
 
 use super::Router;
@@ -24,10 +24,12 @@ pub(crate) struct State {
 }
 
 impl State {
-    pub(crate) fn new(cx: &mut Context<Router>) -> Self {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Router>) -> Self {
+        let mut plain = plain(cx);
+        plain.push(again(window, cx));
         Self {
             search: search(cx),
-            plain: plain(cx),
+            plain,
             states: states(cx),
             compact: compact(cx),
             submitted: None,
@@ -49,8 +51,11 @@ fn search(cx: &mut Context<Router>) -> Entity<TextField> {
 
 /// The kinds and looks of a field.
 fn plain(cx: &mut Context<Router>) -> Vec<Entity<TextField>> {
-    let name =
-        cx.new(|cx| TextField::new("field-name", "Full name", cx).placeholder("Ada Lovelace"));
+    let name = cx.new(|cx| {
+        TextField::new("field-name", "Full name", cx)
+            .placeholder("Ada Lovelace")
+            .autocapitalize(Autocapitalize::Words)
+    });
     cx.subscribe(&name, |router, field, event, cx| {
         if *event == TextFieldEvent::Submitted {
             router.fields.submitted = Some(field.read(cx).text().to_owned().into());
@@ -64,7 +69,11 @@ fn plain(cx: &mut Context<Router>) -> Vec<Entity<TextField>> {
             .keyboard(KeyboardType::EmailAddress)
             .supporting("Outlined, with the email keyboard")
     });
-    let note = cx.new(|cx| TextField::new("field-note", "Note", cx).kind(Kind::Multiline));
+    let note = cx.new(|cx| {
+        TextField::new("field-note", "Note", cx)
+            .kind(Kind::Multiline)
+            .autocapitalize(Autocapitalize::Sentences)
+    });
     let password = cx.new(|cx| {
         TextField::new("field-password", "Password", cx)
             .variant(Variant::Outlined)
@@ -73,6 +82,7 @@ fn plain(cx: &mut Context<Router>) -> Vec<Entity<TextField>> {
     let query = cx.new(|cx| {
         let field = cx.weak_entity();
         TextField::new("field-clear", "With icons", cx)
+            .autocapitalize(Autocapitalize::Sentences)
             .leading_icon(icon::SEARCH)
             .trailing(Icon::new(icon::CLOSE, "Clear"), move |_, window, app| {
                 // Gone with the page: nothing left to clear.
@@ -81,19 +91,21 @@ fn plain(cx: &mut Context<Router>) -> Vec<Entity<TextField>> {
                     .ok();
             })
     });
-    vec![name, email, note, password, query, again(cx)]
+    vec![name, email, note, password, query]
 }
 
-/// Enter sends the text and leaves the keyboard up.
-fn again(cx: &mut Context<Router>) -> Entity<TextField> {
+/// Enter sends the text, empties the field and leaves the keyboard up.
+fn again(window: &mut Window, cx: &mut Context<Router>) -> Entity<TextField> {
     let again = cx.new(|cx| {
         TextField::new("field-again", "Shopping item", cx)
             .supporting("Enter adds it and keeps the keyboard")
+            .autocapitalize(Autocapitalize::Sentences)
             .keep_keyboard_on_submit()
     });
-    cx.subscribe(&again, |router, field, event, cx| {
+    cx.subscribe_in(&again, window, |router, field, event, window, cx| {
         if *event == TextFieldEvent::Submitted {
             router.fields.submitted = Some(field.read(cx).text().to_owned().into());
+            field.update(cx, |field, cx| field.set_text("", window, cx));
             cx.notify();
         }
     })
